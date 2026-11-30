@@ -1650,6 +1650,10 @@
         return els.modeInput.value==="update"&&/contact_intent_not_found/i.test(clean(error&&error.message));
       }
       async function saveRecord(){
+        if(els.modeInput.value==="update"&&getSelected()?._missingPersistedInquiryId){
+          showToast("This CRM row has no saved inquiry ID. Repair the row before saving.");
+          return;
+        }
         let payload=buildSavePayload();
         const saveButtons=[els.saveBtn,els.bottomSaveBtn,els.detailTopSaveBtn].filter(Boolean);
         if(recordSaveInFlight||saveButtons.some(button=>button.disabled)) return;
@@ -1691,10 +1695,10 @@
               if(els.referenceIdInput)els.referenceIdInput.value="";
             }
             attributionWarning=preserveHistorical
-              ?"Attribution reference preserved, but it is unavailable in the attribution database."
+              ?"Existing attribution was kept. No action needed for this save."
               :"Saved without website attribution because the reference was not found.";
             referenceStatus(preserveHistorical
-              ?"Saved historical reference is unavailable. It will be preserved without relinking."
+              ?"Existing attribution preserved without relinking. The latest lookup did not find the saved reference."
               :"Reference was not found. Saving this record without website attribution.");
           }
           if(attribution){Object.assign(payload.record,attribution);Object.assign(payload.inquiry_row,attribution);}
@@ -1807,6 +1811,7 @@
       }
       function normalizeCrmRecord(row){
         row=row&&row.json?row.json:(row||{});
+        if(!clean(row.inquiry_id)) row={...row,_missingPersistedInquiryId:true};
         const first=pick(row,"first_name","guest_first_name","First Name","Name");
         const last=pick(row,"last_name","guest_last_name","Last Name");
         const full=pick(row,"full_name","guest_name","name","Name")||[first,last].filter(Boolean).join(" ");
@@ -2656,6 +2661,10 @@
         if(!current||!current.inquiry_id){ showToast("Select a record first"); return; }
         const name=current.full_name||"this guest";
         const sameTrip=state.records.filter(record=>record.inquiry_id===current.inquiry_id||sameSourceSubmissionClone(record,current)||samePlanningWindow(record,current));
+        if(sameTrip.some(record=>record._missingPersistedInquiryId)){
+          showToast("A matching CRM row has no saved inquiry ID. Repair the row before consolidating.");
+          return;
+        }
         const canonical=sameTrip.length>1?chooseCanonicalRecord(sameTrip):null;
         const archiveTargets=canonical?sameTrip.filter(record=>record.inquiry_id!==canonical.inquiry_id):[current];
         const count=archiveTargets.length;
@@ -2672,15 +2681,15 @@
         try{
           if(canonical){
             const merged=mergeInquiryRecords(canonical,sameTrip);
-            const response=await api("update_inquiry",{record:merged,inquiry_row:merged});
-            mergedSaved=normalizeCrmRecord(savedInquiryFromResponse(response,merged));
+            const verifiedMerge=await saveInquiryWithReadback("update_inquiry",{record:merged,inquiry_row:merged});
+            mergedSaved=normalizeCrmRecord(verifiedMerge);
             const canonicalIndex=state.records.findIndex(record=>record.inquiry_id===canonical.inquiry_id);
             if(canonicalIndex>=0)state.records[canonicalIndex]=mergedSaved;
           }
           for(const archived of archivedTargets){
-            await api("update_inquiry",{record:archived,inquiry_row:archived});
+            const verifiedArchive=await saveInquiryWithReadback("update_inquiry",{record:archived,inquiry_row:archived});
             const index=state.records.findIndex(record=>record.inquiry_id===archived.inquiry_id);
-            if(index>=0) state.records[index]=normalizeCrmRecord(archived);
+            if(index>=0) state.records[index]=normalizeCrmRecord(verifiedArchive);
             saved++;
           }
           saveLocalRecords();
