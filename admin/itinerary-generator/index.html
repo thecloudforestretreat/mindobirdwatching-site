@@ -987,6 +987,55 @@
         return '';
       }
 
+      // Public pages with matching English and Spanish sitemap entries.
+      const SERVICE_REFERENCE_PATHS = {
+        "MBW004": ["/tours/jewels-morning-forest-birding/","/es/tours/joyas-del-bosque-matutino/"],
+        "MBW005": ["/tours/andean-cock-of-the-rock-dawn/","/es/tours/gallo-de-la-pena-andino-al-amanecer/"],
+        "MBW006": ["/tours/quest-five-toucans-guide/","/es/tours/busqueda-cinco-tucanes-y-gallo-de-la-pena/"],
+        "MBW016": ["/activities/night-walk/","/es/actividades/caminata-nocturna/"],
+        "MBW011": ["/activities/chocolate-tour/","/es/actividades/tour-de-chocolate/"],
+        "MBW015": ["/activities/butterfly-tour/","/es/actividades/tour-de-mariposas/"],
+        "ACT013": ["/activities/canyoning/","/es/actividades/canyoning/"],
+        "MBW012": ["/activities/coffee-tour/","/es/actividades/tour-de-cafe/"],
+        "ACT016": ["/activities/horseback-riding/","/es/actividades/cabalgata/"],
+        "ACT009": ["/activities/orchid-garden-tour/","/es/actividades/jardin-de-orquideas/"],
+        "ACT015": ["/activities/paintball/","/es/actividades/paintball/"],
+        "ACT004": ["/activities/quad-tour/","/es/actividades/tour-en-quad/"],
+        "ACT011": ["/activities/tubing/","/es/actividades/tubing/"],
+        "ACT010": ["/activities/frog-concert/","/es/actividades/concierto-de-ranas/"],
+        "ACT017": ["/activities/mountain-biking/","/es/actividades/ciclismo-de-montana/"],
+        "ACT017-R2": ["/activities/mountain-biking/","/es/actividades/ciclismo-de-montana/"],
+        "MBW013": ["/activities/waterfall-tour/","/es/actividades/tour-de-cascadas/"],
+        "ACT002": ["/activities/waterfall-tour/","/es/actividades/tour-de-cascadas/"],
+        "MBW014": ["/activities/ziplining/","/es/actividades/canopy/"],
+        "MBW019": ["/tours/mindo-hummingbird-tour/","/es/tours/tour-de-colibries-mindo/"],
+        "TRANS01": ["/transportation/","/es/transporte/"],
+        "TRANS02": ["/transportation/","/es/transporte/"],
+        "TRANS03": ["/transportation/","/es/transporte/"],
+        "TRANS04": ["/transportation/","/es/transporte/"],
+        "TRANS06": ["/transportation/","/es/transporte/"],
+      };
+
+      function guestServiceTitle(item, language){
+        const title = productDisplayName(item,language) || serviceTypeLabel(item.type,language);
+        return title.replace(/^[A-Z]+\d+[A-Z0-9-]*\s+-\s+/, '');
+      }
+
+      function serviceReferenceUrl(item, language){
+        const spanish = language === 'es';
+        const override = validHttpsUrl(spanish ? item.referenceUrlEs : item.referenceUrlEn);
+        if(override) return override;
+        const code = productCodeFromPreset(inferProductPreset(item));
+        const path = SERVICE_REFERENCE_PATHS[code]?.[spanish ? 1 : 0];
+        return path ? 'https://mindobirdwatching.com' + path : '';
+      }
+
+      function guestServiceTitleMarkup(item, language){
+        const title = escapeHtml(guestServiceTitle(item,language));
+        const url = serviceReferenceUrl(item,language);
+        return url ? `<a href="${escapeHtml(url)}" style="color:#0D5925;text-decoration:underline;">${title}</a>` : title;
+      }
+
       const $ = (id) => document.getElementById(id);
       const state = { items: [], inquiryId:'', itineraryVersion:0, itineraryStatus:'draft', crmRecord:null, sourcePlanId:'', sourcePlanUpdatedAt:'' };
 
@@ -1222,6 +1271,10 @@
         const item = state.items.find(entry => entry.id === id);
         if(!item) return;
         if(field === 'productPreset'){
+          if(item.productPreset !== value){
+            item.referenceUrlEn = '';
+            item.referenceUrlEs = '';
+          }
           item.productPreset = value;
           item.name = value === 'Other' ? '' : value;
           const defaults = PRODUCT_DEFAULTS[value];
@@ -1300,6 +1353,11 @@
             <div class="field">
               <label>Product / Service</label>
               <select data-field="productPreset">${PRODUCT_OPTIONS.filter(value=>communications.allows(communications.byCode(productCodeFromPreset(value))||{},communicationBrandId)).map(option => `<option value="${escapeHtml(option)}" ${inferProductPreset(item)===option?'selected':''}>${escapeHtml(productOptionLabel(option,$('language').value))}</option>`).join('')}</select>
+            </div>
+            <div class="field">
+              <label>${$('language').value === 'es' ? 'Enlace de referencia (opcional)' : 'Reference link (optional)'}
+                <input type="url" data-field="${$('language').value === 'es' ? 'referenceUrlEs' : 'referenceUrlEn'}" value="${escapeHtml(($('language').value === 'es' ? item.referenceUrlEs : item.referenceUrlEn) || '')}" placeholder="${escapeHtml(serviceReferenceUrl({...item,referenceUrlEn:'',referenceUrlEs:''},$('language').value) || 'https://')}" />
+              </label>
             </div>
             ${catalogMetaMarkup(item)}
             ${item.unitPrice === '' ? '<p class="hint" data-missing-rate role="status">Service rate missing. Enter the agreed rate before sharing prices or preparing an invoice. The accepted trip total is not a service rate.</p>' : ''}
@@ -1449,7 +1507,7 @@
                     <div class="timeBox">${escapeHtml(formatTime(item.startTime,data.language))}${item.duration ? `<small>${escapeHtml(translateKnownText(item.duration,data.language))}</small>` : ''}</div>
                     <div>
                       <span class="serviceType">${escapeHtml(serviceTypeLabel(item.type,data.language))}</span>
-                      <div class="serviceName">${escapeHtml(productDisplayName(item,data.language) || serviceTypeLabel(item.type,data.language) || c.item)}</div>
+                      <div class="serviceName">${guestServiceTitleMarkup(item,data.language) || escapeHtml(c.item)}</div>
                       ${itemText(item,'note',data.language) ? `<p class="serviceNote">${escapeHtml(itemText(item,'note',data.language))}</p>` : ''}
                     </div>
                     ${guestPriceView(data) === 'itemized' && itemPriceIsVisible(item) ? `<div class="itemPrice">${money(lineTotal,data.language)}</div>` : '<div></div>'}
@@ -1565,7 +1623,7 @@
                   <td width="98" valign="top" style="padding:13px 10px 13px 13px;color:#0D5925;font-size:13px;line-height:18px;font-weight:900;">${escapeHtml(formatTime(item.startTime,data.language))}${item.duration ? `<span style="display:block;margin-top:3px;color:#65736b;font-size:11px;line-height:15px;font-weight:700;">${escapeHtml(translateKnownText(item.duration,data.language))}</span>` : ''}</td>
                   <td valign="top" style="padding:13px 8px;">
                     <span style="display:inline-block;padding:4px 7px;border-radius:999px;background:#EAF6DF;color:#0D5925;font-size:10px;line-height:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:900;">${escapeHtml(serviceTypeLabel(item.type,data.language))}</span>
-                    <strong style="display:block;margin-top:6px;color:#071923;font-size:15px;line-height:20px;">${escapeHtml(productDisplayName(item,data.language) || serviceTypeLabel(item.type,data.language))}</strong>
+                    <strong style="display:block;margin-top:6px;color:#071923;font-size:15px;line-height:20px;">${guestServiceTitleMarkup(item,data.language)}</strong>
                     ${itemText(item,'note',data.language) ? `<span style="display:block;margin-top:2px;color:#536067;font-size:12px;line-height:17px;font-weight:700;">${escapeHtml(itemText(item,'note',data.language))}</span>` : ''}
                   </td>
                   <td width="86" valign="top" align="right" style="padding:14px 13px 13px 6px;color:#0D5925;font-size:14px;line-height:18px;font-weight:900;white-space:nowrap;">${guestPriceView(data) === 'itemized' && itemPriceIsVisible(item) ? money(lineTotal,data.language) : ''}</td>
@@ -1886,6 +1944,8 @@
             overnightCity:raw.overnightCity || '',
             overnightCityEs:raw.overnightCityEs || raw.overnightCity || '',
             showZeroPrice:raw.showZeroPrice === true,
+            referenceUrlEn:String(raw.referenceUrlEn || ''),
+            referenceUrlEs:String(raw.referenceUrlEs || ''),
             quantity:hasQuantity ? Number(raw.quantity) : (rule?.model === 'per_person' ? Math.max(1,Number(draft.guestCount || 1)) : 1),
             unitPrice:hasUnitPrice ? Number(raw.unitPrice) : ''
           });
