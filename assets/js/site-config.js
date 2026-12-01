@@ -18,7 +18,7 @@
 
   window.MBW_SITE_CONFIG = window.MBW_SITE_CONFIG || {};
 
-  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261116-1";
+  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261201-consent";
   var ATTRIBUTION_FAILURE_ENDPOINT = "/api/attribution/client-error";
   var ATTRIBUTION_WAIT_MS = 1800;
 
@@ -91,6 +91,7 @@
   }
 
   function reportAttributionFailure(error, metadata) {
+    if (!hasAttributionConsent()) return;
     var details = metadata || {};
     var payload = JSON.stringify({
       failure_id: "af_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9),
@@ -286,13 +287,17 @@
     return getPageLanguage() === "es" ? "default_es" : "default_en";
   }
 
+  function hasAttributionConsent() {
+    return window.__mbwConsentStatus === "accepted";
+  }
+
   function buildWhatsAppUrl(messageKey) {
     var config = window.MBW_SITE_CONFIG;
     var activeContact = getActiveWhatsAppContact();
     var number = activeContact.numberDigits;
     var safeMessageKey = getFallbackMessageKey(messageKey);
     var template = config.whatsappMessages[safeMessageKey] || "";
-    var sourceUrl = window.location.href;
+    var sourceUrl = whatsappPageUrl();
     var message = String(template).replace("{url}", sourceUrl);
 
     if (!number) {
@@ -302,8 +307,15 @@
     return "https://wa.me/" + number + "?text=" + encodeURIComponent(message);
   }
 
+  function whatsappPageUrl() {
+    var source = new URL(window.location.href);
+    return hasAttributionConsent() ? source.href : source.origin + source.pathname;
+  }
+
   function prepareAttributedWhatsAppUrl(url, metadata) {
+    if (!hasAttributionConsent()) return Promise.resolve({ url: url, contact_intent_id: null });
     return Promise.race([loadAttribution(), timeoutAfter(ATTRIBUTION_WAIT_MS)]).then(function (attribution) {
+      if (!hasAttributionConsent()) return { url: url, contact_intent_id: null };
       var prepared = attribution.prepareContactUrl(url, metadata || {});
       if (!prepared || !prepared.url || !prepared.contact_intent_id) {
         throw new Error("WhatsApp reference could not be created");
@@ -337,11 +349,10 @@
         anchor.setAttribute("data-whatsapp-shift", activeContact.shift);
       }
 
-      // Gate every WhatsApp handoff here. Relying on a second click listener
-      // creates an ordering race that can open WhatsApp before the reference
-      // is appended.
-      event.preventDefault();
+      // Own the click so the generic analytics listener cannot record it twice.
       event.stopImmediatePropagation();
+      if (!hasAttributionConsent()) return;
+      event.preventDefault();
 
       var href = anchor.getAttribute("href") || "";
       var targetName = anchor.getAttribute("target") || "_self";
@@ -431,6 +442,7 @@
   }
 
   window.MBW_SITE_CONFIG.buildWhatsAppUrl = buildWhatsAppUrl;
+  window.MBW_SITE_CONFIG.whatsappPageUrl = whatsappPageUrl;
   window.MBW_SITE_CONFIG.getActiveWhatsAppContact = getActiveWhatsAppContact;
   window.MBW_SITE_CONFIG.whatsappRouting = whatsappRouting;
   window.MBW_SITE_CONFIG.loadAttribution = loadAttribution;
@@ -440,6 +452,7 @@
 
   loadAttribution().catch(function () {});
   protectWhatsAppClicks();
+  document.addEventListener("mbw:consent-update", function () { updateWhatsAppLinks(); });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {

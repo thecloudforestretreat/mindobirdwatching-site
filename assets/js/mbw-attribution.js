@@ -1,5 +1,5 @@
 /* Mindo Bird Watching — first-party attribution collector
- * Version: 1.4.0
+ * Version: 1.5.0
  * Stores anonymous visitor/session attribution and sends it to Cloudflare D1.
  */
 (function () {
@@ -8,10 +8,11 @@
   if (window.MBWAttribution && window.MBWAttribution.version) return;
   if (window.top !== window.self) return;
 
-  var VERSION = "1.4.0";
+  var VERSION = "1.5.0";
   var ENDPOINT = "/api/attribution/session";
   var CONTACT_ENDPOINT = "/api/attribution/contact-intent";
   var STORAGE_KEY = "mbw_attribution_v1";
+  var CONSENT_KEY = "mbw_consent_v1";
   var SESSION_TIMEOUT_MS = 30 * 60 * 1000;
   var MAX_STORAGE_AGE_MS = 180 * 24 * 60 * 60 * 1000;
   var EXCLUDED_PATHS = [/^\/admin(?:\/|$)/i, /^\/book-tour\/pay(?:\/|$)/i];
@@ -79,12 +80,22 @@
   function readStorage() {
     try {
       var parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
-      if (!parsed || typeof parsed !== "object") return null;
+      if (!parsed || typeof parsed !== "object" || parsed.consent_status !== "accepted") return null;
       if (validDate(parsed.updated_at) < Date.now() - MAX_STORAGE_AGE_MS) return null;
       return parsed;
     } catch (error) {
       return null;
     }
+  }
+
+  function consentStatus() {
+    if (window.__mbwConsentStatus) return window.__mbwConsentStatus;
+    // Some pages load this script before the banner initializes.
+    try {
+      var saved = JSON.parse(window.localStorage.getItem(CONSENT_KEY) || "null");
+      if (saved && saved.version === 1) return saved.choice;
+    } catch (error) { /* An unavailable choice leaves attribution off. */ }
+    return "unknown";
   }
 
   function writeStorage(value) {
@@ -204,7 +215,7 @@
       visitor_id: makeId("v"),
       first_seen_at: timestamp,
       last_seen_at: timestamp,
-      consent_status: "unknown",
+      consent_status: "accepted",
       first_touch: touch,
       last_touch: touch,
       click_ids: {
@@ -312,6 +323,7 @@
   }
 
   function send(state) {
+    if (!state || consentStatus() !== "accepted") return Promise.resolve({ ok: false });
     return window.fetch(ENDPOINT, {
       method: "POST",
       credentials: "same-origin",
@@ -449,8 +461,10 @@
   }
 
   function sendContactIntent(payload) {
+    var originState = activeState();
+    if (!originState) return Promise.resolve(null);
     // Freeze the touch that caused this enquiry before later tabs change the session.
-    payload.attribution = JSON.parse(JSON.stringify(payloadFor(state)));
+    payload.attribution = JSON.parse(JSON.stringify(payloadFor(originState)));
     return window.fetch(CONTACT_ENDPOINT, {
       method: "POST",
       credentials: "same-origin",
@@ -458,8 +472,9 @@
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload)
     }).then(function (response) {
-      if (response.status === 409) {
-        return send(state).then(function () {
+      if (response.status === 409 && activeState() === originState) {
+        return send(originState).then(function () {
+          if (activeState() !== originState) return null;
           return window.fetch(CONTACT_ENDPOINT, {
             method: "POST",
             credentials: "same-origin",
@@ -526,6 +541,7 @@
   }
 
   function handleContactFormSubmit(event) {
+    if (!activeState()) return;
     var form = event.target;
     if (!form || form.tagName !== "FORM") return;
 
@@ -595,12 +611,15 @@
   }
 
   function handleContactClick(event) {
+    if (!activeState()) return;
     var target = event.target;
     var anchor = target && typeof target.closest === "function" ? target.closest("a") : null;
     if (!anchor) return;
 
     var channel = contactType(anchor);
     if (!channel) return;
+    // site-config owns WhatsApp routing, including on pages that preload this script.
+    if (channel === "whatsapp" && window.MBW_SITE_CONFIG && window.MBW_SITE_CONFIG.prepareAttributedWhatsAppUrl) return;
 
     if (existingContactIntentId(anchor.getAttribute("href") || "")) return;
 
@@ -613,34 +632,53 @@
     sendContactIntent(contactPayload(anchor, channel, contactIntentId, details));
   }
 
-  var state = updateState(readStorage());
-  writeStorage(state);
+  var state = null;
+
+  function activeState() {
+    return consentStatus() === "accepted" ? state : null;
+  }
+
+  function syncConsent(status) {
+    if (status !== "accepted" || consentStatus() !== "accepted") {
+      state = null;
+      if (status === "rejected") {
+        try { window.localStorage.removeItem(STORAGE_KEY); }
+        catch (error) { /* Collection stays disabled if storage is unavailable. */ }
+      }
+      return;
+    }
+    if (state) return;
+    state = updateState(readStorage());
+    writeStorage(state);
+    send(state);
+  }
 
   window.MBWAttribution = {
     version: VERSION,
     getIds: function () {
+      var allowed = activeState();
       return {
-        visitor_id: state.visitor_id,
-        session_id: state.session_id
+        visitor_id: allowed ? allowed.visitor_id : null,
+        session_id: allowed ? allowed.session_id : null
       };
     },
     getAttribution: function () {
-      return JSON.parse(JSON.stringify(payloadFor(state)));
+      var allowed = activeState();
+      return allowed ? JSON.parse(JSON.stringify(payloadFor(allowed))) : null;
     },
     setConsent: function (status) {
       if (["unknown", "accepted", "rejected"].indexOf(status) === -1) return false;
-      state.consent_status = status;
-      state.updated_at = nowIso();
-      writeStorage(state);
-      send(state);
+      syncConsent(status);
       return true;
     },
     refresh: function () {
+      if (!activeState()) return Promise.resolve({ ok: false });
       state = updateState(state);
       writeStorage(state);
       return send(state);
     },
     createContactIntent: function (anchor) {
+      if (!activeState()) return null;
       if (!anchor || anchor.tagName !== "A") return null;
       var channel = contactType(anchor);
       if (!channel) return null;
@@ -655,6 +693,7 @@
       return contactIntentId;
     },
     prepareContactUrl: function (href, metadata) {
+      if (!activeState()) return { url: String(href || ""), contact_intent_id: null };
       var anchor = document.createElement("a");
       var meta = metadata || {};
       anchor.setAttribute("href", String(href || ""));
@@ -691,5 +730,8 @@
 
   document.addEventListener("click", handleContactClick, true);
   document.addEventListener("submit", handleContactFormSubmit, true);
-  send(state);
+  document.addEventListener("mbw:consent-update", function (event) {
+    syncConsent(event.detail && event.detail.status);
+  });
+  syncConsent(consentStatus());
 })();

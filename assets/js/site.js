@@ -116,6 +116,13 @@
     } catch (error) { /* Older browsers still receive the dataLayer update. */ }
   }
 
+  window.addEventListener("storage", function (event) {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    var saved = readChoice();
+    var choice = saved ? saved.choice : "rejected";
+    if (window.__mbwConsentStatus !== choice) emitChoice(choice);
+  });
+
   function isSpanish() {
     var lang = (document.documentElement.getAttribute("lang") || "").toLowerCase();
     return lang.indexOf("es") === 0 || /^\/es(?:\/|$)/i.test(window.location.pathname || "");
@@ -250,7 +257,7 @@
   }
 
   var script = document.createElement("script");
-  script.src = "/assets/js/mbw-attribution.js?v=20261116-1";
+  script.src = "/assets/js/mbw-attribution.js?v=20261201-consent";
   script.async = true;
   script.setAttribute("data-mbw-attribution", "true");
   window.MBWAttributionReady = new Promise(function (resolve, reject) {
@@ -1331,7 +1338,10 @@
       var num = getConfiguredWhatsAppNumber();
       if (!num) return "";
 
-      var url = window.location.href;
+      var config = window.MBW_SITE_CONFIG || {};
+      var url = typeof config.whatsappPageUrl === "function"
+        ? config.whatsappPageUrl()
+        : window.location.origin + window.location.pathname;
       var msg = (template || "").replace("{url}", url);
       return "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
     }
@@ -1373,21 +1383,28 @@
       var pendingWindow = useNewWindow ? window.open("", "_blank") : null;
       if (pendingWindow) pendingWindow.opener = null;
 
-      prepareAttributedWhatsAppLink(link, label, location).then(function (prepared) {
-        var destination = prepared && prepared.url ? prepared.url : link;
-        trackWhatsApp(label || "WhatsApp smart CTA", location || "floating_whatsapp", destination);
+      function openDestination(destination) {
         if (pendingWindow && !pendingWindow.closed) {
           pendingWindow.location.replace(destination);
           return;
         }
         window.location.href = destination;
+      }
+
+      if (window.__mbwConsentStatus !== "accepted") {
+        openDestination(link);
+        return;
+      }
+
+      prepareAttributedWhatsAppLink(link, label, location).then(function (prepared) {
+        var destination = prepared && prepared.url ? prepared.url : link;
+        if (window.__mbwConsentStatus === "accepted") {
+          trackWhatsApp(label || "WhatsApp smart CTA", location || "floating_whatsapp", destination);
+        }
+        openDestination(destination);
       }).catch(function (error) {
         reportAttributionFailure(error, label, location);
-        if (pendingWindow && !pendingWindow.closed) {
-          pendingWindow.location.replace(link);
-          return;
-        }
-        window.location.href = link;
+        openDestination(link);
       });
     }
 

@@ -50,6 +50,7 @@ async function testBrowserFailOpen() {
   };
 
   const window = {
+    __mbwConsentStatus: "accepted",
     MBW_SITE_CONFIG: {},
     location: { href: "https://mindobirdwatching.com/tours/?utm_source=meta" },
     navigator: {

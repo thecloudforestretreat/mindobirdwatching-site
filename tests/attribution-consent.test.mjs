@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("../assets/js/mbw-attribution.js", import.meta.url), "utf8");
+const whatsapp = "https://wa.me/15550123456?text=Hello";
+const attributionKey = "mbw_attribution_v1";
+const contactEndpoint = "/api/attribution/contact-intent";
+const sessionEndpoint = "/api/attribution/session";
+
+function loadAttribution({ choice, savedChoice, storedAttribution } = {}) {
+  const calls = [];
+  const listeners = new Map();
+  const storage = new Map();
+  if (savedChoice) storage.set("mbw_consent_v1", JSON.stringify({ version: 1, choice: savedChoice }));
+  if (storedAttribution) storage.set(attributionKey, JSON.stringify(storedAttribution));
+  const document = {
+    referrer: "",
+    cookie: "",
+    documentElement: { lang: "en" },
+    addEventListener(name, callback) { listeners.set(name, callback); },
+    createElement(tag) {
+      const attributes = new Map();
+      return {
+        tagName: tag.toUpperCase(),
+        getAttribute(name) { return attributes.get(name) || null; },
+        hasAttribute(name) { return attributes.has(name); },
+        setAttribute(name, value) { attributes.set(name, value); },
+      };
+    },
+  };
+  const location = new URL("https://mindobirdwatching.com/book-tour/?utm_source=qa");
+  const window = {
+    document,
+    location,
+    __mbwConsentStatus: choice,
+    localStorage: {
+      getItem: key => storage.get(key) || null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    },
+    fetch(path, options) {
+      calls.push({ path, body: JSON.parse(options.body) });
+      return window.respond(path);
+    },
+    respond: async () => Response.json({ ok: true }),
+  };
+  window.top = window.self = window;
+  vm.runInNewContext(source, { window, document, URL, URLSearchParams });
+  const attribution = window.MBWAttribution;
+  function choose(status) {
+    window.__mbwConsentStatus = status;
+    listeners.get("mbw:consent-update")({ detail: { status } });
+  }
+  return { attribution, calls, choose, document, listeners, storage, window };
+}
+
+for (const choice of [undefined, "unknown", "rejected"]) {
+  test(`attribution stays off before opt-in (${choice || "no stored choice"})`, async () => {
+    const { attribution, calls, listeners, storage } = loadAttribution({ choice });
+    assert.equal(attribution.getIds().visitor_id, null);
+    assert.equal(attribution.getAttribution(), null);
+    const handoff = attribution.prepareContactUrl(whatsapp);
+    assert.equal(handoff.url, whatsapp);
+    assert.equal(handoff.contact_intent_id, null);
+    assert.equal((await attribution.refresh()).ok, false);
+    listeners.get("submit")({ target: { tagName: "FORM" } });
+    assert.deepEqual(calls, []);
+    assert.equal(storage.has(attributionKey), false);
+  });
+}
+
+test("opt-in enables contact attribution; withdrawal clears stored identifiers", () => {
+  const { attribution, calls, choose, storage } = loadAttribution();
+  choose("accepted");
+  const initialId = attribution.getIds().visitor_id;
+  assert.ok(initialId);
+  assert.equal(calls[0].body.visitor.consent_status, "accepted");
+  const handoff = attribution.prepareContactUrl(whatsapp);
+  assert.match(new URL(handoff.url).searchParams.get("text"), /Reference: ci_/);
+  assert.deepEqual(calls.map(call => call.path), [sessionEndpoint, contactEndpoint]);
+  choose("rejected");
+  assert.equal(storage.has(attributionKey), false);
+  assert.equal(attribution.prepareContactUrl(whatsapp).url, whatsapp);
+  assert.equal(calls.length, 2);
+  choose("accepted");
+  assert.notEqual(attribution.getIds().visitor_id, initialId);
+  assert.equal(calls[2].path, sessionEndpoint);
+});
+
+test("early script load respects saved opt-in and clears old storage after decline", () => {
+  assert.equal(loadAttribution({ savedChoice: "accepted" }).calls[0].path, sessionEndpoint);
+  const rejected = loadAttribution({ savedChoice: "rejected", storedAttribution: { visitor_id: "v_old" } });
+  assert.equal(rejected.storage.has(attributionKey), false);
+  assert.deepEqual(rejected.calls, []);
+});
+
+test("the generic collector leaves WhatsApp clicks to the site's routing handler", () => {
+  const { calls, document, listeners, window } = loadAttribution({ choice: "accepted" });
+  window.MBW_SITE_CONFIG = { prepareAttributedWhatsAppUrl() {} };
+  const anchor = document.createElement("a");
+  anchor.setAttribute("href", whatsapp);
+  listeners.get("click")({ target: { closest: () => anchor } });
+  assert.equal(anchor.getAttribute("href"), whatsapp);
+  assert.deepEqual(calls.map(call => call.path), [sessionEndpoint]);
+});
+
+test("an in-flight contact request cannot retry after consent is withdrawn", async () => {
+  const { attribution, calls, choose, window } = loadAttribution({ choice: "accepted" });
+  let finish;
+  window.respond = () => new Promise(resolve => { finish = resolve; });
+  attribution.prepareContactUrl(whatsapp);
+  choose("rejected");
+  finish(Response.json({}, { status: 409 }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.map(call => call.path), [sessionEndpoint, contactEndpoint]);
+});
