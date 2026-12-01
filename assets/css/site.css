@@ -1373,7 +1373,12 @@ html, body{ overflow-x: visible; }
   .bookingGrid,
   .faqGrid,
   .ctaRow--equal{
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adHero > :is(.heroCopy, .heroVisual){
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .heroCopy h1{
@@ -16169,7 +16174,7 @@ body[data-page-location="choco_andean"] .strategyGrid.threeCardStrategy .strateg
   .tourBody > .ctaRow.alignBottom,
   .linkCard > .ctaRow.alignBottom{
     display: grid !important;
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   .sectionBox > .ctaRow.alignBottom .btn,
@@ -16178,6 +16183,9 @@ body[data-page-location="choco_andean"] .strategyGrid.threeCardStrategy .strateg
   .tourBody > .ctaRow.alignBottom .btn,
   .linkCard > .ctaRow.alignBottom .btn{
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -17601,11 +17609,58 @@ body[data-page-type="policy_page"] .policyPage a:not(.btn):not(.pill):not(.linkC
 
 @media (max-width: 1000px){
   body[data-page-type="policy_page"] .policyHero{
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   body[data-page-type="policy_page"] .internalLinks{
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Keep wide comparison tables scrollable inside their existing wrappers. */
+:is(.routeOptionsWrap, .airportDecisionWrap, .birdingComparisonWrap),
+.tableWrap:has(> .comparisonTable){
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 600px){
+  main h1{
+    overflow-wrap: anywhere;
+  }
+
+  .adHero :is(.eyebrow, .trustPill, .ctaRow .btn),
+  .finalCta :is(.eyebrow, .ctaRow .btn, .finalActions .btn){
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-page-type="bird_species_profile"][data-page-content-group="birds"] .finalGrid{
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-page-type="tour_detail"] .metaGrid,
+  body[data-page-type="tour_itinerary_hub"] .sectionHead,
+  body[data-page-type="policy_page"] .policyPage,
+  body[data-page-type="policy_page"] .policyList,
+  body[data-page-content-group="day_trip"] .hero,
+  body[data-page-content-group="day_trip"] .dayTripHeroCopy{
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-page-type="policy_page"] .policyPage > *{
+    min-width: 0;
+  }
+
+  body[data-page-type="policy_page"] .policyList .sectionBox,
+  body[data-page-type="tour_itinerary_hub"] .sectionHead > *,
+  body[data-page-content-group="day_trip"] .pillRow .pill{
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
