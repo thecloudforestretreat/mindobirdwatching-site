@@ -10,7 +10,7 @@ const processor=workflow.nodes.find(n=>n.name==='Update Inquiry - Prepare Row').
 
 function harness(record={}){
   const nodes=new Map();
-  function node(id){if(!nodes.has(id))nodes.set(id,{value:'',dataset:{},textContent:'',innerHTML:'',disabled:false,options:[],checked:false,focus(){},classList:{add(){},remove(){},toggle(){}},addEventListener(){},querySelectorAll(){return[];}});return nodes.get(id);}
+  function node(id){if(!nodes.has(id))nodes.set(id,{value:'',dataset:{},textContent:'',innerHTML:'',disabled:false,options:[],checked:false,focus(){},showModal(){this.open=true;},classList:{add(){},remove(){},toggle(){}},addEventListener(){},querySelectorAll(){return[];}});return nodes.get(id);}
   const base={inquiry_id:'QA-QUOTE-DATE',guest_id:'QA-GUEST',status:'new',quote_status:'not_sent',quote_sent_at:'',is_archived:'No',source_page:'/book-tour/',created_at:'2026-10-20T10:00:00Z',...record};
   const rows=[structuredClone(base)],calls=[];
   const backend=payload=>new Function('$','$input',processor)(()=>({first:()=>({json:payload})}),{all:()=>rows.map(json=>({json}))})[0].json;
@@ -116,6 +116,8 @@ test('refresh protection covers ordinary CRM fields, not only activity rows',asy
 test('save uses the returned persisted row and rejects an acknowledgement without it',async()=>{
  const h=harness({tour_add_ons:'Night Walk'});h.load();
  h.q.setApi(async()=>({ok:true}));assert.equal(await h.q.saveRecord(),false);
+ assert.equal(h.node('crmSaveRecovery').open,true);
+ assert.match(h.node('crmSaveRecoveryMessage').textContent,/Your edits are still open/);
  h.q.setApi(async(action,payload)=>({...payload.record,updated_at:'2099-12-01T00:00:00Z'}));
  assert.equal(await h.q.saveRecord(),true);assert.equal(h.q.state.records[0].updated_at,'2099-12-01T00:00:00Z');
 });

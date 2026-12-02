@@ -570,7 +570,22 @@
       </div>
     </section>
   </main>
+  <style>
+    #toast { max-width:min(420px, calc(100vw - 36px)); overflow-wrap:anywhere; }
+    #crmSaveRecovery { max-width:min(520px, calc(100vw - 56px)); border:1px solid; border-radius:16px; padding:20px; overflow-wrap:anywhere; }
+    #toast[data-tone="success"], #crmSaveRecovery[data-tone="success"] { background:#e4f5e8; color:#114d2a; border:1px solid #86bb96; }
+    #toast[data-tone="caution"], #crmSaveRecovery[data-tone="caution"] { background:#fff4d3; color:#694600; border:1px solid #d6ad55; }
+    #toast[data-tone="error"], #crmSaveRecovery[data-tone="error"] { background:#fde9e7; color:#861e18; border:1px solid #d89a94; }
+  </style>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="crmSaveRecovery" aria-labelledby="crmSaveRecoveryTitle">
+    <h2 id="crmSaveRecoveryTitle">CRM save result</h2>
+    <p id="crmSaveRecoveryMessage" role="status"></p>
+    <details><summary>Details</summary><p id="crmSaveRecoveryDetails"></p></details>
+    <p id="crmSaveRecoverySaved" role="status"></p>
+    <button id="crmSaveRecoveryRead" type="button">View saved version</button>
+    <form method="dialog" style="display:inline"><button>Return to draft</button></form>
+  </dialog>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
   <script>
     (function(){
@@ -1649,6 +1664,34 @@
       function canPreserveUnavailableReference(error){
         return els.modeInput.value==="update"&&/contact_intent_not_found/i.test(clean(error&&error.message));
       }
+      function showSaveRecovery(record,message,detail,tone="caution"){
+        const dialog=document.getElementById("crmSaveRecovery");
+        dialog.dataset.tone=tone;
+        document.getElementById("crmSaveRecoveryTitle").textContent=tone==="error"?"Save error":"Save caution";
+        const saved=document.getElementById("crmSaveRecoverySaved");
+        const read=document.getElementById("crmSaveRecoveryRead");
+        document.getElementById("crmSaveRecoveryMessage").textContent=message;
+        document.getElementById("crmSaveRecoveryDetails").textContent=detail;
+        saved.textContent="";
+        read.hidden=!clean(record?.inquiry_id);
+        read.onclick=async()=>{
+          read.disabled=true;
+          saved.textContent="Checking the saved inquiry…";
+          try{
+            const rows=extractRecords(await api("list_inquiries",{filters:{inquiry_id:record.inquiry_id},verification_only:true}))
+              .filter(row=>clean(row.inquiry_id)===clean(record.inquiry_id));
+            if(rows.length!==1){
+              saved.textContent=rows.length?"Multiple saved rows matched this inquiry.":"No saved row matched this inquiry.";
+              return;
+            }
+            const row=rows[0];
+            saved.textContent=`Saved inquiry ${row.inquiry_id} · Status: ${row.status||"—"} · Priority: ${row.priority||"—"} · Tour: ${row.tour_type||"—"} · Product: ${row.product_selected||"—"} · Updated: ${row.updated_at||"—"}`;
+          }catch{
+            saved.textContent="The saved inquiry could not be loaded. Your draft is still open.";
+          }finally{read.disabled=false;}
+        };
+        if(!dialog.open)dialog.showModal();
+      }
       async function saveRecord(){
         if(els.modeInput.value==="update"&&getSelected()?._missingPersistedInquiryId){
           showToast("This CRM row has no saved inquiry ID. Repair the row before saving.");
@@ -1724,17 +1767,20 @@
           if(clean(els.apiUrlInput.value)||CRM_API_DEFAULT){
             const saved=await saveInquiryWithReadback(payload.action,payload);
             upsert(saved);
-            await syncAndVerifyBookingOptions(saved);
+            let mealSyncError="";
+            try{await syncAndVerifyBookingOptions(saved);}
+            catch(error){mealSyncError=error.message;}
 
             if(attribution){try{
               const linked=await api("link_reference",{inquiry_id:payload.record.inquiry_id,guest_id:payload.record.guest_id,contact_intent_id:attribution.contact_intent_id,email:payload.record.email||"",phone_number:payload.record.phone_number||"",tour_type:payload.record.tour_type||"",product_selected:payload.record.product_selected||"",meta_fbp:payload.record.meta_fbp||payload.record.fbp||"",meta_fbc:payload.record.meta_fbc||payload.record.fbc||""});
               if(!linked.ok)throw new Error(linked.error||"Link failed");
               referenceStatus("Reference matched and linked to this inquiry.");showToast("Saved to live Google Sheet; reference linked.");
-            }catch(error){referenceStatus("Inquiry saved. Reference link failed; save again to retry.");showToast("Inquiry saved; reference link needs retry.");}}
+            }catch(error){referenceStatus("Inquiry saved. Reference link failed; save again to retry.");showToast("Inquiry saved; reference link needs retry.","caution");}}
             else {
               if(!attributionWarning&&!clean(els.referenceIdInput.value))referenceStatus("No Reference ID supplied. This manual inquiry was saved normally.");
               showToast(attributionWarning?`Guest saved. ${attributionWarning}`:(reusedGuest?"Saved as a new inquiry under the existing guest.":"Guest and service details saved"));
             }
+            if(mealSyncError) showSaveRecovery(saved,"Inquiry saved. Check meal selections before sharing them with the guide.",mealSyncError);
           } else {
             upsert(payload.record);
             showToast(reusedGuest?"Saved locally under the existing guest.":"Saved locally");
@@ -1742,7 +1788,12 @@
           saveLocalRecords();
           render();
           return true;
-        }catch(e){ showToast(e.message); return false; }
+        }catch(e){
+          if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
+            showSaveRecovery(payload.record,"Save could not be verified. Your edits are still open. Select View saved version to compare before retrying.",e.message);
+          }else showToast(e.message,"error");
+          return false;
+        }
         finally {
           recordSaveInFlight=false;
           state.forceContactedAt=false;
@@ -3450,7 +3501,21 @@
         if(Number.isNaN(date.getTime())) return raw;
         return date.toLocaleString("en-US", {timeZone:"America/New_York", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})+" ET";
       }
-      function showToast(msg){ els.toast.textContent=msg; els.toast.classList.add("show"); clearTimeout(showToast.timer); showToast.timer=setTimeout(()=>els.toast.classList.remove("show"),2200); }
+      function alertTone(message){
+        if(/not verified|could not be verified|needs retry|activity edits kept|before .*refresh/i.test(message)) return "caution";
+        if(/failed|cannot|unable|not saved|error/i.test(message)) return "error";
+        if(/^(saved\b|guest saved\b|guest and service details saved\b|record restored\b)/i.test(message)) return "success";
+        if(/^(select|choose|wait|review|save record|add |enter |no )/i.test(message)) return "caution";
+        return "info";
+      }
+      function showToast(msg,tone=alertTone(msg)){
+        const labels={success:"Success",caution:"Caution",error:"Error"};
+        els.toast.dataset.tone=tone;
+        els.toast.textContent=labels[tone] ? labels[tone]+": "+msg : msg;
+        els.toast.classList.add("show");
+        clearTimeout(showToast.timer);
+        showToast.timer=setTimeout(()=>els.toast.classList.remove("show"),tone==="error"||tone==="caution"?6500:3000);
+      }
     })();
   </script>
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
