@@ -229,3 +229,47 @@ test('loading saved records establishes the baseline after record type defaults 
   h.node('notesInput').value='A real edit';
   assert.equal(h.q.hasUnsavedTourChanges(),true);
 });
+
+test('saving an unchanged loaded inquiry makes no API requests',async()=>{
+  const h=harness({updated_at:'2099-11-01T00:00:00Z'});
+  h.q.fillForm(h.base);
+  const actions=[];
+  h.q.setApi(async action=>{actions.push(action);return {};});
+  assert.equal(await h.q.saveRecord(),true);
+  assert.deepEqual(actions,[]);
+});
+
+for(const remoteChange of [
+  {updated_at:'2099-11-02T00:00:00Z'},
+  {is_archived:'Yes'}
+]){
+  test(`a stale editor preserves its draft without writing after ${Object.keys(remoteChange)[0]} changes`,async()=>{
+    const h=harness({updated_at:'2099-11-01T00:00:00Z'});
+    h.q.fillForm(h.base);
+    h.node('notesInput').value='Keep this local draft';
+    const actions=[];
+    h.q.setApi(async(action,payload)=>{
+      actions.push(action);
+      assert.equal(payload.filters.inquiry_id,h.base.inquiry_id);
+      return {records:[{...h.base,...remoteChange}]};
+    });
+    assert.equal(await h.q.saveRecord(),false);
+    assert.deepEqual(actions,['list_inquiries']);
+    assert.equal(h.node('notesInput').value,'Keep this local draft');
+    assert.match(h.node('crmSaveRecoveryMessage').textContent,/changed since you opened it/);
+  });
+}
+
+test('an edited inquiry with the same saved revision passes the pre-save check',async()=>{
+  const h=harness({updated_at:'2099-11-01T00:00:00Z'});
+  h.q.fillForm(h.base);
+  h.node('notesInput').value='A real edit';
+  const actions=[];
+  h.q.setApi(async(action,payload)=>{
+    actions.push(action);
+    if(action==='list_inquiries')return {records:[{...h.base,updated_at:'2099-11-01T00:00:00.000Z'}]};
+    return {record:payload.record};
+  });
+  assert.equal(await h.q.saveRecord(),true);
+  assert.deepEqual(actions,['list_inquiries','update_inquiry']);
+});
