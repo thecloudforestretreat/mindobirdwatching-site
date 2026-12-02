@@ -1,12 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import vm from "node:vm";
 
 const html=fs.readFileSync(new URL("../admin/guest-crm/index.html",import.meta.url),"utf8");
 const workflow=JSON.parse(fs.readFileSync(new URL("../deployment/multi-invoice-ledger/MBW-CRM-Admin-API-multi-invoice.json",import.meta.url),"utf8"));
 
+test("save verification reads once and quota errors pause subsequent reads", async()=>{
+  const start=html.indexOf("let crmReadCooldownUntil=0;");
+  const end=html.indexOf("\n      }",html.indexOf('const prefix=isRead?',start))+8;
+  let calls=0, status=200;
+  const context={clean:String,els:{apiUrlInput:{value:"qa"}},CRM_API_DEFAULT:"qa",
+    location:{origin:"http://localhost"},AbortController,URLSearchParams,Date,setTimeout,clearTimeout,
+    fetch:async()=>{calls++;return {ok:status===200,status,text:async()=>""};},
+    wait:async()=>{throw new Error("Unexpected retry");}};
+  vm.createContext(context);
+  vm.runInContext(html.slice(start,end),context);
+  await assert.rejects(context.api("list_inquiries",{verification_only:true}),/empty response/);
+  assert.equal(calls,1);
+  status=429;
+  await assert.rejects(context.api("list_inquiries",{}),/temporarily limiting/);
+  await assert.rejects(context.api("list_assignments",{}),/temporarily limited/);
+  assert.equal(calls,2);
+});
+
 test("blank write responses are never replayed by the CRM",()=>{
-  assert.match(html,/if\(isRead&&res\.ok&&!text\)/);
+  assert.match(html,/if\(isRead&&res\.ok&&!text&&!data\?\.verification_only\)/);
   assert.match(html,/CRM did not confirm the save\. Do not retry yet/);
   assert.doesNotMatch(html,/if\(res\.ok&&!text\)/);
 });

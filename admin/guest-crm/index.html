@@ -1384,6 +1384,10 @@
       }
       function loadDemoRecords(show){ state.records=[demo("INQ-DEMO-001","Jeanne Friedman","Full-Day Birdwatching Tour","2026-12-08","new","not_sent","unpaid","Cock-of-the-rock, tanagers, umbrella bird"),demo("INQ-DEMO-002","Jared","Two full days guided birding","2026-11-19","quoted","sent","unpaid","Rental vehicle. Interested in target bird builder."),demo("INQ-DEMO-003","Lauren","Quito to Mindo Day Trip","2026-11-13","booked","accepted","deposit_paid","2 guests, door-to-door Quito pickup")]; state.selectedId=state.records[0].inquiry_id; saveLocalRecords(); fillForm(getSelected()); render(); if(show) showToast("Demo records loaded"); }
       function demo(id,name,tour,date,status,quote,payment,notes){ return {inquiry_id:id,guest_id:"G-"+id.slice(-3),full_name:name,first_name:name.split(" ")[0]||"",last_name:name.split(" ").slice(1).join(" "),phone_number:"",phone_normalized:"",email:"",country:"",tour_type:tour,interest_category:tour,guest_count:"2",requested_date:date,duration_preference:"",transportation_needed:"",status,quote_status:quote,payment_status:payment,availability_status:"pending",followup_date:"",notes,internal_notes:"",created_at:new Date().toISOString(),updated_at:new Date().toISOString()}; }
+      let crmReadCooldownUntil=0;
+      function crmReadQuotaError(message){
+        return /API returned 429|quota exceeded|too many requests|rate.limit/i.test(String(message||""));
+      }
       async function api(action,data){
         const url=clean(els.apiUrlInput.value)||localStorage.getItem("mbwCrmApiUrl")||CRM_API_DEFAULT;
         if(!url) throw new Error("Add CRM API webhook URL in Settings");
@@ -1395,7 +1399,10 @@
         const payload={action,...data};
         delete payload.verified_save;
         const isRead=action.startsWith("list_");
-        const attempts=isRead?4:1;
+        const attempts=isRead&&!data?.verification_only?2:1;
+        if(isRead&&Date.now()<crmReadCooldownUntil){
+          throw Object.assign(new Error("CRM reads are temporarily limited. Wait about a minute, then check the saved record."),{crmReadThrottled:true});
+        }
         let lastError=null;
         for(let attempt=0;attempt<attempts;attempt++){
           const controller=new AbortController();
@@ -1413,7 +1420,7 @@
             // Read calls are safe to replay for backward compatibility. Never replay a
             // write after a blank response: the workflow may already have changed a
             // sheet before failing to return JSON, which would create duplicate rows.
-            if(isRead&&res.ok&&!text){
+            if(isRead&&res.ok&&!text&&!data?.verification_only){
               res=await fetch(url,{
                 method:"POST",
                 headers:{"Content-Type":"application/json"},
@@ -1434,6 +1441,10 @@
             return result;
           }catch(error){
             lastError=error;
+            if(crmReadQuotaError(error.message)){
+              crmReadCooldownUntil=Math.max(crmReadCooldownUntil,Date.now()+60000);
+              throw Object.assign(new Error("Google Sheets is temporarily limiting CRM requests. Wait about a minute before checking again."),{crmReadThrottled:true});
+            }
             if(attempt<attempts-1) await wait([1000,2500,5000][attempt]||5000);
           }finally{clearTimeout(timer);}
         }
@@ -1472,7 +1483,7 @@
       function scheduleRefreshRetry(delay){
         clearTimeout(refreshRetryTimer);
         const delays=[15000,30000,60000,120000,300000];
-        const retryDelay=Number(delay)||delays[Math.min(refreshRetryAttempt,delays.length-1)];
+        const retryDelay=Math.max(Number(delay)||delays[Math.min(refreshRetryAttempt,delays.length-1)],crmReadCooldownUntil-Date.now());
         refreshRetryTimer=setTimeout(()=>refreshCrm(true),retryDelay);
       }
       async function refreshCrm(background){
