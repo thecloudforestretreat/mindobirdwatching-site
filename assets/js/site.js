@@ -257,7 +257,7 @@
   }
 
   var script = document.createElement("script");
-  script.src = "/assets/js/mbw-attribution.js?v=20261201-consent";
+  script.src = "/assets/js/mbw-attribution.js?v=20261202-ee-referral";
   script.async = true;
   script.setAttribute("data-mbw-attribution", "true");
   window.MBWAttributionReady = new Promise(function (resolve, reject) {

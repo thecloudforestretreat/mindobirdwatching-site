@@ -9,7 +9,7 @@ const attributionKey = "mbw_attribution_v1";
 const contactEndpoint = "/api/attribution/contact-intent";
 const sessionEndpoint = "/api/attribution/session";
 
-function loadAttribution({ choice, savedChoice, storedAttribution } = {}) {
+function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl } = {}) {
   const calls = [];
   const listeners = new Map();
   const storage = new Map();
@@ -30,7 +30,7 @@ function loadAttribution({ choice, savedChoice, storedAttribution } = {}) {
       };
     },
   };
-  const location = new URL("https://mindobirdwatching.com/book-tour/?utm_source=qa");
+  const location = new URL(landingUrl || "https://mindobirdwatching.com/book-tour/?utm_source=qa");
   const window = {
     document,
     location,
@@ -115,4 +115,20 @@ test("an in-flight contact request cannot retry after consent is withdrawn", asy
   finish(Response.json({}, { status: 409 }));
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(calls.map(call => call.path), [sessionEndpoint, contactEndpoint]);
+});
+
+for (const [lang, profile] of [["en", "/recommendations/members/andes/mindo/mindo-bird-watching/"], ["es", "/es/recomendados/miembros/andes/mindo/mindo-bird-watching/"]]) {
+  test(`EE ${lang} profile context survives sanitized attribution without copying private query values`, () => {
+    const query = new URLSearchParams({utm_source:"experienceecuador",ee_partner:"mindo-bird-watching",ee_profile:profile,ee_language:lang,email:"private@example.invalid"});
+    const {calls} = loadAttribution({choice:"accepted",landingUrl:"https://mindobirdwatching.com/?"+query});
+    const landing = new URL(calls[0].body.session.first_touch.landing_page);
+    assert.equal(landing.searchParams.get("ee_profile"),profile);
+    assert.equal(landing.searchParams.get("ee_language"),lang);
+    assert.equal(landing.searchParams.has("email"),false);
+  });
+}
+test("unapproved EE profile values are discarded", () => {
+  const query=new URLSearchParams({utm_source:"experienceecuador",ee_partner:"mindo-bird-watching",ee_profile:"https://evil.example/private",ee_language:"en"});
+  const {calls}=loadAttribution({choice:"accepted",landingUrl:"https://mindobirdwatching.com/?"+query});
+  assert.equal(new URL(calls[0].body.session.first_touch.landing_page).searchParams.has("ee_profile"),false);
 });

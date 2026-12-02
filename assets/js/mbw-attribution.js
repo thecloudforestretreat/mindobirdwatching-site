@@ -8,7 +8,7 @@
   if (window.MBWAttribution && window.MBWAttribution.version) return;
   if (window.top !== window.self) return;
 
-  var VERSION = "1.5.0";
+  var VERSION = "1.5.1";
   var ENDPOINT = "/api/attribution/session";
   var CONTACT_ENDPOINT = "/api/attribution/contact-intent";
   var STORAGE_KEY = "mbw_attribution_v1";
@@ -139,6 +139,19 @@
       var value = cleanValue(current.get(key), 512);
       if (value) safe.searchParams.set(key, value);
     });
+    // Keep only the public, approved EE profile context; never retain arbitrary URL fields.
+    var eeProfile = current.get("ee_profile");
+    var eeProfiles = [
+      "/recommendations/members/andes/mindo/mindo-bird-watching/",
+      "/es/recomendados/miembros/andes/mindo/mindo-bird-watching/"
+    ];
+    if (["experienceecuador", "experienceecuador.com"].indexOf((current.get("utm_source") || "").toLowerCase()) !== -1 &&
+        current.get("ee_partner") === "mindo-bird-watching" && eeProfiles.indexOf(eeProfile) !== -1) {
+      safe.searchParams.set("ee_partner", "mindo-bird-watching");
+      safe.searchParams.set("ee_profile", eeProfile);
+      var eeLanguage = current.get("ee_language");
+      if (["en", "es"].indexOf(eeLanguage) !== -1) safe.searchParams.set("ee_language", eeLanguage);
+    }
     return safe.toString().slice(0, 2048);
   }
 

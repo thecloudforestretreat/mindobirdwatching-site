@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const load=async p=>import('data:text/javascript;base64,'+Buffer.from(read(p)).toString('base64'));
+// Use file URLs so endpoint-relative imports resolve as they do in production.
+const load=async p=>import(new URL('../'+p,import.meta.url));
 const intent=await load('functions/api/attribution/contact-intent.js');
 const crm=await load('functions/api/attribution/crm-contact.js');
 const visitor='v_testvisitor12345',session='s_testsession12345',id='ci_testintent12345';
