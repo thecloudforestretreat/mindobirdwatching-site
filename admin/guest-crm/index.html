@@ -1632,7 +1632,7 @@
         if(create)omit.add("inquiry_id");
         if(action==="create_guest_and_inquiry")omit.add("guest_id");
         const fields=Object.entries(record).filter(([key])=>!omit.has(key)).sort(([a],[b])=>a.localeCompare(b));
-        const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([action,fields])));
+        const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([action,fields,...(payload.expected_updated_at===undefined?[]:[payload.expected_updated_at,payload.expected_archived])])));
         const key="mbw.crm.save."+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
         // Store only a digest and opaque IDs, not the guest's form values.
         let claim;
@@ -1653,10 +1653,11 @@
           const response=await fetch("/api/admin/crm-save",{
             method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(29000),
             headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({action,request_id:claim.id,record,guest_row:payload.guest_row})
+            body:JSON.stringify({action,request_id:claim.id,record,guest_row:payload.guest_row,expected_updated_at:payload.expected_updated_at,expected_archived:payload.expected_archived})
           });
           const result=await response.json();
           if(!response.ok||result.ok!==true||result.request_id!==claim.id){
+            if(result.error==="inquiry_revision_conflict"){sessionStorage.removeItem(key);throw new Error(result.error);}
             if(result.error==="save_guard_unavailable")throw new Error("Save protection is unavailable. Your edits are still on screen. Check CRM sync health before retrying.");
             throw new Error("The CRM did not verify this save. Compare the existing inquiry before changing the draft.");
           }
@@ -1664,6 +1665,7 @@
           sessionStorage.removeItem(key);
           return result;
         }catch(error){
+          if(error.message==="inquiry_revision_conflict")throw error;
           throw Object.assign(new Error((error.name==="TimeoutError"?"CRM confirmation timed out; the write was not retried.":error.message)+" Reference: "+claim.id),{guardedSave:true});
         }
       }
@@ -1672,7 +1674,7 @@
         try{
           response=await api(action,{...payload,verified_save:true});
           return savedInquiryFromResponse(response,payload.record);
-        }catch(error){if(error.guardedSave)throw error;writeError=error;}
+        }catch(error){if(error.guardedSave||error.message==="inquiry_revision_conflict")throw error;writeError=error;}
 
         // A Google Sheets update can commit successfully while the workflow returns only
         // an acknowledgement (or times out before returning the written row). Never retry
@@ -1813,6 +1815,8 @@
                 showSaveRecovery(payload.record,"This inquiry changed since you opened it. Your draft is still open. View the saved version before deciding what to keep.","The CRM stopped before sending your update.");
                 return false;
               }
+              payload.expected_updated_at=baseline.updatedAt??"";
+              payload.expected_archived=baseline.archived;
             }
             const saved=await saveInquiryWithReadback(payload.action,payload);
             upsert(saved);
@@ -1840,7 +1844,9 @@
           render();
           return true;
         }catch(e){
-          if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
+          if(e.message==="inquiry_revision_conflict"){
+            showSaveRecovery(payload.record,"This inquiry changed while you were editing. Your draft is still open. View the saved version before deciding what to keep.","The CRM rejected the update before writing it.");
+          }else if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
             showSaveRecovery(payload.record,"We couldn’t confirm this save. Compare with the saved version before trying again. You can still search for other guests.",e.message);
           }else showToast(e.message,"error");
           return false;

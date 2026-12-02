@@ -47,7 +47,7 @@ export async function onRequestPost({request, env}) {
   if (raw.length > 131072) return reply(413, {ok:false,error:"save_payload_too_large"});
   let body;
   try { body = JSON.parse(raw); } catch { return reply(400, {ok:false,error:"invalid_json"}); }
-  const {action, request_id: requestId, record, guest_row: guestRow} = body || {};
+  const {action, request_id: requestId, record, guest_row: guestRow, expected_updated_at: expectedUpdatedAt, expected_archived: expectedArchived} = body || {};
   if (!actions.has(action) || !uuid.test(requestId || "") || !record || !inquiryId.test(record.inquiry_id || "") ||
       (action !== "update_inquiry" && (!guestRow || !record.guest_id || guestRow.guest_id !== record.guest_id))) {
     return reply(400, {ok:false,error:"invalid_save_request"});
@@ -70,7 +70,10 @@ export async function onRequestPost({request, env}) {
   // Only the owner of the durable claim may write. A timeout or duplicate
   // request can only read the source, including after a worker restart.
   if (claimed) {
-    try { await callCrm({action, record, inquiry_row:record, guest_row:guestRow, request_id:requestId}, 17000); }
+    try {
+      const upstream = await callCrm({action, record, inquiry_row:record, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
+      if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
+    }
     catch { /* An ambiguous write may already have committed. */ }
   }
   try {

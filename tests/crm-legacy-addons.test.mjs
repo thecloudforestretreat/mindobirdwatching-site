@@ -273,3 +273,38 @@ test('an edited inquiry with the same saved revision passes the pre-save check',
   assert.equal(await h.q.saveRecord(),true);
   assert.deepEqual(actions,['list_inquiries','update_inquiry']);
 });
+
+test('n8n routes revision and archive conflicts around the Sheets write',()=>{
+  const stored={inquiry_id:'QA-CONFLICT',updated_at:'2099-11-01T00:00:00Z',is_archived:'Yes'};
+  const prepare=(precondition)=>new Function('$','$input',processor)(
+    ()=>({first:()=>({json:{record:{inquiry_id:stored.inquiry_id},...precondition}})}),
+    {all:()=>[{json:stored}]}
+  )[0].json;
+  for(const precondition of [{expected_updated_at:'2099-10-31T00:00:00Z'},{expected_archived:false}]){
+    assert.deepEqual(prepare(precondition),{ok:false,error:'inquiry_revision_conflict'});
+  }
+  assert.equal(prepare({expected_updated_at:'2099-11-01T00:00:00.000Z',expected_archived:true}).ok,true);
+  assert.equal(prepare({}).ok,true);
+  assert.equal(workflow.connections['Update Inquiry - Prepare Row'].main[0][0].node,'CRM Inquiry Revision Matched');
+  assert.deepEqual(workflow.connections['CRM Inquiry Revision Matched'].main.map(branch=>branch[0].node),[
+    'Update CRM Inquiry - Google Sheets','Respond to Admin Page'
+  ]);
+});
+
+test('server conflict after a successful preflight keeps the draft and skips verification retry',async()=>{
+  const h=harness({updated_at:'2099-11-01T00:00:00Z'});
+  h.q.fillForm(h.base);
+  h.node('notesInput').value='Draft after a concurrent update';
+  const actions=[];
+  h.q.setApi(async(action,payload)=>{
+    actions.push(action);
+    if(action==='list_inquiries')return {records:[h.base]};
+    assert.equal(payload.expected_updated_at,h.base.updated_at);
+    assert.equal(payload.expected_archived,false);
+    throw new Error('inquiry_revision_conflict');
+  });
+  assert.equal(await h.q.saveRecord(),false);
+  assert.deepEqual(actions,['list_inquiries','update_inquiry']);
+  assert.equal(h.node('notesInput').value,'Draft after a concurrent update');
+  assert.match(h.node('crmSaveRecoveryMessage').textContent,/changed while you were editing/);
+});
