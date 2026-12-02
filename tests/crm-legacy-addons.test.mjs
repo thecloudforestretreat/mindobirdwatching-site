@@ -16,7 +16,7 @@ function harness(record={}){
   const backend=payload=>new Function('$','$input',processor)(()=>({first:()=>({json:payload})}),{all:()=>rows.map(json=>({json}))})[0].json;
   const context={console,URL,URLSearchParams,Date,Intl,setTimeout:()=>0,clearTimeout:()=>{},location:{hostname:'localhost',search:''},localStorage:{getItem(){return null;},setItem(){}},document:{getElementById:node,addEventListener(){},querySelectorAll(){return[];}},window:{addEventListener(){},scrollTo(){},location:{search:''}},persist:async(action,payload)=>{assert.equal(action,'update_inquiry');calls.push(structuredClone(payload));const saved=backend(payload);assert.notEqual(saved.ok,false);Object.assign(rows[0],saved.record);return saved;}};
   vm.createContext(context);
-  vm.runInContext(script.replace('    })();',`globalThis.qa={cache,state,els,fillQuoteOptions,formRecord,saveRecord,normalizeCrmRecord,primaryTourItemFromRecord,additionalTourItemsForForm,normalizeTourItems,assignmentTourItems,renderAssignmentTourItems,savedInquiryFromResponse,setApi(fn){api=fn},setOperations(fn){loadGlobalOperationsData=fn},tourFormSnapshot,hasUnsavedTourChanges,refreshCrm,startNewRecord,getFiltered,install(){api=persist;resolveReference=async()=>null;render=()=>{};saveLocalRecords=()=>{};showToast=()=>{};upsert=record=>{state.records=[normalizeCrmRecord(record)]}}};})();`),context);
+  vm.runInContext(script.replace('    })();',`globalThis.qa={cache,state,els,fillForm,fillQuoteOptions,formRecord,saveRecord,normalizeCrmRecord,primaryTourItemFromRecord,additionalTourItemsForForm,normalizeTourItems,assignmentTourItems,renderAssignmentTourItems,savedInquiryFromResponse,setApi(fn){api=fn},setOperations(fn){loadGlobalOperationsData=fn},tourFormSnapshot,hasUnsavedTourChanges,refreshCrm,startNewRecord,getFiltered,install(){api=persist;resolveReference=async()=>null;render=()=>{};saveLocalRecords=()=>{};showToast=()=>{};upsert=record=>{state.records=[normalizeCrmRecord(record)]}}};})();`),context);
   const q=context.qa;q.cache();q.install();Object.assign(base,q.normalizeCrmRecord(base));q.state.records=[base];q.state.selectedId=base.inquiry_id;
   for(const [id,value] of Object.entries({modeInput:'update',guestIdInput:base.guest_id,firstNameInput:'QA',fullNameInput:'QA Guest',emailInput:'qa@example.invalid',countryInput:'US',sourceInput:'site_book_tour',tourInput:'Birdwatching',guestCountInput:'2',dateInput:'2099-11-26',recordStatusInput:base.status,quoteStatusInput:base.quote_status,paymentStatusInput:'unpaid',serviceTypeInput:'Birdwatching',priorityInput:'normal',followupInput:'2099-11-01'}))node(id).value=value;
   function load(){
@@ -218,4 +218,13 @@ test('an unverified save names its inquiry and leaves an unrelated search usable
   h.node('crmSaveRecoveryDismiss').onclick();
   assert.equal(h.node('crmSaveRecovery').hidden,true);
   assert.equal(h.node('priorityInput').value,'high');
+});
+
+test('loading saved records establishes the baseline after record type defaults are populated',()=>{
+  const h=harness();
+  h.q.fillForm(h.base);
+  assert.equal(h.node('pricingModelInput').value,'retail');
+  assert.equal(h.q.hasUnsavedTourChanges(),false);
+  h.node('notesInput').value='A real edit';
+  assert.equal(h.q.hasUnsavedTourChanges(),true);
 });
