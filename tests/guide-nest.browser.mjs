@@ -400,10 +400,13 @@ test("Guide Nest keeps booked tour actions, calendar, sightings, and sharing usa
     assert.equal(await page.locator("#plansNav").isVisible(), false);
     assert.equal(new URL(page.url()).searchParams.get("view"), null);
     const reportUrl = new URL(reportHref);
+    assert.equal(reportUrl.searchParams.has("contributor"), false);
+    reportUrl.searchParams.set("contributor", "999");
     await page.goto(`http://127.0.0.1:${port}${reportUrl.pathname}${reportUrl.search}`);
     assert.equal(await page.locator("#tourDate").inputValue(), "2026-10-15");
     assert.equal(await page.locator("#tourType").inputValue(), "half_day");
     assert.equal(await page.locator("#bookingReference").inputValue(), "A-PAST");
-    assert.equal(await page.locator("#contributorNumber").inputValue(), "007");
+    assert.equal(await page.locator("#contributorNumber").inputValue(), "");
+    assert.equal(new URL(page.url()).searchParams.has("contributor"), false);
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 });

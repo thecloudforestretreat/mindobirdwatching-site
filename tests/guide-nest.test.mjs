@@ -582,5 +582,6 @@ test("Guide Nest static shell includes the required restricted workflows", () =>
   const recap = fs.readFileSync(new URL("../assets/js/guide-tour-recap.js", import.meta.url), "utf8");
   assert.match(recap, /params\.get\("date"\)/);
   assert.match(recap, /params\.get\("tour_type"\)/);
-  assert.match(recap, /params\.get\("contributor"\)/);
+  assert.match(recap, /searchParams\.delete\("contributor"\)/);
+  assert.doesNotMatch(recap, /params\.get\("contributor"\)/);
 });
