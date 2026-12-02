@@ -142,6 +142,14 @@
         <button class="tab" data-view="intake" type="button">Create / Edit</button>
         <button class="tab" data-view="settings" type="button">Settings</button>
       </nav>
+      <section id="crmSaveRecovery" hidden aria-labelledby="crmSaveRecoveryTitle">
+        <h2 id="crmSaveRecoveryTitle">CRM save result</h2>
+        <p id="crmSaveRecoveryMessage" role="status"></p>
+        <details><summary>Details</summary><p id="crmSaveRecoveryDetails"></p></details>
+        <p id="crmSaveRecoverySaved" role="status"></p>
+        <button id="crmSaveRecoveryRead" type="button">View saved version</button>
+        <button id="crmSaveRecoveryDismiss" type="button">Dismiss</button>
+      </section>
       <div class="grid">
         <aside class="panel sticky quickFiltersPanel" id="quickFiltersPanel">
           <div class="quickFiltersHeader">
@@ -572,20 +580,12 @@
   </main>
   <style>
     #toast { max-width:min(420px, calc(100vw - 36px)); overflow-wrap:anywhere; }
-    #crmSaveRecovery { max-width:min(520px, calc(100vw - 56px)); border:1px solid; border-radius:16px; padding:20px; overflow-wrap:anywhere; }
+    #crmSaveRecovery { margin:0 0 14px; border:1px solid; border-radius:16px; padding:20px; overflow-wrap:anywhere; }
     #toast[data-tone="success"], #crmSaveRecovery[data-tone="success"] { background:#e4f5e8; color:#114d2a; border:1px solid #86bb96; }
     #toast[data-tone="caution"], #crmSaveRecovery[data-tone="caution"] { background:#fff4d3; color:#694600; border:1px solid #d6ad55; }
     #toast[data-tone="error"], #crmSaveRecovery[data-tone="error"] { background:#fde9e7; color:#861e18; border:1px solid #d89a94; }
   </style>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <dialog id="crmSaveRecovery" aria-labelledby="crmSaveRecoveryTitle">
-    <h2 id="crmSaveRecoveryTitle">CRM save result</h2>
-    <p id="crmSaveRecoveryMessage" role="status"></p>
-    <details><summary>Details</summary><p id="crmSaveRecoveryDetails"></p></details>
-    <p id="crmSaveRecoverySaved" role="status"></p>
-    <button id="crmSaveRecoveryRead" type="button">View saved version</button>
-    <form method="dialog" style="display:inline"><button>Return to draft</button></form>
-  </dialog>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
   <script>
     (function(){
@@ -1436,7 +1436,7 @@
             try{result=text?JSON.parse(text):null;}catch(parseError){throw new Error("API returned invalid JSON");}
             if(!result) throw new Error(isRead
               ?"API returned an empty response"
-              :"CRM did not confirm the save. Do not retry yet; refresh and search for the guest first.");
+              :"CRM did not confirm the save. Do not retry yet.");
             if(result.ok===false) throw new Error(result.error||"API rejected the request");
             return result;
           }catch(error){
@@ -1587,7 +1587,7 @@
         const requestedRow=normalizeCrmRecord(requested),savedRow=normalizeCrmRecord(saved);
         const verificationFields=["status","assigned_to","first_name","last_name","email","phone_normalized","country","requested_date_start","requested_date_end","guest_count","tour_type","service_type","product_selected","duration_preference","transportation_needed","pickup_location","priority","availability_status","quote_status","payment_status","followup_date","promo_code","is_archived","record_type","organization_name","contact_role","relationship_stage","partner_type","company_website","pricing_model","rate_sheet_version","rates_sent_at","referring_partner_id"];
         const mismatched=verificationFields.filter(field=>clean(savedRow[field])!==clean(requestedRow[field]));
-        if(mismatched.length) throw new Error("Record save not verified. Your edits are kept; the CRM read-back differs in: "+mismatched.join(", ")+". Do not refresh before reviewing.");
+        if(mismatched.length) throw new Error("Record save not verified. The saved record differs in: "+mismatched.join(", ")+".");
         const verified={...requested,...saved};
         delete verified.lifecycle_override;
         return verified;
@@ -1673,39 +1673,47 @@
           return savedInquiryFromResponse(readback,payload.record);
         }catch(readError){
           const detail=writeError&&writeError.message?writeError.message:"the CRM did not return the saved record";
-          throw new Error("CRM save outcome is not verified. Your edits are still on screen. Do not retry the save yet; refresh and search for the guest first. Initial result: "+detail);
+          throw new Error("CRM save outcome is not verified. "+detail);
         }
       }
       function canPreserveUnavailableReference(error){
         return els.modeInput.value==="update"&&/contact_intent_not_found/i.test(clean(error&&error.message));
       }
       function showSaveRecovery(record,message,detail,tone="caution"){
-        const dialog=document.getElementById("crmSaveRecovery");
-        dialog.dataset.tone=tone;
+        const notice=document.getElementById("crmSaveRecovery");
+        notice.dataset.tone=tone;
+        const inquiryId=clean(record?.inquiry_id);
+        notice.dataset.inquiryId=inquiryId;
+        const name=clean(record?.full_name)||[record?.first_name,record?.last_name].map(clean).filter(Boolean).join(" ");
+        const subject=[name,inquiryId].filter(Boolean).join(" · ")||"New inquiry";
         document.getElementById("crmSaveRecoveryTitle").textContent=tone==="error"?"Save error":"Save caution";
         const saved=document.getElementById("crmSaveRecoverySaved");
         const read=document.getElementById("crmSaveRecoveryRead");
-        document.getElementById("crmSaveRecoveryMessage").textContent=message;
+        document.getElementById("crmSaveRecoveryMessage").textContent=subject+" — "+message;
         document.getElementById("crmSaveRecoveryDetails").textContent=detail;
         saved.textContent="";
-        read.hidden=!clean(record?.inquiry_id);
-        read.onclick=async()=>{
+        read.hidden=!inquiryId;
+        read.disabled=false;
+        const checkSaved=async()=>{
           read.disabled=true;
           saved.textContent="Checking the saved inquiry…";
           try{
-            const rows=extractRecords(await api("list_inquiries",{filters:{inquiry_id:record.inquiry_id},verification_only:true}))
-              .filter(row=>clean(row.inquiry_id)===clean(record.inquiry_id));
+            const rows=extractRecords(await api("list_inquiries",{filters:{inquiry_id:inquiryId},verification_only:true}))
+              .filter(row=>clean(row.inquiry_id)===inquiryId);
+            if(read.onclick!==checkSaved) return;
             if(rows.length!==1){
               saved.textContent=rows.length?"Multiple saved rows matched this inquiry.":"No saved row matched this inquiry.";
               return;
             }
             const row=rows[0];
-            saved.textContent=`Saved inquiry ${row.inquiry_id} · Status: ${row.status||"—"} · Priority: ${row.priority||"—"} · Tour: ${row.tour_type||"—"} · Product: ${row.product_selected||"—"} · Updated: ${row.updated_at||"—"}`;
+            saved.textContent=`Saved inquiry ${row.inquiry_id} · Status: ${row.status||"—"} · Priority: ${row.priority||"—"} · Archived: ${row.is_archived||"—"} · Tour: ${row.tour_type||"—"} · Product: ${row.product_selected||"—"} · Updated: ${row.updated_at||"—"}`;
           }catch{
-            saved.textContent="The saved inquiry could not be loaded. Your draft is still open.";
-          }finally{read.disabled=false;}
+            if(read.onclick===checkSaved) saved.textContent="The saved inquiry could not be loaded.";
+          }finally{if(read.onclick===checkSaved) read.disabled=false;}
         };
-        if(!dialog.open)dialog.showModal();
+        read.onclick=checkSaved;
+        document.getElementById("crmSaveRecoveryDismiss").onclick=()=>{notice.hidden=true;};
+        notice.hidden=false;
       }
       async function saveRecord(){
         if(els.modeInput.value==="update"&&getSelected()?._missingPersistedInquiryId){
@@ -1782,6 +1790,8 @@
           if(clean(els.apiUrlInput.value)||CRM_API_DEFAULT){
             const saved=await saveInquiryWithReadback(payload.action,payload);
             upsert(saved);
+            const recoveryNotice=document.getElementById("crmSaveRecovery");
+            if(recoveryNotice.dataset.inquiryId===clean(saved.inquiry_id)) recoveryNotice.hidden=true;
             let mealSyncError="";
             try{await syncAndVerifyBookingOptions(saved);}
             catch(error){mealSyncError=error.message;}
@@ -1805,7 +1815,7 @@
           return true;
         }catch(e){
           if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
-            showSaveRecovery(payload.record,"Save could not be verified. Your edits are still open. Select View saved version to compare before retrying.",e.message);
+            showSaveRecovery(payload.record,"Save could not be verified. Use View saved version before retrying this inquiry.",e.message);
           }else showToast(e.message,"error");
           return false;
         }

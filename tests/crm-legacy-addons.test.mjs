@@ -16,7 +16,7 @@ function harness(record={}){
   const backend=payload=>new Function('$','$input',processor)(()=>({first:()=>({json:payload})}),{all:()=>rows.map(json=>({json}))})[0].json;
   const context={console,URL,URLSearchParams,Date,Intl,setTimeout:()=>0,clearTimeout:()=>{},location:{hostname:'localhost',search:''},localStorage:{getItem(){return null;},setItem(){}},document:{getElementById:node,addEventListener(){},querySelectorAll(){return[];}},window:{addEventListener(){},scrollTo(){},location:{search:''}},persist:async(action,payload)=>{assert.equal(action,'update_inquiry');calls.push(structuredClone(payload));const saved=backend(payload);assert.notEqual(saved.ok,false);Object.assign(rows[0],saved.record);return saved;}};
   vm.createContext(context);
-  vm.runInContext(script.replace('    })();',`globalThis.qa={cache,state,els,fillQuoteOptions,formRecord,saveRecord,normalizeCrmRecord,primaryTourItemFromRecord,additionalTourItemsForForm,normalizeTourItems,assignmentTourItems,renderAssignmentTourItems,savedInquiryFromResponse,setApi(fn){api=fn},setOperations(fn){loadGlobalOperationsData=fn},tourFormSnapshot,hasUnsavedTourChanges,refreshCrm,startNewRecord,install(){api=persist;resolveReference=async()=>null;render=()=>{};saveLocalRecords=()=>{};showToast=()=>{};upsert=record=>{state.records=[normalizeCrmRecord(record)]}}};})();`),context);
+  vm.runInContext(script.replace('    })();',`globalThis.qa={cache,state,els,fillQuoteOptions,formRecord,saveRecord,normalizeCrmRecord,primaryTourItemFromRecord,additionalTourItemsForForm,normalizeTourItems,assignmentTourItems,renderAssignmentTourItems,savedInquiryFromResponse,setApi(fn){api=fn},setOperations(fn){loadGlobalOperationsData=fn},tourFormSnapshot,hasUnsavedTourChanges,refreshCrm,startNewRecord,getFiltered,install(){api=persist;resolveReference=async()=>null;render=()=>{};saveLocalRecords=()=>{};showToast=()=>{};upsert=record=>{state.records=[normalizeCrmRecord(record)]}}};})();`),context);
   const q=context.qa;q.cache();q.install();Object.assign(base,q.normalizeCrmRecord(base));q.state.records=[base];q.state.selectedId=base.inquiry_id;
   for(const [id,value] of Object.entries({modeInput:'update',guestIdInput:base.guest_id,firstNameInput:'QA',fullNameInput:'QA Guest',emailInput:'qa@example.invalid',countryInput:'US',sourceInput:'site_book_tour',tourInput:'Birdwatching',guestCountInput:'2',dateInput:'2099-11-26',recordStatusInput:base.status,quoteStatusInput:base.quote_status,paymentStatusInput:'unpaid',serviceTypeInput:'Birdwatching',priorityInput:'normal',followupInput:'2099-11-01'}))node(id).value=value;
   function load(){
@@ -116,8 +116,8 @@ test('refresh protection covers ordinary CRM fields, not only activity rows',asy
 test('save uses the returned persisted row and rejects an acknowledgement without it',async()=>{
  const h=harness({tour_add_ons:'Night Walk'});h.load();
  h.q.setApi(async()=>({ok:true}));assert.equal(await h.q.saveRecord(),false);
- assert.equal(h.node('crmSaveRecovery').open,true);
- assert.match(h.node('crmSaveRecoveryMessage').textContent,/Your edits are still open/);
+ assert.equal(h.node('crmSaveRecovery').hidden,false);
+ assert.match(h.node('crmSaveRecoveryMessage').textContent,/QA-QUOTE-DATE/);
  h.q.setApi(async(action,payload)=>({...payload.record,updated_at:'2099-12-01T00:00:00Z'}));
  assert.equal(await h.q.saveRecord(),true);assert.equal(h.q.state.records[0].updated_at,'2099-12-01T00:00:00Z');
 });
@@ -186,3 +186,36 @@ for(const fail of [false,true]){
     if(!fail) assert.equal(h.q.state.records[0].inquiry_id,h.base.inquiry_id);
   });
 }
+
+test('an unverified save names its inquiry and leaves an unrelated search usable',async()=>{
+  assert.match(html,/<section id="crmSaveRecovery" hidden/);
+  const h=harness({full_name:'Robert QA',status:'planning'});
+  h.load();
+  h.node('firstNameInput').value='Robert';
+  h.node('fullNameInput').value='Robert QA';
+  h.node('priorityInput').value='high';
+  h.q.state.records.push(h.q.normalizeCrmRecord({inquiry_id:'QA-SEARCH-GUEST',full_name:'Search Guest',status:'planning'}));
+  const actions=[];
+  let saved;
+  h.q.setApi(async(action,payload)=>{
+    actions.push(action);
+    if(action==='update_inquiry'){
+      saved={...payload.record,priority:'normal',is_archived:'Yes'};
+      return {record:saved};
+    }
+    assert.equal(action,'list_inquiries');
+    assert.equal(payload.filters.inquiry_id,'QA-QUOTE-DATE');
+    return {records:[saved]};
+  });
+  assert.equal(await h.q.saveRecord(),false);
+  assert.match(h.node('crmSaveRecoveryMessage').textContent,/Robert QA · QA-QUOTE-DATE/);
+  assert.match(h.node('crmSaveRecoveryDetails').textContent,/priority, is_archived/);
+  h.node('searchInput').value='Search Guest';
+  assert.deepEqual(Array.from(h.q.getFiltered(),row=>row.inquiry_id),['QA-SEARCH-GUEST']);
+  assert.deepEqual(actions,['update_inquiry','list_inquiries']);
+  await h.node('crmSaveRecoveryRead').onclick();
+  assert.match(h.node('crmSaveRecoverySaved').textContent,/QA-QUOTE-DATE.*Priority: normal · Archived: Yes/);
+  h.node('crmSaveRecoveryDismiss').onclick();
+  assert.equal(h.node('crmSaveRecovery').hidden,true);
+  assert.equal(h.node('priorityInput').value,'high');
+});
