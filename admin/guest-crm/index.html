@@ -580,11 +580,20 @@
   </main>
   <style>
     #toast { max-width:min(420px, calc(100vw - 36px)); overflow-wrap:anywhere; }
+    #crmDiscardDraft { max-width:min(440px, calc(100vw - 48px)); border:1px solid #d6ad55; border-radius:16px; padding:20px; background:#fff4d3; color:#694600; }
     #crmSaveRecovery { margin:0 0 14px; border:1px solid; border-radius:16px; padding:20px; overflow-wrap:anywhere; }
     #toast[data-tone="success"], #crmSaveRecovery[data-tone="success"] { background:#e4f5e8; color:#114d2a; border:1px solid #86bb96; }
     #toast[data-tone="caution"], #crmSaveRecovery[data-tone="caution"] { background:#fff4d3; color:#694600; border:1px solid #d6ad55; }
     #toast[data-tone="error"], #crmSaveRecovery[data-tone="error"] { background:#fde9e7; color:#861e18; border:1px solid #d89a94; }
   </style>
+  <dialog id="crmDiscardDraft" aria-labelledby="crmDiscardDraftTitle" aria-describedby="crmDiscardDraftMessage">
+    <h2 id="crmDiscardDraftTitle">Leave this draft?</h2>
+    <p id="crmDiscardDraftMessage"></p>
+    <form method="dialog">
+      <button autofocus>Keep editing</button>
+      <button id="crmDiscardDraftOpen" type="button" class="dangerBtn">Discard and open guest</button>
+    </form>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
   <script>
@@ -615,7 +624,7 @@
         document.getElementById("preparationRep").addEventListener("change",event=>{preparationRep=event.target.value;renderPreparationOverview();});
         document.getElementById("preparationCards").addEventListener("click",event=>{
           const open=event.target.closest("[data-preparation-open]"),copy=event.target.closest("[data-preparation-copy]");
-          if(open){if(hasUnsavedTourChanges()){showToast("Save Record before reviewing another booking.");return;}selectRecord(open.dataset.preparationOpen);}
+          if(open)selectRecord(open.dataset.preparationOpen);
           if(copy){const model=preparationRows.find(row=>row.id===copy.dataset.preparationCopy);if(!preparationCanCopy(model)){showToast("Refresh CRM and resolve missing details before copying the message.");return;}copyPlainText(MbwCrmPreparation.message(model)).then(()=>showToast("Message copied · Nothing sent")).catch(()=>showToast("Could not copy message"));}
         });
         document.getElementById("conversationAssistant").addEventListener("click",event=>{if(event.target.closest("#summarizeConversationBtn"))summarizeConversation();});
@@ -1815,7 +1824,7 @@
           return true;
         }catch(e){
           if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
-            showSaveRecovery(payload.record,"Save could not be verified. Use View saved version before retrying this inquiry.",e.message);
+            showSaveRecovery(payload.record,"We couldn’t confirm this save. Compare with the saved version before trying again. You can still search for other guests.",e.message);
           }else showToast(e.message,"error");
           return false;
         }
@@ -2068,10 +2077,30 @@
         target.querySelectorAll(".record").forEach(el=>el.addEventListener("click",event=>{ if(event.target.closest("details")) return; selectRecord(el.dataset.id); }));
         target.querySelectorAll(".followupBadge[tabindex]").forEach(badge=>badge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectRecord(badge.closest(".record").dataset.id);}}));
       }
-      function selectRecord(id){
-        if(id!==state.selectedId&&hasUnsavedTourChanges()){
-          showToast("Save Record before opening another guest. Your unsaved edits are still on screen.");
+      function selectRecord(id,discardDraft=false){
+        if(recordSaveInFlight){
+          showToast("A save is in progress. Open the guest after it finishes.","caution");
           return false;
+        }
+        if(hasUnsavedTourChanges()){
+          if(id===state.selectedId){
+            setView("intake");
+            return true;
+          }
+          const target=state.records.find(record=>record.inquiry_id===id);
+          if(!target) return false;
+          if(!discardDraft){
+            const dialog=document.getElementById("crmDiscardDraft");
+            document.getElementById("crmDiscardDraftMessage").textContent=`You have unsaved edits. Keep editing, or discard them to open ${target.full_name||"the selected guest"}.`;
+            document.getElementById("crmDiscardDraftOpen").onclick=()=>{
+              dialog.close();
+              selectRecord(id,true);
+            };
+            if(!dialog.open)dialog.showModal();
+            return false;
+          }
+          const notice=document.getElementById("crmSaveRecovery");
+          if(notice.dataset.inquiryId===state.selectedId) notice.hidden=true;
         }
         resetStripeDeposits();state.selectedId=id;resetCommunicationContext(getSelected());state.interactions=[];state.assignments=[];state.bookings=[];state.payments=[];state.editingPaymentId="";updateQueueCursor();fillForm(getSelected());clearAssignmentForm();els.assignedToInput.value=normalizeRep(getSelected()?.assigned_to);renderPaymentLedger();setView("intake");window.scrollTo({top:0,behavior:"smooth"});
         return true;
