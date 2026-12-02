@@ -221,8 +221,9 @@ test('an unverified save names its inquiry and leaves an unrelated search usable
 });
 
 test('loading saved records establishes the baseline after record type defaults are populated',()=>{
-  const h=harness();
+  const h=harness({assigned_to:'SS'});
   h.q.fillForm(h.base);
+  assert.equal(h.node('assignedToInput').value,'SS');
   assert.equal(h.node('pricingModelInput').value,'retail');
   assert.equal(h.q.hasUnsavedTourChanges(),false);
   h.node('notesInput').value='A real edit';
