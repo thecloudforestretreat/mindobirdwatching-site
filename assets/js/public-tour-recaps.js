@@ -6,7 +6,6 @@
   const copy = spanish ? {
     half: "Medio día", full: "Día completo", check: "Ver lista completa",
     latest: { "half-day": "Última salida de medio día", "full-day": "Última salida de día completo" },
-    photo: "Especie de esta lista",
     ask: "Consultar por esta salida",
     species: "especies registradas", empty: "No hay listas que coincidan con estos filtros.",
     browse: "Ver todas las especies registradas", reports: "listas", more: "Ver más listas",
@@ -14,7 +13,6 @@
   } : {
     half: "Half day", full: "Full day", check: "View full checklist",
     latest: { "half-day": "Latest half-day tour", "full-day": "Latest full-day tour" },
-    photo: "Species from this checklist",
     ask: "Ask about this outing",
     species: "species recorded", empty: "No checklists match these filters.",
     browse: "Browse all recorded species", reports: "checklists", more: "Show more checklists",
@@ -30,11 +28,6 @@
   const tourLength = document.querySelector("[data-inquiry-duration]");
   const routeInterest = document.querySelector("[name=route_interests]");
   const note = document.querySelector("[name=visitor_notes]");
-  const photos = {
-    andcot1: "/assets/images/bird-gallery/MBW-Bird-gallery-andean-cock-of-the-rock.jpg",
-    vepcor1: "/assets/images/birds/mbw_velvet_purple_coronet_01.jpg",
-    chotou1: "/assets/images/bird-gallery/MBW-Bird-gallery-choco-toucan.jpg"
-  };
   const element = (tag, content, className) => {
     const node = document.createElement(tag);
     if (content != null) node.textContent = content;
@@ -51,6 +44,7 @@
     recap_id: report.date + "-" + report.duration + "-" + report.area, tour_duration: report.duration
   });
   document.querySelector("main").addEventListener("click", event => {
+    if (event.target.closest("[data-recap-search-link]")) archiveSection.open = true;
     const link = event.target.closest("[data-recap-action], [data-recap-resource]");
     if (!link) return;
     if (link.dataset.recapResource) {
@@ -63,16 +57,20 @@
     if (link.dataset.bird && note) {
       const interest = (spanish ? "Ave de interés: " : "Target bird: ") + link.dataset.bird;
       if (!note.value.includes(interest)) note.value = [note.value.trim(), interest].filter(Boolean).join("\n");
+      const optional = note.closest("details");
+      if (optional) optional.open = true;
     }
     track("recent_sightings_booking_click", { destination: link.dataset.recapAction, tour_duration: duration });
   });
 
   function renderCard(report, birds, isFeatured = false, matchedBird) {
-    const article = element("article", null, "tourRecapCard");
+    const article = element(isFeatured ? "div" : "article", null,
+      isFeatured ? "tourRecapCard" : "infoCard tourRecapCard");
     const duration = report.duration === "half-day" ? copy.half : copy.full;
-    const heading = element("h3", isFeatured ? copy.latest[report.duration] : duration);
-    const area = element("p", copy.areas[report.area], "tourRecapArea");
-    const count = element("p", report.birds.length + " " + copy.species, "tourRecapCount");
+    const heading = element(isFeatured ? "h4" : "h3", isFeatured ? copy.latest[report.duration] : duration);
+    const count = element("p", null, "tourRecapCount");
+    count.append(element("strong", report.birds.length + " " + copy.species),
+      document.createTextNode(" · " + copy.areas[report.area]));
     const highlights = element("p", report.highlights.map(code => birdName(birds[code])).join(" · "), "tourRecapHighlights");
     const details = element("details");
     details.addEventListener("toggle", () => {
@@ -87,29 +85,15 @@
       list.append(li);
     }
     details.append(element("summary", copy.check), list);
-    const summary = element("div", null, "tourRecapLead");
-    const facts = element("div");
-    facts.append(heading, area, count);
-    summary.append(facts);
-    if (isFeatured) {
-      const preferred = report.duration === "full-day" ? "andcot1" : "vepcor1";
-      const code = [preferred, ...report.highlights].find(code => report.birds.includes(code) && photos[code]);
-      if (code) {
-        const photo = element("img", null, "tourRecapSpeciesPhoto");
-        photo.src = photos[code];
-        photo.alt = copy.photo + " · " + birdName(birds[code]);
-        photo.loading = "lazy";
-        photo.decoding = "async";
-        summary.append(photo);
-      }
-    }
+    article.append(heading, count, highlights, details);
+    if (isFeatured) return article;
     const link = element("a", copy.ask, "tourRecapTourLink");
     link.href = "#recentSightingsForm";
-    link.dataset.recapAction = isFeatured ? "featured_checklist" : "archive_checklist";
+    link.dataset.recapAction = "archive_checklist";
     link.dataset.duration = report.duration;
     link.dataset.area = report.area;
     if (matchedBird) link.dataset.bird = birdName(matchedBird);
-    article.append(summary, highlights, details, link);
+    article.append(link);
     return article;
   }
 
@@ -129,7 +113,10 @@
       if (!sorted.length) return;
       const latest = ["full-day", "half-day"].map(duration =>
         sorted.find(report => report.duration === duration)).filter(Boolean);
-      featured.replaceChildren(...latest.map(report => renderCard(report, birds, true)));
+      featured.querySelectorAll("[data-featured-report]").forEach(slot => {
+        const report = latest.find(report => report.duration === slot.dataset.featuredReport);
+        if (report) slot.replaceChildren(renderCard(report, birds, true));
+      });
       const requested = new URLSearchParams(location.search).get("duration");
       let duration = filters.some(button => button.dataset.recapFilter === requested) ? requested : "all";
       if (duration !== "all" && tourLength) tourLength.value = duration;
