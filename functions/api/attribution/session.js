@@ -1,3 +1,5 @@
+import { journeyEvent, QA_ID } from "../../lib/journey.mjs";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -54,11 +56,10 @@ function metaIdFromUrl(urlValue, key) {
   }
 }
 
-function pickMetaId(session, meta, first, last, key) {
+function pickMetaId(session, meta, last, key) {
   return cleanMetaId(meta[key])
     || cleanMetaId(session[key])
-    || metaIdFromUrl(last.landing_page, key)
-    || metaIdFromUrl(first.landing_page, key);
+    || metaIdFromUrl(last.landing_page, key);
 }
 
 function isSameOrigin(request) {
@@ -107,6 +108,15 @@ export async function onRequestPost({ request, env }) {
     if (!visitorId || !sessionId) {
       return reply(400, { ok: false, error: "valid_visitor_and_session_ids_required" });
     }
+    const qa = QA_ID.test(sessionId) && sessionId.startsWith('qa_s_') && QA_ID.test(visitorId) && visitorId.startsWith('qa_v_');
+    if ((sessionId.startsWith('qa_') || visitorId.startsWith('qa_')) && !qa) {
+      return reply(400, { ok: false, error: 'invalid_qa_ids' });
+    }
+    if (!qa && [session.utm?.content, session.utm?.campaign, session.utm?.source].some(value => /^qa(?:_|-|$)/i.test(value || ''))) {
+      return reply(200, { ok: true, skipped: 'qa' });
+    }
+    const journey = Array.isArray(payload.journey) ? payload.journey : [];
+    if (journey.length > 8) return reply(400, { ok: false, error: 'journey_batch_too_large' });
 
     const now = new Date().toISOString();
     const firstSeenAt = cleanTimestamp(visitor.first_seen_at, now);
@@ -125,9 +135,9 @@ export async function onRequestPost({ request, env }) {
     const utm = session.utm && typeof session.utm === "object" ? session.utm : {};
     const clickIds = session.click_ids && typeof session.click_ids === "object" ? session.click_ids : {};
     const meta = session.meta && typeof session.meta === "object" ? session.meta : {};
-    const metaCampaignId = pickMetaId(session, meta, first, last, "meta_campaign_id");
-    const metaAdsetId = pickMetaId(session, meta, first, last, "meta_adset_id");
-    const metaAdId = pickMetaId(session, meta, first, last, "meta_ad_id");
+    const metaCampaignId = pickMetaId(session, meta, last, "meta_campaign_id");
+    const metaAdsetId = pickMetaId(session, meta, last, "meta_adset_id");
+    const metaAdId = pickMetaId(session, meta, last, "meta_ad_id");
 
     const visitorStatement = env.MBW_ATTRIBUTION_DB.prepare(`
       INSERT INTO visitors (visitor_id, first_seen_at, last_seen_at, consent_status)
@@ -139,6 +149,7 @@ export async function onRequestPost({ request, env }) {
           ELSE excluded.consent_status
         END,
         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE visitors.consent_status <> 'rejected'
     `).bind(visitorId, firstSeenAt, lastSeenAt, consentStatus);
 
     const sessionStatement = env.MBW_ATTRIBUTION_DB.prepare(`
@@ -154,13 +165,13 @@ export async function onRequestPost({ request, env }) {
         gclid, gbraid, wbraid, fbclid,
         meta_campaign_id, meta_adset_id, meta_ad_id,
         attribution_status
-      ) VALUES (
+      ) SELECT
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-      )
+      WHERE EXISTS (SELECT 1 FROM visitors WHERE visitor_id = ? AND consent_status = 'accepted')
       ON CONFLICT(session_id) DO UPDATE SET
-        last_activity_at = excluded.last_activity_at,
+        last_activity_at = MAX(sessions.last_activity_at, excluded.last_activity_at),
         first_touch_source = COALESCE(sessions.first_touch_source, excluded.first_touch_source),
         first_touch_medium = COALESCE(sessions.first_touch_medium, excluded.first_touch_medium),
         first_touch_campaign = COALESCE(sessions.first_touch_campaign, excluded.first_touch_campaign),
@@ -169,32 +180,34 @@ export async function onRequestPost({ request, env }) {
         first_touch_landing_page = COALESCE(sessions.first_touch_landing_page, excluded.first_touch_landing_page),
         first_touch_referrer = COALESCE(sessions.first_touch_referrer, excluded.first_touch_referrer),
         first_touch_date = COALESCE(sessions.first_touch_date, excluded.first_touch_date),
-        last_touch_source = COALESCE(excluded.last_touch_source, sessions.last_touch_source),
-        last_touch_medium = COALESCE(excluded.last_touch_medium, sessions.last_touch_medium),
-        last_touch_campaign = COALESCE(excluded.last_touch_campaign, sessions.last_touch_campaign),
-        last_touch_content = COALESCE(excluded.last_touch_content, sessions.last_touch_content),
-        last_touch_term = COALESCE(excluded.last_touch_term, sessions.last_touch_term),
-        last_touch_landing_page = COALESCE(excluded.last_touch_landing_page, sessions.last_touch_landing_page),
-        last_touch_referrer = COALESCE(excluded.last_touch_referrer, sessions.last_touch_referrer),
-        last_touch_date = COALESCE(excluded.last_touch_date, sessions.last_touch_date),
-        utm_source = COALESCE(excluded.utm_source, sessions.utm_source),
-        utm_medium = COALESCE(excluded.utm_medium, sessions.utm_medium),
-        utm_campaign = COALESCE(excluded.utm_campaign, sessions.utm_campaign),
-        utm_content = COALESCE(excluded.utm_content, sessions.utm_content),
-        utm_term = COALESCE(excluded.utm_term, sessions.utm_term),
-        gclid = COALESCE(excluded.gclid, sessions.gclid),
-        gbraid = COALESCE(excluded.gbraid, sessions.gbraid),
-        wbraid = COALESCE(excluded.wbraid, sessions.wbraid),
-        fbclid = COALESCE(excluded.fbclid, sessions.fbclid),
-        meta_campaign_id = COALESCE(excluded.meta_campaign_id, sessions.meta_campaign_id),
-        meta_adset_id = COALESCE(excluded.meta_adset_id, sessions.meta_adset_id),
-        meta_ad_id = COALESCE(excluded.meta_ad_id, sessions.meta_ad_id),
+        last_touch_source = excluded.last_touch_source,
+        last_touch_medium = excluded.last_touch_medium,
+        last_touch_campaign = excluded.last_touch_campaign,
+        last_touch_content = excluded.last_touch_content,
+        last_touch_term = excluded.last_touch_term,
+        last_touch_landing_page = excluded.last_touch_landing_page,
+        last_touch_referrer = excluded.last_touch_referrer,
+        last_touch_date = excluded.last_touch_date,
+        utm_source = excluded.utm_source,
+        utm_medium = excluded.utm_medium,
+        utm_campaign = excluded.utm_campaign,
+        utm_content = excluded.utm_content,
+        utm_term = excluded.utm_term,
+        gclid = excluded.gclid,
+        gbraid = excluded.gbraid,
+        wbraid = excluded.wbraid,
+        fbclid = excluded.fbclid,
+        meta_campaign_id = excluded.meta_campaign_id,
+        meta_adset_id = excluded.meta_adset_id,
+        meta_ad_id = excluded.meta_ad_id,
         attribution_status = CASE
           WHEN sessions.attribution_status = 'captured' AND excluded.attribution_status = 'direct'
             THEN sessions.attribution_status
           ELSE excluded.attribution_status
         END,
         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE sessions.visitor_id = excluded.visitor_id
+        AND excluded.last_activity_at >= sessions.last_activity_at
     `).bind(
       sessionId, visitorId, sessionStartedAt, lastActivityAt,
       first.source, first.medium, first.campaign, first.content, first.term,
@@ -205,7 +218,7 @@ export async function onRequestPost({ request, env }) {
       cleanString(utm.content), cleanString(utm.term),
       cleanString(clickIds.gclid, 512), cleanString(clickIds.gbraid, 512),
       cleanString(clickIds.wbraid, 512), cleanString(clickIds.fbclid, 512),
-      metaCampaignId, metaAdsetId, metaAdId, attributionStatus,
+      metaCampaignId, metaAdsetId, metaAdId, attributionStatus, visitorId,
     );
 
     const eventId = `evt_${sessionId}_start`.slice(0, 128);
@@ -213,11 +226,11 @@ export async function onRequestPost({ request, env }) {
       INSERT OR IGNORE INTO attribution_events (
         event_id, visitor_id, session_id, event_name, event_source,
         page_url, event_data, occurred_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ) SELECT ?, visitor_id, session_id, ?, ?, ?, ?, ?
+      FROM sessions WHERE session_id = ? AND visitor_id = ?
+        AND EXISTS (SELECT 1 FROM visitors WHERE visitors.visitor_id = sessions.visitor_id AND consent_status = 'accepted')
     `).bind(
       eventId,
-      visitorId,
-      sessionId,
       "session_started",
       "website",
       first.landing_page || last.landing_page,
@@ -230,9 +243,13 @@ export async function onRequestPost({ request, env }) {
         meta_ad_id: metaAdId,
       }),
       sessionStartedAt,
+      sessionId,
+      visitorId,
     );
 
-    await env.MBW_ATTRIBUTION_DB.batch([visitorStatement, sessionStatement, eventStatement]);
+    const journeyStatements = journey.map(event => journeyEvent(env.MBW_ATTRIBUTION_DB, event, visitorId, sessionId, now));
+    if (journeyStatements.some(statement => !statement)) return reply(400, { ok: false, error: 'invalid_journey_event' });
+    await env.MBW_ATTRIBUTION_DB.batch([visitorStatement, sessionStatement, eventStatement, ...journeyStatements]);
     return reply(200, {
       ok: true,
       visitor_id: visitorId,
@@ -245,6 +262,42 @@ export async function onRequestPost({ request, env }) {
   }
 }
 
-export async function onRequestGet() {
-  return reply(405, { ok: false, error: "method_not_allowed" });
+export async function onRequestGet({ request, env }) {
+  // Read only the synthetic fixture identified by two independent random IDs.
+  const params = new URL(request.url).searchParams;
+  const sessionId = params.get('qa_session') || '';
+  const visitorId = params.get('qa_visitor') || '';
+  if (!sessionId.startsWith('qa_s_') || !visitorId.startsWith('qa_v_') || !QA_ID.test(sessionId) || !QA_ID.test(visitorId)) {
+    return reply(405, { ok: false, error: 'method_not_allowed' });
+  }
+  if (!env.MBW_ATTRIBUTION_DB) return reply(503, { ok: false, error: 'attribution_database_unavailable' });
+  const db = env.MBW_ATTRIBUTION_DB;
+  const session = await db.prepare(`SELECT first_touch_source, last_touch_source FROM sessions WHERE session_id = ? AND visitor_id = ?`).bind(sessionId, visitorId).first();
+  if (!session) return reply(404, { ok: false, error: 'qa_session_not_found' });
+  const { results } = await db.prepare(`SELECT event_name, event_data FROM attribution_events WHERE session_id = ? AND visitor_id = ? AND event_source = 'website_journey' ORDER BY occurred_at, event_id LIMIT 25`).bind(sessionId, visitorId).all();
+  return reply(200, { ok: true, session, events: results.map(row => ({ name: row.event_name, ...JSON.parse(row.event_data) })) });
+}
+
+export async function onRequestDelete({ request, env }) {
+  if (!isSameOrigin(request)) return reply(403, { ok: false, error: 'origin_not_allowed' });
+  if (!env.MBW_ATTRIBUTION_DB) return reply(503, { ok: false, error: 'attribution_database_unavailable' });
+  let payload;
+  try { payload = await request.json(); }
+  catch { return reply(400, { ok: false, error: 'invalid_json' }); }
+  const visitorId = cleanId(payload?.visitor_id);
+  const sessionId = cleanId(payload?.session_id);
+  if (!visitorId || !sessionId) return reply(400, { ok: false, error: 'valid_visitor_and_session_ids_required' });
+  if (payload.purge_fixture === true && QA_ID.test(visitorId) && /^qa_v_/.test(visitorId) && QA_ID.test(sessionId) && /^qa_s_/.test(sessionId)) {
+    const db = env.MBW_ATTRIBUTION_DB;
+    await db.batch([
+      db.prepare('DELETE FROM attribution_events WHERE session_id = ? AND visitor_id = ?').bind(sessionId, visitorId),
+      db.prepare('DELETE FROM sessions WHERE session_id = ? AND visitor_id = ?').bind(sessionId, visitorId),
+      db.prepare('DELETE FROM visitors WHERE visitor_id = ? AND NOT EXISTS (SELECT 1 FROM sessions WHERE visitor_id = ?)').bind(visitorId, visitorId)
+    ]);
+    return reply(200, { ok: true });
+  }
+  await env.MBW_ATTRIBUTION_DB.prepare(`UPDATE visitors SET consent_status = 'rejected'
+    WHERE visitor_id = ? AND EXISTS (SELECT 1 FROM sessions WHERE visitor_id = ? AND session_id = ?)`)
+    .bind(visitorId, visitorId, sessionId).run();
+  return reply(200, { ok: true });
 }

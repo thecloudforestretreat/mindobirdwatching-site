@@ -30,7 +30,7 @@ function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl, r
       };
     },
   };
-  const location = new URL(landingUrl || "https://mindobirdwatching.com/book-tour/?utm_source=qa");
+  const location = new URL(landingUrl || "https://mindobirdwatching.com/book-tour/");
   const window = {
     document,
     location,
@@ -42,7 +42,7 @@ function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl, r
       removeItem: key => storage.delete(key),
     },
     fetch(path, options) {
-      calls.push({ path, body: JSON.parse(options.body) });
+      calls.push({ path, method: options.method, body: JSON.parse(options.body) });
       return window.respond(path);
     },
     respond: async () => Response.json({ ok: true }),
@@ -84,10 +84,11 @@ test("opt-in enables contact attribution; withdrawal clears stored identifiers",
   choose("rejected");
   assert.equal(storage.has(attributionKey), false);
   assert.equal(attribution.prepareContactUrl(whatsapp).url, whatsapp);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].method, "DELETE");
   choose("accepted");
   assert.notEqual(attribution.getIds().visitor_id, initialId);
-  assert.equal(calls[2].path, sessionEndpoint);
+  assert.equal(calls[3].path, sessionEndpoint);
 });
 
 test("early script load respects saved opt-in and clears old storage after decline", () => {
@@ -110,12 +111,12 @@ test("the generic collector leaves WhatsApp clicks to the site's routing handler
 test("an in-flight contact request cannot retry after consent is withdrawn", async () => {
   const { attribution, calls, choose, window } = loadAttribution({ choice: "accepted" });
   let finish;
-  window.respond = () => new Promise(resolve => { finish = resolve; });
+  window.respond = path => path === contactEndpoint ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(Response.json({ ok: true }));
   attribution.prepareContactUrl(whatsapp);
   choose("rejected");
   finish(Response.json({}, { status: 409 }));
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(calls.map(call => call.path), [sessionEndpoint, contactEndpoint]);
+  assert.deepEqual(calls.map(call => call.path), [sessionEndpoint, contactEndpoint, sessionEndpoint]);
 });
 
 for (const [lang, profile] of [["en", "/recommendations/members/andes/mindo/mindo-bird-watching/"], ["es", "/es/recomendados/miembros/andes/mindo/mindo-bird-watching/"]]) {

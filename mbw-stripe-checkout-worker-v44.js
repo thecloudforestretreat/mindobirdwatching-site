@@ -2791,9 +2791,8 @@ async function syncRevenueAttribution(env, payload) {
         payment_status: String(payload.payment_status || "").trim(),
         amount_received: Number(payload.amount_received || 0),
         currency: String(payload.currency || "USD").trim().toUpperCase(),
-        email: String(payload.email || "").trim(),
-        phone_number: String(payload.phone_number || "").trim(),
-        product_selected: String(payload.product_selected || "").trim(),
+        stripe_livemode: true,
+        stripe_event_id: String(payload.stripe_event_id || ""),
       }),
     });
 
@@ -5690,20 +5689,18 @@ const worker = {
 
             await postToSheetsLogger(env, { fields });
 
-            if (!isGuideTip && !isDeposit && inquiryId && session.payment_status === "paid") {
+            if (!isTest && !isGuideTip && !isDeposit && inquiryId && session.payment_status === "paid") {
               const attributionResult = await syncRevenueAttribution(env, {
                 inquiry_id: inquiryId,
                 guest_id: checkoutGuestId,
-                booking_id: String(md.booking_id || "").trim() || `B-${inquiryId.replace(/^INQ-/, "")}`,
+                booking_id: String(md.booking_id || "").trim(),
                 quote_id: String(md.quote_id || "").trim(),
                 invoice_id: String(session.payment_intent || session.id || "").trim(),
                 booking_status: "confirmed",
                 payment_status: "paid",
                 amount_received: amountTotalCents != null ? Number(amountTotalCents) / 100 : 0,
                 currency: session.currency ? String(session.currency).toUpperCase() : "USD",
-                email: guestEmail,
-                phone_number: guestPhone,
-                product_selected: String(md.tour_code || "").trim(),
+                stripe_event_id: event.id,
               });
               console.log("Checkout conversion attribution synchronized", JSON.stringify(attributionResult));
             }
@@ -6286,7 +6283,7 @@ const worker = {
               if (!paidCrmLedgerResult.ok && (hasCrmIdentity || !paidCrmLedgerResult.skipped)) {
                 throw new Error("CRM paid invoice ledger sync failed; retry required");
               }
-              const invoiceAttributionResult = await syncRevenueAttribution(env, {
+              const invoiceAttributionResult = !isTest && await syncRevenueAttribution(env, {
                 inquiry_id: firstServiceMetadata.inquiry_id || invMd.inquiry_id || "",
                 guest_id: firstServiceMetadata.guest_id || invMd.guest_id || "",
                 booking_id: firstServiceMetadata.booking_id || invMd.booking_id || "",
@@ -6296,9 +6293,7 @@ const worker = {
                 payment_status: "paid",
                 amount_received: invoiceDepositTotals(inv).total / 100,
                 currency: inv.currency ? String(inv.currency).toUpperCase() : "USD",
-                email: guestEmail,
-                phone_number: guestPhone,
-                product_selected: serviceMetadata.map(lineMd => String(lineMd.tour_code || "")).filter(Boolean).join(" | ") || firstServiceMetadata.tour_code || "",
+                stripe_event_id: event.id,
               });
               console.log("Invoice conversion attribution synchronized", JSON.stringify(invoiceAttributionResult));
             } catch (err) {

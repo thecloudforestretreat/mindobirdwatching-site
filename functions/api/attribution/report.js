@@ -41,6 +41,7 @@ export async function onRequestGet({ request, env }) {
         SUM(CASE WHEN fbclid IS NOT NULL OR meta_ad_id IS NOT NULL THEN 1 ELSE 0 END) AS meta_identified_sessions
       FROM sessions
       WHERE lower(COALESCE(utm_campaign, last_touch_campaign, first_touch_campaign, '')) = lower(?)
+        AND substr(session_id, 1, 3) <> 'qa_'
         AND date(session_started_at) >= date(?)
         AND date(session_started_at) <= date(?)
         AND lower(COALESCE(utm_content, last_touch_content, first_touch_content, '')) NOT LIKE 'qa_%'
@@ -53,6 +54,7 @@ export async function onRequestGet({ request, env }) {
       FROM contact_intents ci
       JOIN sessions s ON s.session_id = ci.session_id
       WHERE lower(COALESCE(s.utm_campaign, s.last_touch_campaign, s.first_touch_campaign, '')) = lower(?)
+        AND substr(s.session_id, 1, 3) <> 'qa_'
         AND date(ci.occurred_at) >= date(?)
         AND date(ci.occurred_at) <= date(?)
         AND lower(COALESCE(s.utm_content, s.last_touch_content, s.first_touch_content, '')) NOT LIKE 'qa_%'

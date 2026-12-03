@@ -94,6 +94,8 @@ export async function onRequestPost({ request, env }) {
       });
     }
 
+    if (visitorId.startsWith('qa_') || sessionId.startsWith('qa_')) return reply(403, { ok: false, error: 'qa_contact_disabled' });
+
     const channels = new Set([
       "whatsapp",
       "email_link",
@@ -136,6 +138,7 @@ export async function onRequestPost({ request, env }) {
       SELECT visitor_id
       FROM sessions
       WHERE session_id = ?
+        AND EXISTS (SELECT 1 FROM visitors WHERE visitors.visitor_id = sessions.visitor_id AND consent_status = 'accepted')
       LIMIT 1
     `).bind(sessionId).first();
 

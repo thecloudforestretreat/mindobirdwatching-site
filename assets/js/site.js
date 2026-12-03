@@ -1,21 +1,12 @@
-/* MBW privacy consent + Google Tag Manager loader
-   - Establishes Google Consent Mode defaults before GTM loads
-   - Remembers the visitor's choice
-   - Keeps the website and contact actions fully usable without consent
-   - Loads GTM in advanced consent mode for privacy-safe measurement
-*/
-(function loadMBWConsentAndGTM() {
+/* MBW privacy consent preferences for first-party attribution and GA4. */
+(function loadMBWConsent() {
   "use strict";
 
-  var GTM_ID = "GTM-PQV9F24V";
   var STORAGE_KEY = "mbw_consent_v1";
   var CONSENT_VERSION = 1;
   var path = window.location.pathname || "/";
-
-  if (/^\/admin(?:\/|$)/i.test(path) || /^\/book-tour\/pay(?:\/|$)/i.test(path)) return;
-
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  if (/^\/(?:es\/)?(?:admin|testing|video-preview|previews)(?:\/|$)/i.test(path) ||
+      /^\/(?:es\/)?(?:book-tour\/pay|reservar-tour\/pagar)(?:\/|$)/i.test(path)) return;
 
   function readChoice() {
     if (window.navigator && window.navigator.globalPrivacyControl === true) return { choice: "rejected" };
@@ -31,45 +22,9 @@
     }
   }
 
-  function consentState(choice) {
-    var granted = choice === "accepted" ? "granted" : "denied";
-    return {
-      ad_storage: granted,
-      analytics_storage: granted,
-      ad_user_data: granted,
-      ad_personalization: granted,
-      personalization_storage: granted,
-      functionality_storage: "granted",
-      security_storage: "granted"
-    };
-  }
-
   var savedChoice = readChoice();
-  var initialState = consentState(savedChoice ? savedChoice.choice : "rejected");
-  initialState.wait_for_update = savedChoice ? 0 : 500;
-  window.gtag("consent", "default", initialState);
-  window.gtag("set", "ads_data_redaction", true);
-
   window.__mbwConsentStatus = savedChoice ? savedChoice.choice : "unknown";
-
-  function loadGTM() {
-    if (window.navigator && window.navigator.globalPrivacyControl === true) return;
-    if (!/^(www\.)?mindobirdwatching\.com$/i.test(window.location.hostname)) return;
-    // Recognize both the current loader and a cached legacy head.js loader.
-    if (document.querySelector('script[data-mbw-gtm="true"]') ||
-        document.querySelector('script[src*="googletagmanager.com/gtm.js?id=' + GTM_ID + '"]')) return;
-
-    // Consent defaults above must precede the GTM bootstrap event.
-    window.dataLayer.push({
-      "gtm.start": new Date().getTime(),
-      event: "gtm.js"
-    });
-    var script = document.createElement("script");
-    script.async = true;
-    script.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(GTM_ID);
-    script.setAttribute("data-mbw-gtm", "true");
-    (document.head || document.documentElement).appendChild(script);
-  }
+  window["ga-disable-G-1ZYLW22XWP"] = window.__mbwConsentStatus !== "accepted";
 
   function expireCookie(name) {
     var host = window.location.hostname || "";
@@ -104,19 +59,14 @@
   function emitChoice(choice) {
     if (window.navigator && window.navigator.globalPrivacyControl === true) choice = "rejected";
     window.__mbwConsentStatus = choice;
-    window.gtag("consent", "update", consentState(choice));
+    window["ga-disable-G-1ZYLW22XWP"] = choice !== "accepted";
     if (choice === "rejected") clearOptionalCookies();
-
-    window.dataLayer.push({
-      event: "mbw_consent_update",
-      mbw_consent_status: choice
-    });
 
     try {
       document.dispatchEvent(new CustomEvent("mbw:consent-update", {
         detail: { status: choice }
       }));
-    } catch (error) { /* Older browsers still receive the dataLayer update. */ }
+    } catch (error) { /* The stored choice continues to apply. */ }
   }
 
   window.addEventListener("storage", function (event) {
@@ -233,8 +183,6 @@
     };
   }
 
-  loadGTM();
-
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buildBanner);
   else buildBanner();
 })();
@@ -260,7 +208,7 @@
   }
 
   var script = document.createElement("script");
-  script.src = "/assets/js/mbw-attribution.js?v=20261202-ee-referral";
+  script.src = "/assets/js/mbw-attribution.js?v=20261203-journey";
   script.async = true;
   script.setAttribute("data-mbw-attribution", "true");
   window.MBWAttributionReady = new Promise(function (resolve, reject) {
@@ -279,39 +227,16 @@
   document.head.appendChild(script);
 })();
 
-/* /assets/js/site.js
-   Mindo Bird Watching global site controller and analytics engine
-   Updated: 2026-06-05
-   Cutover-safe architecture: GTM ownership with delayed direct-GA4 fallback
-   Page title fix: sends the native GA4 page_view through config so Realtime Pages and screens can populate
-
-   Central responsibilities:
-   - Push normalized mbw_event messages for GTM-managed GA4
-   - Let GTM own GA4 when window.__mbwGtmOwnsGa4 is true
-   - Preserve direct GA4 as a delayed fallback when GTM is unavailable or unpublished
-   - Expose window.mbwAnalyticsTrack
-   - Send page_view_enhanced once per page load
-   - Send scroll_depth at 25, 50, 75, and 90 percent
-   - Listen globally for clicks on [data-analytics-event]
-   - Infer basic link analytics for ordinary links without data attributes
-   - Track language switch, CTAs, internal links, outbound links, WhatsApp, email, phone, FAQ, and forms
-   - Send page_title, page_path, page_url, page_location, page_type, page_language, canonical_url, and device_type with every event
-   - Add debug_mode when localStorage.debug_mode is true, URL has ?debug_mode=true, or URL has ?mbw_debug=true
-   - Preserve MBW mobile drill-down menu and WhatsApp smart CTA behavior
-*/
-
+/* Mindo Bird Watching global site controller and consented GA4 events. */
 (function () {
   "use strict";
 
   var GA_ID = "G-1ZYLW22XWP";
-  var DIRECT_GA4_FALLBACK_DELAY_MS = 2500;
   var SCROLL_MILESTONES = [25, 50, 75, 90];
   var sentScroll = {};
   var startedForms = {};
   var visibleFormStates = {};
-  var pendingDirectEvents = [];
-  var directFallbackTimer = null;
-  var directFallbackActive = false;
+  var analyticsPageViewSent = false;
 
   function ready(fn) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
@@ -337,11 +262,6 @@
     return el ? (el.getAttribute("content") || "") : "";
   }
 
-  function getCanonical() {
-    var el = document.querySelector('link[rel="canonical"]');
-    return el ? absUrl(el.getAttribute("href") || "") : window.location.href;
-  }
-
   function getPageType() {
     if (!document.body) return "unknown";
     return document.body.getAttribute("data-page-type") ||
@@ -365,172 +285,99 @@
     return "desktop";
   }
 
-  function getDebugMode() {
-    var search = window.location.search || "";
-    if (/[?&](debug_mode|mbw_debug)=true(&|$)/i.test(search)) return true;
-    try { return window.localStorage && window.localStorage.getItem("debug_mode") === "true"; }
-    catch (e) { return false; }
+  function analyticsAllowed() {
+    if (window.__mbwConsentStatus !== "accepted" || window.navigator.globalPrivacyControl === true ||
+        !/^(?:www\.)?mindobirdwatching\.com$/i.test(window.location.hostname)) return false;
+    var query = new URLSearchParams(window.location.search || "");
+    var tagged = query.get("mbw_qa") === "1" || query.get("mbw_debug") === "true" || query.get("debug_mode") === "true" ||
+      ["utm_source", "utm_content", "utm_campaign"].some(function (key) { return /^qa(?:_|-|$)/i.test(query.get(key) || ""); });
+    try {
+      if (tagged || window.localStorage.getItem("debug_mode") === "true") window.sessionStorage.setItem("mbw_qa", "1");
+      return !tagged && window.sessionStorage.getItem("mbw_qa") !== "1";
+    } catch (error) { return !tagged; }
   }
 
   function getPageContext() {
-    var body = document.body;
+    var path = window.location.pathname || "/";
     return {
       page_title: document.title || "",
-      page_path: window.location.pathname || "/",
-      page_url: window.location.href,
-      page_location: window.location.href,
-      canonical_url: getCanonical(),
-      page_type: getPageType(),
-      page_language: getPageLanguage(),
-      content_group: body ? (
-        body.getAttribute("data-content-group") ||
-        body.getAttribute("data-analytics-content-group") ||
-        ""
-      ) : "",
+      page_path: path,
+      page_location: window.location.origin + path,
+      page_language: /^es/i.test(getPageLanguage()) ? "es" : "en",
+      content_group: document.body && document.body.getAttribute("data-content-group") || "",
       device_type: getDeviceType()
     };
   }
 
-  function basePayload(extra) {
-    var payload = getPageContext();
-
-    if (getDebugMode()) payload.debug_mode = true;
-
-    if (extra) {
-      Object.keys(extra).forEach(function (key) {
-        if (extra[key] !== undefined && extra[key] !== null && extra[key] !== "") payload[key] = extra[key];
-      });
-    }
-
-    return payload;
-  }
-
   function ensureGtag() {
-    if (!/^(www\.)?mindobirdwatching\.com$/i.test(window.location.hostname)) return;
+    if (!analyticsAllowed()) return false;
+    if (window.__mbwGa4Configured) return true;
+    window.__mbwGa4Configured = true;
     window.dataLayer = window.dataLayer || [];
-    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-
-    if (!document.querySelector('script[src*="googletagmanager.com/gtag/js?id=' + GA_ID + '"]')) {
-      var s = document.createElement("script");
-      s.async = true;
-      s.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
-      (document.head || document.documentElement).appendChild(s);
-    }
-
-    if (!window.__mbwGa4Configured) {
-      window.__mbwGa4Configured = true;
-      window.gtag("js", new Date());
-
-      /*
-        Keep the native GA4 page_view enabled.
-        Realtime cards such as "Views by Page title and screen name" are populated from
-        the standard page_view event, while page_view_enhanced remains our custom audit event.
-      */
-      window.gtag("config", GA_ID, {
-        send_page_view: true,
-        page_title: document.title || "",
-        page_location: window.location.href,
-        page_path: window.location.pathname || "/",
-        debug_mode: getDebugMode() || undefined
-      });
-    }
-  }
-
-  /*
-    The first page view is intentionally sent in advanced-consent mode while a
-    new visitor decides. If the visitor accepts after that initial hit, send one
-    fresh page view with the original landing URL still intact. Without this
-    recovery hit, GA4 can receive the page only as a denied-consent ping and the
-    campaign can disappear from standard session/campaign reports even though
-    Meta counted a landing-page view.
-  */
-  function recoverPageViewAfterConsent(event) {
-    var detail = event && event.detail ? event.detail : {};
-    if (detail.status !== "accepted" || window.__mbwConsentRecoveryPageViewSent) return;
-
-    var campaign = new URLSearchParams(window.location.search || "");
-    window.__mbwConsentRecoveryPageViewSent = true;
-    ensureGtag();
-    window.gtag("event", "page_view", basePayload({
-      page_view_reason: "analytics_consent_granted",
-      campaign_source: campaign.get("utm_source") || undefined,
-      campaign_medium: campaign.get("utm_medium") || undefined,
-      campaign_name: campaign.get("utm_campaign") || undefined,
-      campaign_content: campaign.get("utm_content") || undefined,
-      campaign_term: campaign.get("utm_term") || undefined
-    }));
-  }
-
-  document.addEventListener("mbw:consent-update", recoverPageViewAfterConsent);
-
-  function gtmOwnsGa4() {
-    return window.__mbwGtmOwnsGa4 === true;
-  }
-
-  function sendDirectEvent(name, eventPayload) {
-    ensureGtag();
-    window.gtag("event", name, eventPayload);
-  }
-
-  function activateDirectFallback() {
-    directFallbackTimer = null;
-
-    if (gtmOwnsGa4()) {
-      pendingDirectEvents = [];
-      return;
-    }
-
-    directFallbackActive = true;
-    ensureGtag();
-
-    pendingDirectEvents.forEach(function (queuedEvent) {
-      window.gtag("event", queuedEvent.name, queuedEvent.payload);
+    // gtag.js expects Arguments objects. Keep the command queue private to this sender.
+    gaCommand("js", new Date());
+    gaCommand("consent", "default", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+    gaCommand("config", GA_ID, {
+      send_page_view: false,
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      page_location: getPageContext().page_location,
+      page_referrer: ""
     });
-    pendingDirectEvents = [];
+    var script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+    (document.head || document.documentElement).appendChild(script);
+    return true;
   }
 
-  function scheduleDirectFallback() {
-    if (directFallbackTimer !== null || directFallbackActive || gtmOwnsGa4()) return;
-    directFallbackTimer = window.setTimeout(activateDirectFallback, DIRECT_GA4_FALLBACK_DELAY_MS);
-  }
-
-  function queueDirectFallbackEvent(name, eventPayload) {
-    if (gtmOwnsGa4()) return;
-
-    if (directFallbackActive) {
-      sendDirectEvent(name, eventPayload);
-      return;
-    }
-
-    pendingDirectEvents.push({
-      name: name,
-      payload: eventPayload
-    });
-    scheduleDirectFallback();
+  function gaCommand() {
+    window.dataLayer.push(arguments);
   }
 
   function sendEvent(name, payload) {
-    if (!name || !/^(www\.)?mindobirdwatching\.com$/i.test(window.location.hostname)) return;
-    window.dataLayer = window.dataLayer || [];
-    var eventPayload = basePayload(payload || {});
-    var gtmPayload = {
-      event: "mbw_event",
-      mbw_event_name: name
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(name || "") || !ensureGtag()) return;
+    var context = getPageContext();
+    var safe = {
+      page_location: context.page_location,
+      page_referrer: "",
+      page_language: context.page_language,
+      device_type: context.device_type
     };
-
-    Object.keys(eventPayload).forEach(function (key) {
-      gtmPayload[key] = eventPayload[key];
-    });
-
-    /*
-      Cutover behavior:
-      - Every normalized event is available to GTM immediately.
-      - When the GTM ownership flag is present, GTM is the only GA4 sender.
-      - Without the flag, direct GA4 starts after a short delay and replays queued events.
-    */
-    window.dataLayer.push(gtmPayload);
-    queueDirectFallbackEvent(name, eventPayload);
+    var data = payload || {};
+    if (name === "page_view" && window.MBWAttribution) {
+      var attribution = window.MBWAttribution.getAttribution();
+      var touch = attribution && attribution.session.last_touch;
+      if (touch && /^(?:chatgpt|perplexity|claude|gemini|copilot|google|bing|yahoo|duckduckgo|facebook|instagram|meta|x|linkedin|tiktok|youtube|reddit|pinterest|whatsapp|newsletter|experienceecuador|tripadvisor|viator)$/.test(touch.source || "")) {
+        safe.campaign_source = touch.source;
+        if (/^(?:ai_referral|organic|social|paid_search|paid_social|cpc|ppc|email|referral|qr|partner|organic_social|affiliate|sms)$/.test(touch.medium || "")) safe.campaign_medium = touch.medium;
+      }
+    }
+    if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
+    if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
+    if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
+    gaCommand("event", name, safe);
   }
+
+  // Legacy page scripts use gtag for events. Apply the same consent and payload rules.
+  window.gtag = function (command, name, payload) {
+    if (command === "event") sendEvent(name, payload);
+  };
+
+  function recordAnalyticsPage() {
+    if (analyticsPageViewSent || !analyticsAllowed()) return;
+    analyticsPageViewSent = true;
+    var pending = window.MBWAttributionReady;
+    if (pending) pending.then(function () { sendEvent("page_view"); }, function () { sendEvent("page_view"); });
+    else sendEvent("page_view");
+  }
+  document.addEventListener("mbw:consent-update", function (event) {
+    if (event.detail && event.detail.status === "accepted") {
+      if (window.__mbwGa4Configured && analyticsAllowed()) gaCommand("consent", "update", { analytics_storage: "granted" });
+      recordAnalyticsPage();
+    }
+    else if (window.__mbwGa4Configured) gaCommand("consent", "update", { analytics_storage: "denied" });
+  });
 
   // Record the visible page when a visitor returns after an idle interval.
   // No timer creates page views; only a real return or interaction does.
@@ -688,6 +535,7 @@
   }
 
   function trackPageView() {
+    recordAnalyticsPage();
     if (window.__mbwPageViewEnhancedSent) return;
     window.__mbwPageViewEnhancedSent = true;
     sendEvent("page_view_enhanced", {
@@ -896,7 +744,6 @@
   }
 
   function bootAnalytics() {
-    scheduleDirectFallback();
     trackPageView();
     initScrollTracking();
     initNativeDetailsFaqTracking();

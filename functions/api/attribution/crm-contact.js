@@ -114,6 +114,7 @@ export async function onRequestPost({ request, env }) {
 
     const session = await env.MBW_ATTRIBUTION_DB.prepare("SELECT s.*, v.consent_status FROM sessions s JOIN visitors v ON v.visitor_id = s.visitor_id WHERE s.session_id = ? AND s.visitor_id = ? LIMIT 1").bind(contactIntent.session_id, contactIntent.visitor_id).first();
     if (!session) return reply(409,{ok:false,error:"reference_session_not_found"});
+    if (session.consent_status !== 'accepted' || contactIntent.session_id.startsWith('qa_')) return reply(409, { ok: false, error: 'reference_ineligible' });
     const attribution = {contact_intent_id:contactIntentId,website_visitor_id:contactIntent.visitor_id,website_session_id:contactIntent.session_id,attribution_status:session.attribution_status||"unavailable",attribution_quality:session.attribution_status==="captured"?"verified":"partial"};
     ["first_touch_source","first_touch_medium","first_touch_campaign","first_touch_content","first_touch_term","first_touch_landing_page","first_touch_referrer","first_touch_date","last_touch_source","last_touch_medium","last_touch_campaign","last_touch_content","last_touch_term","last_touch_landing_page","last_touch_referrer","last_touch_date","utm_source","utm_medium","utm_campaign","utm_content","utm_term","gclid","gbraid","wbraid","fbclid","meta_campaign_id","meta_adset_id","meta_ad_id"].forEach(key=>{attribution[key]=session[key]||"";});
     const event = await env.MBW_ATTRIBUTION_DB.prepare("SELECT event_data FROM attribution_events WHERE contact_intent_id = ? AND event_name = 'contact_intent_created' ORDER BY occurred_at ASC LIMIT 1").bind(contactIntentId).first();
@@ -226,42 +227,34 @@ export async function onRequestPost({ request, env }) {
       eventStatement,
     ]);
 
-    let metaCapi = { ok: false, skipped: true, reason: "browser_lead_owns_email_form" };
-    if (contactChannel !== "email_form") {
-      const metaAuditId = `evt_meta_lead_${contactIntentId}`.slice(0, 128);
-      const previousMetaEvent = await env.MBW_ATTRIBUTION_DB.prepare(`SELECT event_id FROM attribution_events WHERE event_id = ? LIMIT 1`).bind(metaAuditId).first();
-      if (previousMetaEvent) {
-        metaCapi = { ok: true, skipped: true, reason: "already_sent" };
-      } else {
-        metaCapi = await sendMetaConversion({
-          env,
-          request,
-          event: {
-            name: "Lead",
-            id: `lead_${contactIntentId}`,
-            consent_status: session.consent_status,
-            source_url: contactIntent.page_url || session.last_touch_landing_page || session.first_touch_landing_page,
-            external_id: inquiryId,
-            fbclid: session.fbclid,
-            fbp: payload.meta_fbp || payload.fbp,
-            fbc: payload.meta_fbc || payload.fbc,
-            email: payload.email,
-            phone: payload.phone || payload.phone_number,
-            content_name: payload.tour_type || payload.product_selected || contactIntent.tour_interest || "Mindo tour inquiry",
-          },
-        });
-        if (metaCapi.ok) {
-          await env.MBW_ATTRIBUTION_DB.prepare(`
-            INSERT OR IGNORE INTO attribution_events (
-              event_id, visitor_id, session_id, contact_intent_id, crm_contact_id,
-              event_name, event_source, page_url, event_data, occurred_at
-            ) VALUES (?, ?, ?, ?, ?, 'meta_capi_lead_sent', 'cloudflare_pages', ?, ?, ?)
-          `).bind(
-            metaAuditId, contactIntent.visitor_id, contactIntent.session_id, contactIntentId, crmContactId,
-            contactIntent.page_url || session.last_touch_landing_page || session.first_touch_landing_page || null,
-            JSON.stringify({ meta_event_id: `lead_${contactIntentId}`, events_received: metaCapi.events_received, test_event: metaCapi.test_event }), now,
-          ).run();
-        }
+    let metaCapi = { ok: false, skipped: true, reason: "matching_data_unavailable" };
+    const metaAuditId = `evt_meta_lead_${contactIntentId}`.slice(0, 128);
+    const previousMetaEvent = await env.MBW_ATTRIBUTION_DB.prepare(`SELECT event_id FROM attribution_events WHERE event_id = ? LIMIT 1`).bind(metaAuditId).first();
+    if (previousMetaEvent) {
+      metaCapi = { ok: true, skipped: true, reason: "already_sent" };
+    } else {
+      metaCapi = await sendMetaConversion({
+        env,
+        event: {
+          name: "Lead",
+          id: `lead_${contactIntentId}`,
+          consent_status: session.consent_status,
+          fbclid: session.fbclid,
+          fbp: payload.meta_fbp || payload.fbp,
+          fbc: payload.meta_fbc || payload.fbc,
+        },
+      });
+      if (metaCapi.ok) {
+        await env.MBW_ATTRIBUTION_DB.prepare(`
+          INSERT OR IGNORE INTO attribution_events (
+            event_id, visitor_id, session_id, contact_intent_id, crm_contact_id,
+            event_name, event_source, page_url, event_data, occurred_at
+          ) VALUES (?, ?, ?, ?, ?, 'meta_capi_lead_sent', 'cloudflare_pages', ?, ?, ?)
+        `).bind(
+          metaAuditId, contactIntent.visitor_id, contactIntent.session_id, contactIntentId, crmContactId,
+          contactIntent.page_url || session.last_touch_landing_page || session.first_touch_landing_page || null,
+          JSON.stringify({ meta_event_id: `lead_${contactIntentId}`, events_received: metaCapi.events_received, test_event: metaCapi.test_event }), now,
+        ).run();
       }
     }
 

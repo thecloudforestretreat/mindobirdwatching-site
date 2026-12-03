@@ -1,5 +1,5 @@
 /* Mindo Bird Watching — first-party attribution collector
- * Version: 1.5.0
+ * Version: 1.6.0
  * Stores anonymous visitor/session attribution and sends it to Cloudflare D1.
  */
 (function () {
@@ -8,14 +8,14 @@
   if (window.MBWAttribution && window.MBWAttribution.version) return;
   if (window.top !== window.self) return;
 
-  var VERSION = "1.5.1";
+  var VERSION = "1.6.0";
   var ENDPOINT = "/api/attribution/session";
   var CONTACT_ENDPOINT = "/api/attribution/contact-intent";
   var STORAGE_KEY = "mbw_attribution_v1";
   var CONSENT_KEY = "mbw_consent_v1";
   var SESSION_TIMEOUT_MS = 30 * 60 * 1000;
   var MAX_STORAGE_AGE_MS = 180 * 24 * 60 * 60 * 1000;
-  var EXCLUDED_PATHS = [/^\/admin(?:\/|$)/i, /^\/book-tour\/pay(?:\/|$)/i];
+  var EXCLUDED_PATHS = [/^\/(?:es\/)?(?:admin|testing|video-preview|previews)(?:\/|$)/i, /^\/(?:es\/)?(?:book-tour\/pay|reservar-tour\/pagar)(?:\/|$)/i];
   var TRACKING_KEYS = [
     "utm_source",
     "utm_medium",
@@ -34,6 +34,20 @@
   if (EXCLUDED_PATHS.some(function (pattern) {
     return pattern.test(window.location.pathname || "/");
   })) return;
+
+  function isQa() {
+    var params = new URLSearchParams(window.location.search || "");
+    var tagged = params.get("mbw_qa") === "1" || params.get("mbw_debug") === "true" || params.get("debug_mode") === "true" || ["utm_source", "utm_content", "utm_campaign"].some(function (key) {
+      return /^qa(?:_|-|$)/i.test(params.get(key) || "");
+    });
+    try {
+      tagged = tagged || window.localStorage.getItem("debug_mode") === "true";
+      if (tagged) window.sessionStorage.setItem("mbw_qa", "1");
+      return tagged || window.sessionStorage.getItem("mbw_qa") === "1";
+    } catch (error) { return tagged; }
+  }
+
+  var qaTraffic = isQa();
 
   function nowIso() {
     return new Date().toISOString();
@@ -89,6 +103,7 @@
   }
 
   function consentStatus() {
+    if (qaTraffic) return "unknown";
     if (window.navigator && window.navigator.globalPrivacyControl === true) return "rejected";
     if (window.__mbwConsentStatus) return window.__mbwConsentStatus;
     // Some pages load this script before the banner initializes.
@@ -128,7 +143,16 @@
     var input = new URLSearchParams(window.location.search || "");
     var values = {};
     TRACKING_KEYS.forEach(function (key) {
-      values[key] = cleanValue(input.get(key), key.indexOf("clid") !== -1 || key === "gbraid" || key === "wbraid" ? 512 : 255);
+      var value = input.get(key);
+      if (!value || !/^[a-z0-9_.-]{1,255}$/i.test(value)) return;
+      if (key === "utm_source") {
+        value = value.toLowerCase().replace(/\.com$/, "");
+        if (!/^(chatgpt|perplexity(?:\.ai)?|claude(?:\.ai)?|gemini|copilot|google|bing|yahoo|duckduckgo|facebook|instagram|meta|fb|ig|x|twitter|linkedin|tiktok|youtube|reddit|pinterest|whatsapp|experienceecuador|mindobirdwatching|mbw_guide|newsletter|email|tripadvisor|viator)$/.test(value)) return;
+        value = value.replace(/\.ai$/, "");
+      }
+      if (key === "utm_medium" && !/^(ai_referral|organic|social|paid_social|paid_search|cpc|ppc|email|referral|qr|partner|organic_social|affiliate|sms)$/i.test(value)) return;
+      if (/^utm_(campaign|content|term)$/.test(key) && !values.utm_source) return;
+      values[key] = value;
     });
     return values;
   }
@@ -136,8 +160,9 @@
   function safeLandingPage() {
     var safe = new URL(window.location.origin + window.location.pathname);
     var current = new URLSearchParams(window.location.search || "");
+    var values = trackingParameters();
     TRACKING_KEYS.forEach(function (key) {
-      var value = cleanValue(current.get(key), 512);
+      var value = values[key];
       if (value) safe.searchParams.set(key, value);
     });
     // Keep only the public, approved EE profile context; never retain arbitrary URL fields.
@@ -171,23 +196,29 @@
     if (!document.referrer) return "";
     try {
       var referrer = new URL(document.referrer);
-      return referrer.origin === window.location.origin ? "" : referrer.hostname.toLowerCase();
+      return referrer.origin === window.location.origin || /^(?:www\.)?mindobirdwatching\.com$/i.test(referrer.hostname) ? "" : referrer.hostname.toLowerCase();
     } catch (error) {
       return "";
     }
   }
 
+  function isInternalReferrer() {
+    try { return new URL(document.referrer).origin === window.location.origin; }
+    catch (error) { return false; }
+  }
+
   function classifyTouch(params) {
     var host = referrerHost();
     var source = params.utm_source;
-    var medium = params.utm_medium;
+    var medium = source ? params.utm_medium : null;
+    if (/^(chatgpt|perplexity|claude|gemini|copilot)$/.test(source || "")) medium = "ai_referral";
 
     if (!source && (params.gclid || params.gbraid || params.wbraid)) {
       source = "google";
       medium = "paid_search";
     } else if (!source && params.fbclid) {
       source = "meta";
-      medium = "paid_social";
+      medium = params.meta_ad_id || params.meta_campaign_id ? "paid_social" : "social";
     } else if (!source && host) {
       var domains = {
         ai_referral: { chatgpt: ["chatgpt.com", "chat.openai.com"], perplexity: ["perplexity.ai"], claude: ["claude.ai"], gemini: ["gemini.google.com"], copilot: ["copilot.microsoft.com"] },
@@ -283,17 +314,11 @@
       state.session_started_at = timestamp;
     }
 
-    if (isNewSession || hasInboundSignal(params)) {
+    if (hasInboundSignal(params) || (isNewSession && !isInternalReferrer())) {
       state.last_touch = classifyTouch(params);
+      Object.keys(state.click_ids).forEach(function (key) { state.click_ids[key] = params[key] || null; });
+      Object.keys(state.meta).forEach(function (key) { state.meta[key] = params[key] || null; });
     }
-
-    ["gclid", "gbraid", "wbraid", "fbclid"].forEach(function (key) {
-      if (params[key]) state.click_ids[key] = params[key];
-    });
-
-    ["meta_campaign_id", "meta_adset_id", "meta_ad_id"].forEach(function (key) {
-      if (params[key]) state.meta[key] = params[key];
-    });
 
     state.last_seen_at = timestamp;
     state.last_activity_at = timestamp;
@@ -344,18 +369,23 @@
     };
   }
 
-  function send(state) {
+  function send(state, events) {
     if (!state || consentStatus() !== "accepted") return Promise.resolve({ ok: false });
+    var payload = payloadFor(state);
+    if (events && events.length) payload.journey = events;
     return window.fetch(ENDPOINT, {
       method: "POST",
       credentials: "same-origin",
       keepalive: true,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(payloadFor(state))
+      body: JSON.stringify(payload)
     }).then(function (response) {
       if (!response.ok) throw new Error("Attribution endpoint returned " + response.status);
       return response.json();
     }).catch(function (error) {
+      if (window.MBW_SITE_CONFIG && typeof window.MBW_SITE_CONFIG.reportAttributionClientError === "function") {
+        window.MBW_SITE_CONFIG.reportAttributionClientError("collector_unavailable");
+      }
       if (window.console && typeof window.console.warn === "function") {
         window.console.warn("MBW attribution was not saved", error);
       }
@@ -552,16 +582,6 @@
     return null;
   }
 
-  function formValue(form, names) {
-    for (var i = 0; i < names.length; i += 1) {
-      var field = form.elements && form.elements[names[i]];
-      if (!field) continue;
-      var value = cleanValue(field.value, 320);
-      if (value) return value;
-    }
-    return null;
-  }
-
   function handleContactFormSubmit(event) {
     if (!activeState()) return;
     var form = event.target;
@@ -606,14 +626,6 @@
       cleanValue(form.getAttribute("data-analytics-label"), 320) ||
       "Contact form submission";
     var action = form.getAttribute("action") || "/api/contact";
-    var tourInterest = formValue(form, [
-      "preferred_tour_type",
-      "primary_tour",
-      "tour_type",
-      "product_selected",
-      "special_interests"
-    ]);
-
     sendContactIntent({
       contact_intent_id: contactIntentId,
       visitor_id: state.visitor_id,
@@ -621,7 +633,7 @@
       channel: channel,
       destination: action,
       message_key: null,
-      tour_interest: tourInterest,
+      tour_interest: null,
       page_url: safeLandingPage(),
       cta_location: cleanValue(form.getAttribute("data-analytics-location"), 128) || "contact_form",
       cta_label: submitLabel,
@@ -639,6 +651,15 @@
     if (!anchor) return;
 
     var channel = contactType(anchor);
+    var href = anchor.getAttribute("href") || "";
+    if (/^tel:/i.test(href)) recordJourney("contact_click", placement(anchor));
+    try {
+      var destination = new URL(href, window.location.origin);
+      if ((destination.origin === window.location.origin && /^\/(?:book-tour|es\/reservar-tour)\/?$/.test(destination.pathname)) ||
+          /(?:^|\.)(?:checkout\.stripe\.com|viator\.com|getyourguide\.com|fareharbor\.com|bokun\.io|rezdy\.com)$/.test(destination.hostname)) {
+        recordJourney("booking_click", placement(anchor));
+      }
+    } catch (error) { /* Other links retain normal browser behavior. */ }
     if (!channel) return;
     // site-config owns WhatsApp routing, including on pages that preload this script.
     if (channel === "whatsapp" && window.MBW_SITE_CONFIG && window.MBW_SITE_CONFIG.prepareAttributedWhatsAppUrl) return;
@@ -655,6 +676,62 @@
   }
 
   var state = null;
+  var pageId;
+  var milestones;
+
+  function placement(anchor) {
+    var location = anchor.getAttribute("data-analytics-location") || "";
+    if (/floating|sticky|widget/i.test(location)) return "floating";
+    if (/hero/i.test(location)) return "hero";
+    if (/nav|header/i.test(location) || anchor.closest("header")) return "header";
+    if (/footer/i.test(location) || anchor.closest("footer")) return "footer";
+    return "content";
+  }
+
+  function pageCategory() {
+    var path = (window.location.pathname || "/").replace(/^\/es(?=\/|$)/, "");
+    if (!path || path === "/") return "home";
+    if (/^\/(?:book-tour|reservar-tour)(?:\/|$)/.test(path)) return "booking";
+    if (/^\/(?:tours|mindo-cloud-forest-tours)(?:\/|$)/.test(path)) return "tour";
+    if (/^\/(?:activities|actividades)(?:\/|$)/.test(path)) return "activity";
+    if (/^\/(?:contact|contacto)(?:\/|$)/.test(path)) return "contact";
+    if (/^\/(?:shop|tienda)(?:\/|$)/.test(path)) return "shop";
+    if (/^\/(?:guide|guia|guides|guias)(?:\/|$)/.test(path)) return "guide";
+    return "other";
+  }
+
+  function eventId(prefix) {
+    return window.crypto && window.crypto.randomUUID && prefix + "_" + window.crypto.randomUUID().replace(/-/g, "");
+  }
+
+  function journeyEvent(name, detail) {
+    if (!pageId) return null;
+    var entry = { page_id: pageId, name: name, category: pageCategory(), language: /^es/i.test(document.documentElement.lang || "") ? "es" : "en", occurred_at: nowIso() };
+    if (detail != null) entry.detail = detail;
+    if (/click$/.test(name)) entry.action_id = eventId("a");
+    return entry;
+  }
+
+  function recordJourney(name, detail) {
+    if (!activeState()) return;
+    var event = journeyEvent(name, detail);
+    if (event) send(state, [event]);
+  }
+
+  function recordScroll() {
+    if (!activeState() || !pageId || !document.scrollingElement) return;
+    var root = document.scrollingElement;
+    var length = root.scrollHeight - root.clientHeight;
+    if (length <= 0) return;
+    var percent = 100 * root.scrollTop / length;
+    var events = [25, 50, 75, 90].filter(function (value) {
+      return percent >= value && !milestones.has(value);
+    }).map(function (value) {
+      milestones.add(value);
+      return journeyEvent("scroll_depth", value);
+    });
+    if (events.length) send(state, events);
+  }
 
   function activeState() {
     return consentStatus() === "accepted" ? state : null;
@@ -662,21 +739,33 @@
 
   function syncConsent(status) {
     if (status !== "accepted" || consentStatus() !== "accepted") {
+      var previous = state || readStorage();
       state = null;
       if (status === "rejected" || consentStatus() === "rejected") {
         try { window.localStorage.removeItem(STORAGE_KEY); }
         catch (error) { /* Collection stays disabled if storage is unavailable. */ }
+        if (previous && previous.visitor_id && previous.session_id && !qaTraffic) {
+          window.fetch(ENDPOINT, {
+            method: "DELETE", credentials: "same-origin", keepalive: true,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ visitor_id: previous.visitor_id, session_id: previous.session_id })
+          }).catch(function () {});
+        }
       }
       return;
     }
     if (state) return;
     state = updateState(readStorage());
     writeStorage(state);
-    send(state);
+    pageId = eventId("p");
+    milestones = new Set();
+    var entry = journeyEvent("page_view");
+    send(state, entry ? [entry] : []);
   }
 
   window.MBWAttribution = {
     version: VERSION,
+    getPageUrl: function () { return activeState() ? safeLandingPage() : null; },
     getIds: function () {
       var allowed = activeState();
       return {
@@ -752,6 +841,7 @@
 
   document.addEventListener("click", handleContactClick, true);
   document.addEventListener("submit", handleContactFormSubmit, true);
+  if (window.addEventListener) window.addEventListener("scroll", recordScroll, { passive: true });
   document.addEventListener("mbw:consent-update", function (event) {
     syncConsent(event.detail && event.detail.status);
   });

@@ -1,32 +1,97 @@
-import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
-const origin = "https://mindobirdwatching.com";
-async function request(path, options) {
-  return fetch(origin + path, { signal: AbortSignal.timeout(15000), ...options });
+const primary = 'https://mindobirdwatching.com';
+const pages = 'https://mindobirdwatching-site.pages.dev';
+const endpoint = '/api/attribution/session';
+const key = prefix => `${prefix}_${randomUUID().replaceAll('-', '')}`;
+const request = (origin, path, options) => fetch(origin + path, { signal: AbortSignal.timeout(15000), ...options });
+
+let origin = primary;
+const homepage = await request(origin, '/');
+if (homepage.status === 403 && process.env.GITHUB_ACTIONS === 'true') {
+  console.log(`::warning::The public custom domain returned HTTP 403 to the GitHub runner. Testing the production Pages origin ${pages}.`);
+  console.log(`**Public hostname:** HTTP 403 from the GitHub runner. Checks below used ${pages}.`);
+  origin = pages;
+} else {
+  assert.equal(homepage.status, 200, 'Public homepage');
 }
 
-for (const path of ["/", "/es/", "/book-tour/", "/es/reservar-tour/"]) {
-  const response = await request(path);
+console.log(`### Production attribution checks · ${new Date().toISOString()}`);
+for (const path of ['/', '/es/', '/book-tour/', '/es/reservar-tour/']) {
+  const response = await request(origin, path);
   assert.equal(response.status, 200, path);
   assert.match(await response.text(), /(?:site-config|mbw-attribution)\.js/, path);
-  console.log("Production page wiring:", path);
+  console.log(`- Wiring: ${path}`);
 }
 
-const modulePath = "/assets/js/mbw-attribution.js";
-const response = await request(modulePath);
+const modulePath = '/assets/js/mbw-attribution.js';
+const response = await request(origin, modulePath, { cache: 'no-cache' });
 assert.equal(response.status, 200);
-const expected = await readFile(new URL(".." + modulePath, import.meta.url), "utf8");
-assert.ok((await response.text()).trim() === expected.trim(), "Production attribution module differs from checked source");
+const expected = await readFile(new URL('..' + modulePath, import.meta.url), 'utf8');
+assert.equal((await response.text()).trim(), expected.trim(), 'Deployed attribution module matches checked source');
 
-for (const endpoint of ["session", "contact-intent"]) {
-  const response = await request("/api/attribution/" + endpoint, {
-    method: "POST",
-    headers: { Origin: origin, "Content-Type": "application/json", "Sec-GPC": "1" },
-    body: "{}"
-  });
-  assert.equal(response.status, 403, endpoint + " must reject GPC");
-  assert.equal((await response.json()).error, "privacy_signal");
-  console.log("Production GPC guard:", endpoint);
+const post = (path, body, extraHeaders, method = 'POST') => request(origin, path, {
+  method, headers: { Origin: origin, 'content-type': 'application/json', ...extraHeaders }, body: JSON.stringify(body)
+});
+for (const path of [endpoint, '/api/attribution/contact-intent']) {
+  const result = await post(path, {}, { 'Sec-GPC': '1' });
+  assert.equal(result.status, 403, `${path} must reject GPC`);
+  assert.equal((await result.json()).error, 'privacy_signal');
 }
-console.log("Passed wiring and privacy guards. This check does not write or read database records.");
+assert.equal((await post(endpoint, {})).status, 403, 'session must require opt-in');
+console.log('- Privacy wiring: GPC rejected, session opt-in required.');
+if (process.argv.includes('--wiring-only')) process.exit(0);
+
+const visitorId = key('qa_v');
+const sessionId = key('qa_s');
+const firstPage = key('p');
+const secondPage = key('p');
+const time = new Date();
+const stamp = offset => new Date(time.getTime() + offset).toISOString();
+const readPath = `${endpoint}?${new URLSearchParams({ qa_session: sessionId, qa_visitor: visitorId })}`;
+const campaign = sessionId;
+const first = { source: 'chatgpt', medium: 'ai_referral', date: stamp(0) };
+const latest = { source: 'newsletter', medium: 'email', campaign, date: stamp(1) };
+const page = (page_id, name, category, language, offset, fields) => ({ page_id, name, category, language, occurred_at: stamp(offset), ...fields });
+const initial = { visitor: { visitor_id: visitorId, consent_status: 'accepted' }, session: {
+  session_id: sessionId, session_started_at: stamp(0), last_activity_at: stamp(0), first_touch: first, last_touch: first
+}, journey: [page(firstPage, 'page_view', 'tour', 'en', 0)] };
+const subsequent = { ...initial, session: {
+  ...initial.session, last_activity_at: stamp(1), last_touch: latest, utm: latest
+}, journey: [page(secondPage, 'page_view', 'booking', 'es', 1), page(secondPage, 'scroll_depth', 'booking', 'es', 2, { detail: 50 }),
+  page(secondPage, 'booking_click', 'booking', 'es', 3, { detail: 'hero', action_id: key('a') })] };
+const assertSaved = async (body, phase) => {
+  const result = await post(endpoint, body);
+  assert.equal(result.status, 200, phase);
+  assert.equal((await result.json()).session_id, sessionId, phase);
+};
+try {
+  await assertSaved(initial, 'first page');
+  await assertSaved(subsequent, 'subsequent page and CTA');
+  await assertSaved(subsequent, 'retry');
+  await assertSaved(initial, 'delayed request');
+  const read = await request(origin, readPath);
+  assert.equal(read.status, 200, 'production D1 readback');
+  const body = await read.json();
+  assert.deepEqual(body.session, { first_touch_source: 'chatgpt', last_touch_source: 'newsletter' });
+  assert.deepEqual(body.events.map(row => [row.name, row.category, row.language, row.detail]), [
+    ['page_view', 'tour', 'en', null], ['page_view', 'booking', 'es', null],
+    ['scroll_depth', 'booking', 'es', 50], ['booking_click', 'booking', 'es', 'hero']
+  ]);
+  const day = stamp(0).slice(0, 10);
+  const summary = await request(origin, `/api/attribution/report?campaign=${campaign}&start=${day}&end=${day}`);
+  assert.equal(summary.status, 200, 'campaign report');
+  assert.equal((await summary.json()).total_sessions, 0, 'QA excluded from totals');
+  const revoke = await post(endpoint, { visitor_id: visitorId, session_id: sessionId }, {}, 'DELETE');
+  assert.equal(revoke.status, 200, 'withdrawal');
+  await assertSaved({ ...subsequent, journey: [page(key('p'), 'page_view', 'contact', 'es', 4)] }, 'post-withdrawal retry');
+  assert.equal((await (await request(origin, readPath)).json()).events.length, 4, 'withdrawal blocks later writes');
+  console.log('- Full collector persistence: D1 write and separate read verified first/latest, ordered EN/ES pages, scroll, CTA placement, retry deduplication, withdrawal and QA exclusion.');
+  console.log('- Provider receipts, confirmed bookings and authenticated dashboard rendering are checked separately.');
+} finally {
+  const cleanup = await post(endpoint, { visitor_id: visitorId, session_id: sessionId, purge_fixture: true }, {}, 'DELETE');
+  assert.equal(cleanup.status, 200, 'fixture cleanup');
+  assert.equal((await request(origin, readPath)).status, 404, 'fixture no longer present');
+}

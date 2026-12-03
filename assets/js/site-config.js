@@ -18,7 +18,7 @@
 
   window.MBW_SITE_CONFIG = window.MBW_SITE_CONFIG || {};
 
-  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261203-privacy";
+  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261203-journey";
   var ATTRIBUTION_FAILURE_ENDPOINT = "/api/attribution/client-error";
   var ATTRIBUTION_WAIT_MS = 1800;
 
@@ -96,7 +96,7 @@
     var payload = JSON.stringify({
       failure_id: "af_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9),
       error_type: failureType(error),
-      page_url: window.location.href,
+      page_url: window.location.origin + window.location.pathname,
       cta_location: details.location || "site_whatsapp_link",
       cta_label: details.label || "WhatsApp CTA",
       message_key: details.message_key || "",
@@ -288,7 +288,7 @@
   }
 
   function hasAttributionConsent() {
-    return window.__mbwConsentStatus === "accepted";
+    return window.__mbwConsentStatus === "accepted" && window.navigator.globalPrivacyControl !== true;
   }
 
   function buildWhatsAppUrl(messageKey) {
@@ -309,7 +309,8 @@
 
   function whatsappPageUrl() {
     var source = new URL(window.location.href);
-    return hasAttributionConsent() ? source.href : source.origin + source.pathname;
+    var attribution = window.MBWAttribution;
+    return (hasAttributionConsent() && attribution && attribution.getPageUrl && attribution.getPageUrl()) || source.origin + source.pathname;
   }
 
   function prepareAttributedWhatsAppUrl(url, metadata) {
@@ -447,6 +448,7 @@
   window.MBW_SITE_CONFIG.whatsappRouting = whatsappRouting;
   window.MBW_SITE_CONFIG.loadAttribution = loadAttribution;
   window.MBW_SITE_CONFIG.prepareAttributedWhatsAppUrl = prepareAttributedWhatsAppUrl;
+  window.MBW_SITE_CONFIG.reportAttributionClientError = reportAttributionFailure;
   window.MBW_SITE_CONFIG.reportAttributionFailure = reportAttributionFailure;
   window.MBW_SITE_CONFIG.updateWhatsAppLinks = updateWhatsAppLinks;
 

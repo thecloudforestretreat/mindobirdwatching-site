@@ -121,14 +121,17 @@ export async function onRequestPost({ request, env }) {
     const crmContact = await env.MBW_ATTRIBUTION_DB.prepare(`
       SELECT crm_contact_id, inquiry_id, guest_id, visitor_id, session_id,
              contact_intent_id, attribution_quality
-      FROM crm_contacts
-      WHERE inquiry_id = ?
+      FROM crm_contacts c
+      WHERE inquiry_id = ? AND match_status = 'matched'
+        AND EXISTS (SELECT 1 FROM contact_intents i WHERE i.contact_intent_id = c.contact_intent_id
+          AND i.session_id = c.session_id AND i.visitor_id = c.visitor_id)
       LIMIT 1
     `).bind(inquiryId).first();
 
     if (!crmContact) {
       return reply(409, { ok: false, error: "crm_contact_not_found" });
     }
+    if (!crmContact.contact_intent_id || crmContact.session_id?.startsWith('qa_')) return reply(409, { ok: false, error: 'exact_contact_required' });
 
     const session = await env.MBW_ATTRIBUTION_DB.prepare(`
       SELECT s.*, v.consent_status, ci.page_url, ci.tour_interest
@@ -142,6 +145,7 @@ export async function onRequestPost({ request, env }) {
     if (guestId && crmContact.guest_id && guestId !== crmContact.guest_id) {
       return reply(409, { ok: false, error: "guest_inquiry_mismatch" });
     }
+    if (session?.consent_status !== 'accepted') return reply(409, { ok: false, error: 'reference_ineligible' });
 
     const resolvedGuestId = guestId || crmContact.guest_id || null;
     const attributionLinkId = `alink_${inquiryId}`.slice(0, 128);
@@ -182,9 +186,9 @@ export async function onRequestPost({ request, env }) {
       now,
     );
 
-    const eventId = `evt_${attributionLinkId}_${Date.now()}`.slice(0, 128);
+    const eventId = `evt_link_${await stableKey(inquiryId, bookingId, quoteId, invoiceId)}`;
     const eventStatement = env.MBW_ATTRIBUTION_DB.prepare(`
-      INSERT INTO attribution_events (
+      INSERT OR IGNORE INTO attribution_events (
         event_id,
         visitor_id,
         session_id,
@@ -214,10 +218,26 @@ export async function onRequestPost({ request, env }) {
       now,
     );
 
-    await env.MBW_ATTRIBUTION_DB.batch([
-      linkStatement,
-      eventStatement,
-    ]);
+    const paid = String(paymentStatus || '').toLowerCase() === 'paid';
+    const confirmed = ['booked', 'confirmed', 'completed'].includes(String(bookingStatus || '').toLowerCase());
+    const contactSnapshot = await env.MBW_ATTRIBUTION_DB.prepare(`SELECT json_extract(event_data, '$.attribution_snapshot.last_touch_source') AS source
+      FROM attribution_events WHERE contact_intent_id = ? AND event_name = 'contact_intent_created' ORDER BY occurred_at LIMIT 1`)
+      .bind(crmContact.contact_intent_id).first();
+    const outcomes = [];
+    const outcome = async (name, providerId) => env.MBW_ATTRIBUTION_DB.prepare(`INSERT OR IGNORE INTO attribution_events (
+      event_id, visitor_id, session_id, contact_intent_id, crm_contact_id, attribution_link_id,
+      event_name, event_source, event_data, occurred_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'crm_provider_outcome', ?, ?)`).bind(
+      `evt_${await stableKey(name, requestedPaymentMethod || 'unknown', providerId)}`,
+      crmContact.visitor_id, crmContact.session_id, crmContact.contact_intent_id, crmContact.crm_contact_id,
+      attributionLinkId, name, JSON.stringify({ provider: paymentMethod || 'unknown', source: contactSnapshot?.source || 'unknown' }), now
+    );
+    const liveStripe = paymentMethod === 'stripe' && payload.stripe_livemode === true && /^evt_[a-z0-9]+$/i.test(payload.stripe_event_id || '');
+    if (liveStripe && paid && invoiceId && /^(?:pi_|in_|cs_live_)[a-z0-9_]+$/i.test(invoiceId)) {
+      outcomes.push(await outcome('provider_receipt', invoiceId));
+    }
+    if (liveStripe && confirmed && bookingId) outcomes.push(await outcome('confirmed_booking', bookingId));
+    await env.MBW_ATTRIBUTION_DB.batch([linkStatement, eventStatement, ...outcomes]);
 
     const metaCapi = [];
     const sendOnce = async (eventName, externalKey, event) => {
@@ -230,19 +250,13 @@ export async function onRequestPost({ request, env }) {
       }
       const result = await sendMetaConversion({
         env,
-        request,
         event: {
           ...event,
           name: eventName,
           consent_status: session.consent_status,
-          source_url: session.page_url || session.last_touch_landing_page || session.first_touch_landing_page,
-          external_id: crmContact.inquiry_id,
           fbclid: session.fbclid,
           fbp: payload.meta_fbp || payload.fbp,
           fbc: payload.meta_fbc || payload.fbc,
-          email: payload.email,
-          phone: payload.phone || payload.phone_number,
-          content_name: payload.tour_type || payload.product_selected || session.tour_interest || "Mindo tour",
         },
       });
       metaCapi.push({ event_name: eventName, ...result });
@@ -260,10 +274,10 @@ export async function onRequestPost({ request, env }) {
       ).run();
     };
 
-    if (bookingId && new Set(["booked", "confirmed", "completed"]).has(String(bookingStatus || "").toLowerCase())) {
+    if (liveStripe && bookingId && confirmed) {
       await sendOnce("Schedule", bookingId, { id: `schedule_${bookingId}`, order_id: bookingId });
     }
-    if (invoiceId && String(paymentStatus || "").toLowerCase() === "paid" && Number.isFinite(value) && value > 0) {
+    if (liveStripe && invoiceId && paid && Number.isFinite(value) && value > 0) {
       await sendOnce("Purchase", invoiceId, { id: `purchase_${invoiceId}`, order_id: invoiceId, value, currency });
     }
 
@@ -287,4 +301,9 @@ export async function onRequestPost({ request, env }) {
 
 export async function onRequestGet() {
   return reply(405, { ok: false, error: "method_not_allowed" });
+}
+
+async function stableKey(...parts) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parts)));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }

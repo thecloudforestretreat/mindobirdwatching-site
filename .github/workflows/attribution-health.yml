@@ -15,4 +15,6 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/attribution-consent.test.mjs tests/attribution-enquiry.test.mjs
-      - run: node scripts/check-attribution-production.mjs
+      - name: Check production wiring and D1 persistence
+        shell: bash
+        run: node scripts/check-attribution-production.mjs | tee -a "$GITHUB_STEP_SUMMARY"

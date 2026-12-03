@@ -128,6 +128,17 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
 </div></div></nav></div>
   <main class="shell">
     <section class="hero"><div class="top"><div class="brand"><img src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt="Mindo Bird Watching" /><div><h1>Marketing Performance</h1><p>Track advertising investment, website acquisition and CRM growth from one decision-ready view.</p></div></div><div class="actions"><a class="btn" href="/guest-crm/">Guest CRM</a><button class="primary" id="refreshBtn" type="button">Refresh live data</button></div></div><div class="rangeBar"><div class="rangeControls"><div class="field"><label for="rangeInput">Date range</label><select id="rangeInput"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="month">This month</option><option value="custom">Custom</option><option value="all">All available</option></select></div><div class="field"><label for="marketInput">Market</label><select id="marketInput"><option value="all">All markets</option><option value="us">United States</option><option value="netherlands">Netherlands</option><option value="uk">United Kingdom</option></select></div><div class="field"><label for="startInput">Start</label><input id="startInput" type="date" /></div><div class="field"><label for="endInput">End</label><input id="endInput" type="date" /></div></div><p class="statusText" id="statusText" role="status" aria-live="polite">Loading live marketing data…</p></div></section>
+    <section class="panel attributionHealth" id="websiteJourney" aria-label="Website attribution">
+      <div class="panelHeader">
+        <div>
+          <h2>Website Attribution</h2>
+          <p class="lead" data-journey-status role="status">Loading website attribution…</p>
+        </div>
+        <button type="button">Refresh attribution</button>
+      </div>
+      <div class="attributionHealth__grid" data-journey-rows></div>
+    </section>
+    <script type="module" src="/assets/js/website-journey.mjs?v=20261203"></script>
     <div id="loadingState" class="panel state"><strong>Loading marketing data</strong>Reading the current CRM and attribution fields.</div>
     <div id="errorState" class="panel state hidden"><strong>Marketing data could not be loaded</strong><span id="errorMessage"></span><br /><button id="retryBtn" type="button">Try Again</button></div>
     <div id="emptyState" class="panel state hidden"><strong>No matching attribution data</strong>No CRM records with usable dates are available for this range. Change the date range or refresh.</div>
