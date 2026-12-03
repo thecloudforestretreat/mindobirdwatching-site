@@ -18,6 +18,7 @@ for (const kind of ['book','contact']) {
   assert.match(html,/Pickup address \/ hotel:<\/strong> Hotel &lt;QA&gt; &amp; Lobby/);
   assert.match(html,/accommodation_needs:<\/strong> Two rooms/);
   assert.doesNotMatch(scope.buildInternalEmailHtml_({first_name:'QA'}),/Pickup address \/ hotel/);
+  assert.match(extract(source,'ensureSheet_'),/"pickup_location"/);
   assert.match(extract(source,'doPost'),/pickup_location: getParam_\(payload, "pickup_location"\)/);
  });
  test(`${kind}: Spanish display, canonical data, escaping and free text`,()=>{

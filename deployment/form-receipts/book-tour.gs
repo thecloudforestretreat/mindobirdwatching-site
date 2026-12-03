@@ -87,6 +87,7 @@ function ensureSheet_() {
     "number_of_guests",
     "preferred_tour_type",
     "accommodation_needs",
+    "pickup_location",
     "special_interests",
     "how_did_you_hear_about_us",
     "source_page",
