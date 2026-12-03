@@ -89,6 +89,7 @@
   }
 
   function consentStatus() {
+    if (window.navigator && window.navigator.globalPrivacyControl === true) return "rejected";
     if (window.__mbwConsentStatus) return window.__mbwConsentStatus;
     // Some pages load this script before the banner initializes.
     try {
@@ -160,7 +161,7 @@
     try {
       var referrer = new URL(document.referrer);
       if (referrer.origin === window.location.origin) return null;
-      return (referrer.origin + referrer.pathname).slice(0, 2048);
+      return referrer.origin.slice(0, 2048);
     } catch (error) {
       return null;
     }
@@ -188,19 +189,26 @@
       source = "meta";
       medium = "paid_social";
     } else if (!source && host) {
-      if (/google\.|bing\.|yahoo\.|duckduckgo\./i.test(host)) {
-        source = host.replace(/^www\./, "").split(".")[0];
-        medium = "organic";
-      } else if (/facebook\.|instagram\.|t\.co$|twitter\.|linkedin\./i.test(host)) {
-        source = host.replace(/^www\./, "").split(".")[0];
-        medium = "social";
-      } else {
-        source = host.replace(/^www\./, "");
+      var domains = {
+        ai_referral: { chatgpt: ["chatgpt.com", "chat.openai.com"], perplexity: ["perplexity.ai"], claude: ["claude.ai"], gemini: ["gemini.google.com"], copilot: ["copilot.microsoft.com"] },
+        organic: { google: ["google.com", "google.ca", "google.co.uk", "google.com.ec", "google.es"], bing: ["bing.com"], yahoo: ["yahoo.com"], duckduckgo: ["duckduckgo.com"] },
+        social: { facebook: ["facebook.com"], instagram: ["instagram.com"], x: ["x.com", "twitter.com", "t.co"], linkedin: ["linkedin.com"], tiktok: ["tiktok.com"], youtube: ["youtube.com"], reddit: ["reddit.com"], pinterest: ["pinterest.com"] }
+      };
+      Object.keys(domains).some(function (group) {
+        return Object.keys(domains[group]).some(function (label) {
+          if (!domains[group][label].some(function (domain) { return host === domain || host.endsWith("." + domain); })) return false;
+          source = label;
+          medium = group;
+          return true;
+        });
+      });
+      if (!source) {
+        source = "unknown";
         medium = "referral";
       }
     } else if (!source) {
-      source = "direct";
-      medium = "none";
+      source = "unknown";
+      medium = "unknown";
     }
 
     return {
@@ -307,6 +315,7 @@
 
   function statusFor(state) {
     var touch = state.last_touch || {};
+    if (touch.source === "unknown") return "unavailable";
     if (touch.source === "direct") return "direct";
     if (touch.source && touch.medium) return "captured";
     if (touch.source || touch.medium) return "partial";
@@ -654,7 +663,7 @@
   function syncConsent(status) {
     if (status !== "accepted" || consentStatus() !== "accepted") {
       state = null;
-      if (status === "rejected") {
+      if (status === "rejected" || consentStatus() === "rejected") {
         try { window.localStorage.removeItem(STORAGE_KEY); }
         catch (error) { /* Collection stays disabled if storage is unavailable. */ }
       }

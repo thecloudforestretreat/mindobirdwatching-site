@@ -52,6 +52,7 @@ function cleanPageUrl(value, requestUrl) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (request.headers.get("Sec-GPC") === "1") return reply(403, { ok: false, error: "privacy_signal" });
   try {
     if (!env.MBW_ATTRIBUTION_DB) {
       return reply(503, { ok: false, error: "attribution_database_unavailable" });

@@ -9,14 +9,14 @@ const attributionKey = "mbw_attribution_v1";
 const contactEndpoint = "/api/attribution/contact-intent";
 const sessionEndpoint = "/api/attribution/session";
 
-function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl } = {}) {
+function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl, referrer = "", gpc = false } = {}) {
   const calls = [];
   const listeners = new Map();
   const storage = new Map();
   if (savedChoice) storage.set("mbw_consent_v1", JSON.stringify({ version: 1, choice: savedChoice }));
   if (storedAttribution) storage.set(attributionKey, JSON.stringify(storedAttribution));
   const document = {
-    referrer: "",
+    referrer,
     cookie: "",
     documentElement: { lang: "en" },
     addEventListener(name, callback) { listeners.set(name, callback); },
@@ -34,6 +34,7 @@ function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl } 
   const window = {
     document,
     location,
+    navigator: { globalPrivacyControl: gpc },
     __mbwConsentStatus: choice,
     localStorage: {
       getItem: key => storage.get(key) || null,
@@ -131,4 +132,28 @@ test("unapproved EE profile values are discarded", () => {
   const query=new URLSearchParams({utm_source:"experienceecuador",ee_partner:"mindo-bird-watching",ee_profile:"https://evil.example/private",ee_language:"en"});
   const {calls}=loadAttribution({choice:"accepted",landingUrl:"https://mindobirdwatching.com/?"+query});
   assert.equal(new URL(calls[0].body.session.first_touch.landing_page).searchParams.has("ee_profile"),false);
+});
+
+test("GPC overrides a stored acceptance", () => {
+  const { attribution, calls } = loadAttribution({ savedChoice: "accepted", gpc: true });
+  assert.equal(attribution.getAttribution(), null);
+  assert.equal(calls.length, 0);
+});
+
+test("known AI, search and social referrers use canonical labels; unknown stays unknown", () => {
+  const sources = [
+    ["chatgpt.com", "chatgpt", "ai_referral"], ["perplexity.ai", "perplexity", "ai_referral"],
+    ["claude.ai", "claude", "ai_referral"], ["gemini.google.com", "gemini", "ai_referral"],
+    ["copilot.microsoft.com", "copilot", "ai_referral"], ["www.google.com", "google", "organic"],
+    ["l.instagram.com", "instagram", "social"], ["chatgpt.com.example.net", "unknown", "referral"],
+  ];
+  for (const [host, source, medium] of sources) {
+    const { calls } = loadAttribution({ savedChoice: "accepted", landingUrl: "https://mindobirdwatching.com/", referrer: `https://${host}/private?q=private` });
+    const touch = calls[0].body.session.first_touch;
+    assert.equal(touch.source, source);
+    assert.equal(touch.medium, medium);
+    assert.equal(touch.referrer, `https://${host}`);
+  }
+  const { calls } = loadAttribution({ savedChoice: "accepted", landingUrl: "https://mindobirdwatching.com/" });
+  assert.equal(calls[0].body.session.first_touch.source, "unknown");
 });

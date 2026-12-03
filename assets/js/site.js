@@ -18,6 +18,7 @@
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
 
   function readChoice() {
+    if (window.navigator && window.navigator.globalPrivacyControl === true) return { choice: "rejected" };
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
@@ -52,6 +53,7 @@
   window.__mbwConsentStatus = savedChoice ? savedChoice.choice : "unknown";
 
   function loadGTM() {
+    if (window.navigator && window.navigator.globalPrivacyControl === true) return;
     if (!/^(www\.)?mindobirdwatching\.com$/i.test(window.location.hostname)) return;
     // Recognize both the current loader and a cached legacy head.js loader.
     if (document.querySelector('script[data-mbw-gtm="true"]') ||
@@ -100,6 +102,7 @@
   }
 
   function emitChoice(choice) {
+    if (window.navigator && window.navigator.globalPrivacyControl === true) choice = "rejected";
     window.__mbwConsentStatus = choice;
     window.gtag("consent", "update", consentState(choice));
     if (choice === "rejected") clearOptionalCookies();
