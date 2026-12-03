@@ -74,13 +74,6 @@ function resolveSource(label) {
   ].join("\n"));
 }
 
-const SOURCES = {
-  speciesCore: resolveSource("speciesCore"),
-  speciesMedia: resolveSource("speciesMedia"),
-  speciesTourBuilder: resolveSource("speciesTourBuilder"),
-  routeClusters: resolveSource("routeClusters")
-};
-
 function clean(value) {
   return String(value === null || value === undefined ? "" : value).trim();
 }
@@ -212,10 +205,10 @@ function safeImage(media) {
 }
 
 function buildData() {
-  const coreRows = readRows(SOURCES.speciesCore);
-  const mediaRows = readRows(SOURCES.speciesMedia);
-  const tourRows = readRows(SOURCES.speciesTourBuilder);
-  const routeRows = readRows(SOURCES.routeClusters);
+  const coreRows = readRows(resolveSource("speciesCore"));
+  const mediaRows = readRows(resolveSource("speciesMedia"));
+  const tourRows = readRows(resolveSource("speciesTourBuilder"));
+  const routeRows = readRows(resolveSource("routeClusters"));
 
   const coreByCode = indexBy(coreRows, "speciesCode");
   const mediaByCode = indexBy(mediaRows, "speciesCode");
@@ -971,13 +964,23 @@ Keep \`TURNSTILE_SECRET_KEY\` configured as it is for the other MBW forms.
 }
 
 function build() {
-  const data = buildData();
-  fs.rmSync(path.join(OUT_DIR, "birding", "recent-bird-sightings-mindo"), { recursive: true, force: true });
-  fs.rmSync(path.join(OUT_DIR, "es", "birding", "avistamientos-recientes-mindo"), { recursive: true, force: true });
-  fs.rmSync(path.join(OUT_DIR, "functions", "api", "recent-bird-sightings"), { recursive: true, force: true });
-  writeFile(path.join(OUT_DIR, "birding", "recent-bird-sightings-mindo", "index.html"), renderPage("en", data));
-  writeFile(path.join(OUT_DIR, "es", "birding", "avistamientos-recientes-mindo", "index.html"), renderPage("es", data));
-  writeFile(path.join(OUT_DIR, "functions", "api", "recent-bird-sightings", "index.js"), cloudflareFunction());
+  // The checked-in pages are the maintained bilingual experience. Regenerating
+  // the original watchlist here would replace them during the Pages build.
+  const root = path.resolve(__dirname, "..");
+  const files = [
+    "birding/recent-bird-sightings-mindo/index.html",
+    "es/birding/avistamientos-recientes-mindo/index.html",
+    "functions/api/recent-bird-sightings/index.js",
+    "assets/css/pages/public-tour-recaps.css",
+    "assets/js/public-tour-recaps.js",
+    "data/public-tour-recaps.json",
+  ];
+  for (const file of files) {
+    const source = path.join(root, file);
+    const destination = path.resolve(OUT_DIR, file);
+    const content = fs.readFileSync(source);
+    if (destination !== source) writeFile(destination, content);
+  }
   writeSheetHeaders();
 
   console.log(`Built recent bird sightings pages in ${OUT_DIR}`);
