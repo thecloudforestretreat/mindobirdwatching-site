@@ -1,18 +1,99 @@
-/* Shared tour collection components supply the layout shell, cards and buttons. */
-body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero {
-  grid-template-columns: minmax(0, 1fr) clamp(160px, 22vw, 206px);
+/* Approved sightings hero. Other sections use the shared tour collection components. */
+body[data-page-type="recent_bird_sightings_mindo"] .recentPage {
+  padding: 0;
+  overflow: hidden;
 }
+.recentPage > :is(.section, .finalCta, .tourPlanning) { margin-inline: 18px; }
+body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(320px, .92fr);
+  gap: 16px;
+  align-items: stretch;
+  padding: 18px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .50));
+}
+.recentHero :is(.heroCopy, .heroMedia) {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: rgba(255, 255, 255, .68);
+  box-shadow: var(--shadow);
+}
+.recentHero .heroCopy {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  padding: 26px;
+  min-width: 0;
+}
+.recentHero .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-strong);
+  color: var(--forest);
+  font-size: .75rem;
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.recentHero .eyebrow::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--forest);
+}
+.recentHero h1 {
+  margin: 0;
+  color: var(--forest);
+  font-size: clamp(2rem, 4.2vw, 3.55rem);
+  line-height: 1.04;
+  letter-spacing: -.025em;
+}
+.recentHero .heroCopy p {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.68;
+}
+.recentHero .heroActions { display: flex; flex-wrap: wrap; gap: 10px; }
+.recentHero .heroActions .btn { min-height: 44px; text-align: center; }
+.recentHero .heroActions .btn.primary { background: var(--forest); border-color: var(--forest); color: white; }
+.recentHero .heroActions .btn.secondary { background: var(--card-strong); color: var(--forest); }
 body[data-page-type="recent_bird_sightings_mindo"] .recentHero .heroMedia {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
+  background: #eef4ea;
 }
 body[data-page-type="recent_bird_sightings_mindo"] .recentHero .heroMedia img {
-  height: auto;
+  display: block;
+  width: 100%;
+  height: 100%;
   aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center;
+}
+.recentHero .heroCap {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--card-strong);
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.45;
 }
 body[data-page-type="recent_bird_sightings_mindo"] .recentPage .section {
   scroll-margin-top: 6rem;
 }
-body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero + .sightingsOutings {
+body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero + .recentBirdsSection {
   margin-top: 0;
   border-top: 0;
 }
@@ -21,7 +102,7 @@ body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero + .si
   padding-block-start: 0;
   border-block-start: 0;
 }
-.recentPage .sightingsTextLink, .sightingsOutings .tourActions > a:not(.btn) {
+.sightingsOutings .tourActions > a:not(.btn) {
   color: var(--forest);
   font-weight: 700;
   text-decoration: underline;
@@ -34,25 +115,33 @@ body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourCard {
 }
 .sightingsOutings .tourBody { min-width: 0; }
 .sightingsOutings .tourActions { margin-top: auto; }
-.outingsIntro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(74px, 10vw, 122px);
-  align-items: start;
-  gap: .75rem;
-}
-.outingsPhoto img {
-  display: block;
-  width: 100%;
+body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia {
+  min-height: 0;
   aspect-ratio: 16 / 9;
-  object-fit: contain;
-  border-radius: calc(var(--r) * .55);
+}
+body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia img { object-fit: contain; }
+.recentBirdsSection .relatedMedia {
+  aspect-ratio: 4 / 3;
+  height: auto;
+}
+.recentBirdsSection :is(h3, p) {
+  margin: 0;
+}
+.recentBirdsSection h3 {
+  color: var(--forest);
+  font-size: 1rem;
+}
+.recentBirdsSection .relatedBody p {
+  margin-top: .25rem;
+  color: var(--muted);
+  font-size: .875rem;
 }
 
 .sightingsOutings .tourRecapCard {
   padding-top: .65rem;
   border-top: 1px solid var(--line);
 }
-.tourRecapCard :is(h3, h4), .sightingsKeepsake h2, .sightingsResources h3 {
+.tourRecapCard :is(h3, h4), .sightingsSample h3, .sightingsResources h3 {
   margin: 0;
   color: var(--forest);
 }
@@ -63,14 +152,23 @@ body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourCard {
   color: var(--forest);
   font-weight: 800;
 }
-.tourRecapCard summary, .sightingsKeepsake summary, .sightingsInquiry summary, .tourRecapIndex summary { padding-block: .4rem; }
+.tourRecapCard summary, .sightingsInquiry summary, .tourRecapIndex summary { padding-block: .4rem; }
 .tourRecapTourLink { display: inline-block; margin-top: .35rem; }
 .tourRecapBirds { margin: .15rem 0 .4rem; padding-inline-start: 1.5rem; }
 .tourRecapBirds li { padding: .3rem .2rem; overflow-wrap: anywhere; }
 .tourRecapBirds li + li { border-top: 1px solid var(--line); }
 .tourRecapBirds :is(span, i), .sightingsEmailBody li span { display: block; font-size: .86rem; color: var(--muted); }
 
-.sightingsKeepsake h2 { font-size: 1.25rem; }
+.sightingsInquiry .leadGrid {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: 16px;
+  align-items: start;
+}
+.sightingsSample ul {
+  margin-block: .5rem 1rem;
+  padding-inline-start: 1.25rem;
+}
 .sightingsEmailBody {
   margin-top: .3rem;
   padding: .85rem 1rem;
@@ -109,9 +207,8 @@ body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourCard {
 .tourRecapSpecies { columns: 2; padding-inline-start: 1.25rem; }
 .tourRecapSpecies li { break-inside: avoid; }
 .tourRecaps [data-recap-more] { justify-self: start; }
-.sightingsFields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
-.sightingsFields label, .tourRecapSearch { display: grid; gap: .25rem; min-width: 0; font-weight: 700; }
-.sightingsFields label:has(textarea) { grid-column: 1 / -1; }
+.sightingsFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.leadForm label, .tourRecapSearch { display: grid; gap: .25rem; min-width: 0; font-weight: 700; }
 .recentPage :is(.leadForm, .tourRecapSearch) :is(input, select, textarea) {
   width: 100%;
   max-width: 100%;
@@ -139,20 +236,33 @@ body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourCard {
 .tourPlanning .routeCard :is(small, .routeName) { display: block; }
 .tourPlanning .routeCard > strong { display: none; }
 
-@media (max-width: 760px) {
-  body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero,
-  body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourGrid,
-  body[data-page-type="recent_bird_sightings_mindo"] .sightingsResources .cards {
+@media (max-width: 980px) {
+  body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero {
     grid-template-columns: minmax(0, 1fr);
   }
   body[data-page-type="recent_bird_sightings_mindo"] .recentHero .heroMedia img {
-    aspect-ratio: 2.6;
-    object-position: center 42%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-position: center 43%;
   }
-  .sightingsFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .outingsIntro > div:first-child { display: contents; }
-  .outingsIntro .tourDesc { grid-area: 2 / 1 / 3 / -1; }
+}
+@media (max-width: 760px) {
+  body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourGrid,
+  body[data-page-type="recent_bird_sightings_mindo"] .sightingsResources .cards,
+  .sightingsInquiry .leadGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .tourRecapSpecies { columns: 1; }
+}
+@media (max-width: 640px) {
+  .recentPage > :is(.section, .finalCta, .tourPlanning) { margin-inline: 12px; }
+  body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero { padding: 12px; }
+  .recentHero .heroCopy { padding: 18px; }
+  body[data-page-type="recent_bird_sightings_mindo"] .recentBirdsSection .relatedGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .recentBirdsSection .relatedBody { padding: .65rem; }
 }
 @media (max-width: 430px) {
   .sightingsFields { grid-template-columns: minmax(0, 1fr); }

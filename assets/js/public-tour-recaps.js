@@ -1,3 +1,14 @@
+const recentSightingsPhotos = {
+  andcot1: "/assets/images/bird-gallery/MBW-Bird-gallery-andean-cock-of-the-rock.jpg",
+  chotou1: "/assets/images/bird-gallery/MBW-Bird-gallery-choco-toucan.jpg",
+  toubar1: "/assets/images/birds/mbw_toucan_barbet_01.jpg",
+  torduc1: "/assets/images/birds/mbw_torrent_ducks_01.jpg",
+  vepcor1: "/assets/images/birds/mbw_velvet_purple_coronet_01.jpg",
+  goltan1: "/assets/images/birds/mbw_golden_tanager_01.jpg",
+  gontan1: "/assets/images/birds/mbw_golden_naped_tanager_01.jpg",
+  bkmtou1: "/assets/images/birds/mbw_yellow_throated_toucan_01-web.webp"
+};
+
 (() => {
   const section = document.getElementById("tour-recaps");
   const archiveSection = document.getElementById("recap-archive");
@@ -19,6 +30,7 @@
     areas: { "san-lorenzo": "San Lorenzo Route", "rio-nambillo": "Río Nambillo and forest trails" }
   };
   const target = archiveSection.querySelector("[data-recap-list]");
+  const recentBirds = document.querySelector("[data-recent-birds]");
   const featured = section.querySelector("[data-recap-featured]");
   const filters = [...archiveSection.querySelectorAll("[data-recap-filter]")];
   const search = archiveSection.querySelector("[data-recap-search]");
@@ -97,6 +109,39 @@
     return article;
   }
 
+  function renderRecentBirds(reports, birds) {
+    const picks = new Map();
+    // Keep guide-highlighted birds in report order. No within-tour observation times are published.
+    for (const key of ["highlights", "birds"]) {
+      for (const report of reports) {
+        for (const code of report[key]) {
+          if (picks.size === 8) break;
+          if (!picks.has(code)) picks.set(code, report.area);
+        }
+        if (picks.size === 8) break;
+      }
+      if (picks.size === 8) break;
+    }
+    recentBirds.replaceChildren(...[...picks].map(([code, area]) => {
+      const card = element("a", null, "relatedCard");
+      card.href = "#recap-archive";
+      card.dataset.recentBird = code;
+      const source = recentSightingsPhotos[code];
+      if (source) {
+        const photo = element("img", null, "relatedMedia");
+        photo.src = source;
+        photo.alt = "";
+        photo.loading = "lazy";
+        photo.decoding = "async";
+        card.append(photo);
+      }
+      const body = element("div", null, "relatedBody");
+      body.append(element("h3", birdName(birds[code])), element("p", copy.areas[area]));
+      card.append(body);
+      return card;
+    }));
+  }
+
   fetch("/data/public-tour-recaps.json")
     .then(response => {
       if (!response.ok) throw new Error("Checklists unavailable");
@@ -111,6 +156,7 @@
         [...report.birds, ...report.highlights].every(code => Object.hasOwn(birds, code))
       ).sort((a, b) => b.date.localeCompare(a.date));
       if (!sorted.length) return;
+      renderRecentBirds(sorted, birds);
       const latest = ["full-day", "half-day"].map(duration =>
         sorted.find(report => report.duration === duration)).filter(Boolean);
       featured.querySelectorAll("[data-featured-report]").forEach(slot => {
@@ -165,6 +211,16 @@
       search.addEventListener("input", () => {
         limit = duration === "all" && !search.value.trim() ? 0 : 4;
         render();
+      });
+      recentBirds.addEventListener("click", event => {
+        const card = event.target.closest("[data-recent-bird]");
+        if (!card) return;
+        archiveSection.open = true;
+        duration = "all";
+        limit = 4;
+        search.value = birdName(birds[card.dataset.recentBird]);
+        render();
+        track("recent_sightings_bird_click", { species_code: card.dataset.recentBird });
       });
       more.addEventListener("click", () => {
         limit += 4;
