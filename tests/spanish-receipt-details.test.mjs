@@ -9,10 +9,17 @@ for (const kind of ['book','contact']) {
  const source=readFileSync(new URL(`../deployment/form-receipts/${kind==='book'?'book-tour':'contact'}.gs`,import.meta.url),'utf8');
  test(`${kind}: complete handler parses and critical paths remain unchanged`,()=>{
   new vm.Script(source);
-  for(const [name,hash] of Object.entries(baseline[kind])) assert.equal(createHash('sha256').update(extract(source,name)).digest('hex'),hash,name);
+  for(const [name,hash] of Object.entries(baseline[kind])) assert.equal(createHash('sha256').update(extract(source,name).split('\n').filter(line=>!line.includes('pickup_location: getParam_(payload, "pickup_location")')&&!line.includes('data.pickup_location ?')).join('\n')).digest('hex'),hash,name);
  });
  const scope={buildBrandSignatureHtml_:()=>'',buildSignatureHtmlEs_:()=>'',buildSignatureHtml_:()=>''};vm.createContext(scope);
- vm.runInContext(['sanitize_','escapeHtml_','htmlWithBreaks_','spanishSelectionLabel_','spanishAddOnsLabel_','buildConfirmationEmailHtmlEn_','buildConfirmationEmailHtmlEs_'].map(n=>extract(source,n)).join('\n'),scope);
+ vm.runInContext(['sanitize_','escapeHtml_','htmlWithBreaks_','spanishSelectionLabel_','spanishAddOnsLabel_','buildConfirmationEmailHtmlEn_','buildConfirmationEmailHtmlEs_','isSpanish_','buildInternalEmailHtml_'].map(n=>extract(source,n)).join('\n'),scope);
+ test(`${kind}: internal email includes escaped pickup separately from accommodation`,()=>{
+  const html=scope.buildInternalEmailHtml_({first_name:'QA',pickup_location:'Hotel <QA> & Lobby',accommodation_needs:'Two rooms'});
+  assert.match(html,/Pickup address \/ hotel:<\/strong> Hotel &lt;QA&gt; &amp; Lobby/);
+  assert.match(html,/accommodation_needs:<\/strong> Two rooms/);
+  assert.doesNotMatch(scope.buildInternalEmailHtml_({first_name:'QA'}),/Pickup address \/ hotel/);
+  assert.match(extract(source,'doPost'),/pickup_location: getParam_\(payload, "pickup_location"\)/);
+ });
  test(`${kind}: Spanish display, canonical data, escaping and free text`,()=>{
   const data={first_name:'QA',email:'qa@example.com',preferred_tour_type:'Quito to Mindo Day Trip',tour_add_ons:'Tour Format: Either Private or Small Group | Night Walk | Other: cascadas <script>',message_questions:'QA <test>'};
   const before=JSON.stringify(data), html=scope.buildConfirmationEmailHtmlEs_(data);

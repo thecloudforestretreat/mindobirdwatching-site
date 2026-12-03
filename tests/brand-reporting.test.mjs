@@ -28,3 +28,25 @@ test('Stripe checkout, deposits, invoices and confirmations preserve brand', () 
   assert.match(worker, /marketing_brand_id: lineMd\.marketing_brand_id \|\| invMd\.marketing_brand_id \|\| "mbw"/);
   assert.match(worker, /marketing_brand_id: md\.marketing_brand_id \|\| "mbw"/);
 });
+
+test('website intake and blank CRM records use the recognized source host', () => {
+  const router = read('deployment/multi-invoice-ledger/crm-router.gs');
+  const editor = read('admin/guest-crm/index.html');
+  const routerSource = router.match(/function websiteSellingBrand_\([\s\S]*?\n}/)[0];
+  const editorSource = editor.match(/function sellingBrandForRecord\([\s\S]*?\n      }/)[0];
+  const trim = value => String(value ?? '').trim();
+  const intakeBrand = new Function('clean_', routerSource + ';return websiteSellingBrand_;')(trim);
+  const editorBrand = new Function('clean', editorSource + ';return sellingBrandForRecord;')(trim);
+  for (const [host, brand] of [['mindotours.com','mindo-tours'],['chocoandinotours.com','choco-andino'],['mindobirdwatching.com','mbw']]) {
+    const source_page = 'https://www.' + host + '/book-tour/#booking-form';
+    assert.equal(intakeBrand('site_book_tour', source_page), brand);
+    assert.equal(intakeBrand('site_contact', source_page), brand);
+    assert.equal(editorBrand({source_page}), brand);
+    assert.equal(editorBrand({source_page, marketing_brand_id:'mbw'}), 'mbw');
+  }
+  assert.equal(intakeBrand('manual_whatsapp','https://mindotours.com/'), '');
+  assert.equal(intakeBrand('site_contact','https://mindotours.com.evil.example/'), '');
+  assert.equal(editorBrand({source_page:'https://example.com/?site=mindotours.com'}), 'mbw');
+  assert.match(router, /marketing_brand_id: websiteSellingBrand_\(input.sourceType, input.sourcePage\)/);
+  assert.match(editor, /els\.marketingBrandInput\.value=sellingBrandForRecord\(record\)/);
+});

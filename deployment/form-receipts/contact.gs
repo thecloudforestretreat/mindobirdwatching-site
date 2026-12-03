@@ -635,6 +635,7 @@ function buildInternalEmailHtml_(data) {
         (data.number_of_guests ? '<div><strong>number_of_guests:</strong> ' + escapeHtml_(data.number_of_guests) + '</div>' : '') +
         (data.preferred_tour_type ? '<div><strong>preferred_tour_type:</strong> ' + escapeHtml_(data.preferred_tour_type) + '</div>' : '') +
         (data.accommodation_needs ? '<div><strong>accommodation_needs:</strong> ' + escapeHtml_(data.accommodation_needs) + '</div>' : '') +
+        (data.pickup_location ? '<div><strong>Pickup address / hotel:</strong> ' + escapeHtml_(data.pickup_location) + '</div>' : '') +
         (data.special_interests ? '<div><strong>special_interests:</strong> ' + escapeHtml_(data.special_interests) + '</div>' : '') +
         (data.how_did_you_hear_about_us ? '<div><strong>how_did_you_hear_about_us:</strong> ' + escapeHtml_(data.how_did_you_hear_about_us) + '</div>' : '') +
         (data.source_page ? '<div><strong>source_page:</strong> ' + escapeHtml_(data.source_page) + '</div>' : '') +
@@ -751,6 +752,7 @@ function doPost(e) {
       tour_count: getParam_(payload, "tour_count"),
       tour_content: getParam_(payload, "tour_content"),
       accommodation_needs: getParam_(payload, "accommodation_needs"),
+      pickup_location: getParam_(payload, "pickup_location"),
       special_interests: getParam_(payload, "special_interests"),
       how_did_you_hear_about_us: getParam_(payload, "how_did_you_hear_about_us"),
       source_page: getParam_(payload, "source_page"),

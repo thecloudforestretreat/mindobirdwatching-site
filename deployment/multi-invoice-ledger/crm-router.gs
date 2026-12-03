@@ -1562,6 +1562,14 @@ function upsertGuest_(ss, input, now) {
   return guest;
 }
 
+function websiteSellingBrand_(sourceType, sourcePage) {
+  if (sourceType !== "site_contact" && sourceType !== "site_book_tour") return "";
+  const match = /^https?:\/\/(?:www\.)?(mindotours\.com|chocoandinotours\.com|mindobirdwatching\.com)(?::[0-9]+)?(?=[/?#]|$)/i.exec(clean_(sourcePage));
+  if (!match) return "";
+  const host = match[1].toLowerCase();
+  return host === "mindotours.com" ? "mindo-tours" : host === "chocoandinotours.com" ? "choco-andino" : "mbw";
+}
+
 function appendInquiry_(ss, guest, input, now) {
   const sh = ss.getSheetByName(CRM_TABS.inquiries);
   const dateRange = parseDateRange_(input.requestedDateText);
@@ -1578,6 +1586,7 @@ function appendInquiry_(ss, guest, input, now) {
     source_tab: input.sourceTab,
     source_row: input.sourceRow,
     source_page: input.sourcePage,
+    marketing_brand_id: websiteSellingBrand_(input.sourceType, input.sourcePage),
     assigned_to: "",
     status: inferInitialStatus_(input),
     stage_changed_at: now,
