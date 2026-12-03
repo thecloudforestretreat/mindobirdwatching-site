@@ -43,10 +43,15 @@ export async function loadWebsiteJourney() {
   try {
     const response = await fetch('/api/attribution/journey', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    renderJourney(root, await response.json());
+    const data = await response.json();
+    renderJourney(root, data);
+    window.dispatchEvent(new CustomEvent('mbw:website-journey', {
+      detail: { confirmedInquiries: data.confirmed_inquiries || [] }
+    }));
   } catch (error) {
     root.querySelector('[data-journey-rows]').replaceChildren();
     status.textContent = `Website attribution unavailable (${error.message}).`;
+    window.dispatchEvent(new CustomEvent('mbw:website-journey', { detail: { confirmedInquiries: [] } }));
   }
 }
 

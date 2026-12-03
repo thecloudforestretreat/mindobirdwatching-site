@@ -26,11 +26,12 @@ for (const path of ['/', '/es/', '/book-tour/', '/es/reservar-tour/']) {
   console.log(`- Wiring: ${path}`);
 }
 
-const modulePath = '/assets/js/mbw-attribution.js';
-const response = await request(origin, modulePath, { cache: 'no-cache' });
-assert.equal(response.status, 200);
-const expected = await readFile(new URL('..' + modulePath, import.meta.url), 'utf8');
-assert.equal((await response.text()).trim(), expected.trim(), 'Deployed attribution module matches checked source');
+for (const modulePath of ['/assets/js/mbw-attribution.js', '/assets/js/site.js', '/assets/js/site-config.js']) {
+  const response = await request(origin, modulePath, { cache: 'no-cache' });
+  assert.equal(response.status, 200, modulePath);
+  const expected = await readFile(new URL('..' + modulePath, import.meta.url), 'utf8');
+  assert.equal((await response.text()).trim(), expected.trim(), `${modulePath} matches checked source`);
+}
 
 const post = (path, body, extraHeaders, method = 'POST') => request(origin, path, {
   method, headers: { Origin: origin, 'content-type': 'application/json', ...extraHeaders }, body: JSON.stringify(body)

@@ -1,6 +1,37 @@
 const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' };
 const reply = (body, status = 200) => Response.json(body, { status, headers });
 
+const aliases = new Map(Object.entries({
+  'chatgpt.com': 'chatgpt', 'chat.openai.com': 'chatgpt', 'perplexity.ai': 'perplexity',
+  'claude.ai': 'claude', 'gemini.google.com': 'gemini', 'copilot.microsoft.com': 'copilot',
+  'google.com': 'google', 'bing.com': 'bing', 'duckduckgo.com': 'duckduckgo', 'ecosia.org': 'ecosia',
+  'facebook.com': 'facebook', 'instagram.com': 'instagram', 'tiktok.com': 'tiktok', 't.co': 'x',
+  fb: 'facebook', ig: 'instagram', twitter: 'x', 'twitter.com': 'x', 'x.com': 'x',
+}));
+const ai = new Set(['chatgpt', 'perplexity', 'claude', 'gemini', 'copilot']);
+const sources = new Set([...ai, 'google', 'google_business_profile', 'bing', 'yahoo', 'duckduckgo', 'ecosia',
+  'facebook', 'instagram', 'meta', 'x', 'linkedin', 'tiktok', 'youtube', 'reddit', 'pinterest',
+  'whatsapp', 'experienceecuador', 'mindobirdwatching', 'mbw_guide', 'newsletter', 'email', 'tripadvisor', 'viator']);
+
+function normalizeSource(value) {
+  const key = String(value || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
+  const source = aliases.get(key) || key;
+  return sources.has(source) ? source : 'unknown';
+}
+
+function rollupSources(rows) {
+  const counts = new Map();
+  for (const row of rows) {
+    const source = normalizeSource(row.source);
+    const medium = ai.has(source) ? 'ai_referral' : source === 'unknown' && row.medium !== 'referral' ? 'unknown' : row.medium;
+    const key = `${source}/${medium}`;
+    const existing = counts.get(key) || { source, medium, count: 0 };
+    existing.count += Number(row.count) || 0;
+    counts.set(key, existing);
+  }
+  return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.source.localeCompare(b.source)).slice(0, 50);
+}
+
 export async function onRequestGet({ request, env }) {
   // Staff authorization is enforced by the admin host's root middleware.
   if (new URL(request.url).hostname !== 'admin.mindobirdwatching.com') return reply({ error: 'not_found' }, 404);
@@ -12,12 +43,12 @@ export async function onRequestGet({ request, env }) {
     AND lower(COALESCE(s.utm_campaign, s.last_touch_campaign, s.first_touch_campaign, '')) NOT GLOB 'qa_*'
     AND lower(COALESCE(s.utm_source, '')) <> 'qa'`;
   try {
-    const sources = prefix => db.prepare(`SELECT COALESCE(NULLIF(${prefix}_touch_source, ''), 'unknown') AS source,
+    const sourceCounts = prefix => db.prepare(`SELECT COALESCE(NULLIF(${prefix}_touch_source, ''), 'unknown') AS source,
       COALESCE(NULLIF(${prefix}_touch_medium, ''), 'unknown') AS medium, COUNT(*) AS count
       FROM sessions s WHERE s.session_started_at >= ? AND ${realSessions}
-      GROUP BY 1, 2 ORDER BY count DESC, source LIMIT 50`).bind(from);
-    const [first, latest, journey, contacts, outcomes] = await db.batch([
-      sources('first'), sources('last'),
+      GROUP BY 1, 2`).bind(from);
+    const [first, latest, journey, contacts, outcomes, confirmed] = await db.batch([
+      sourceCounts('first'), sourceCounts('last'),
       db.prepare(`SELECT e.event_name AS name, json_extract(e.event_data, '$.category') AS category,
         json_extract(e.event_data, '$.language') AS language, json_extract(e.event_data, '$.detail') AS detail, COUNT(*) AS count
         FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
@@ -35,9 +66,16 @@ export async function onRequestGet({ request, env }) {
       db.prepare(`SELECT e.event_name AS name, COALESCE(json_extract(e.event_data, '$.source'), 'unknown') AS source, COUNT(*) AS count
         FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
         WHERE e.event_source = 'crm_provider_outcome' AND e.occurred_at >= ? AND ${realSessions}
-        GROUP BY 1, 2 ORDER BY 1, 2`).bind(from)
+        GROUP BY 1, 2 ORDER BY 1, 2`).bind(from),
+      db.prepare(`SELECT DISTINCT l.inquiry_id FROM attribution_events e
+        JOIN attribution_links l ON l.attribution_link_id = e.attribution_link_id
+        JOIN sessions s ON s.session_id = e.session_id
+        WHERE e.event_source = 'crm_provider_outcome' AND e.event_name = 'confirmed_booking'
+          AND l.link_status = 'active' AND ${realSessions}`).bind()
     ]);
-    return reply({ ok: true, from, first: first.results, latest: latest.results, journey: journey.results, contacts: contacts.results, outcomes: outcomes.results });
+    return reply({ ok: true, from, first: rollupSources(first.results), latest: rollupSources(latest.results),
+      journey: journey.results, contacts: contacts.results, outcomes: outcomes.results,
+      confirmed_inquiries: confirmed.results.map(row => row.inquiry_id) });
   } catch (error) {
     console.error('Journey summary failed', error);
     return reply({ error: 'journey_report_failed' }, 500);

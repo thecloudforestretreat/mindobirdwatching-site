@@ -147,8 +147,11 @@
       if (!value || !/^[a-z0-9_.-]{1,255}$/i.test(value)) return;
       if (key === "utm_source") {
         value = value.toLowerCase().replace(/\.com$/, "");
-        if (!/^(chatgpt|perplexity(?:\.ai)?|claude(?:\.ai)?|gemini|copilot|google|bing|yahoo|duckduckgo|facebook|instagram|meta|fb|ig|x|twitter|linkedin|tiktok|youtube|reddit|pinterest|whatsapp|experienceecuador|mindobirdwatching|mbw_guide|newsletter|email|tripadvisor|viator)$/.test(value)) return;
+        if (!/^(chatgpt|perplexity(?:\.ai)?|claude(?:\.ai)?|gemini|copilot|google|google_business_profile|bing|yahoo|duckduckgo|ecosia|facebook|instagram|meta|fb|ig|x|twitter|linkedin|tiktok|youtube|reddit|pinterest|whatsapp|experienceecuador|mindobirdwatching|mbw_guide|newsletter|email|tripadvisor|viator)$/.test(value)) return;
         value = value.replace(/\.ai$/, "");
+        if (value === "fb") value = "facebook";
+        if (value === "ig") value = "instagram";
+        if (value === "twitter") value = "x";
       }
       if (key === "utm_medium" && !/^(ai_referral|organic|social|paid_social|paid_search|cpc|ppc|email|referral|qr|partner|organic_social|affiliate|sms)$/i.test(value)) return;
       if (/^utm_(campaign|content|term)$/.test(key) && !values.utm_source) return;
@@ -222,7 +225,7 @@
     } else if (!source && host) {
       var domains = {
         ai_referral: { chatgpt: ["chatgpt.com", "chat.openai.com"], perplexity: ["perplexity.ai"], claude: ["claude.ai"], gemini: ["gemini.google.com"], copilot: ["copilot.microsoft.com"] },
-        organic: { google: ["google.com", "google.ca", "google.co.uk", "google.com.ec", "google.es"], bing: ["bing.com"], yahoo: ["yahoo.com"], duckduckgo: ["duckduckgo.com"] },
+        organic: { google: ["google.com", "google.ca", "google.co.uk", "google.com.ec", "google.es"], bing: ["bing.com"], yahoo: ["yahoo.com"], duckduckgo: ["duckduckgo.com"], ecosia: ["ecosia.org"] },
         social: { facebook: ["facebook.com"], instagram: ["instagram.com"], x: ["x.com", "twitter.com", "t.co"], linkedin: ["linkedin.com"], tiktok: ["tiktok.com"], youtube: ["youtube.com"], reddit: ["reddit.com"], pinterest: ["pinterest.com"] }
       };
       Object.keys(domains).some(function (group) {
