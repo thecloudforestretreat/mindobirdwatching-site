@@ -2239,6 +2239,7 @@ experiences waiting for you in Mindo.</textarea>
           renderHeader(brand),
           els.showHeroInput.checked ? renderHero(brand, title, guestName, meta, combinedIntro(directAnswer, intro)) : renderIntroOnly(title, guestName, meta, combinedIntro(directAnswer, intro)),
           renderOrderedBlocks(selectedBlocks, includedBlock),
+          renderRecentSightings(selectedBlocks),
           hasSelectedType(selectedBlocks, "nextSteps") ? "" : renderNextSteps({ title: "Next Steps", description: nextSteps }),
           renderReadyCta(brand, nextSteps),
           renderEcuadorPlanning(),
@@ -2253,6 +2254,31 @@ experiences waiting for you in Mindo.</textarea>
 
       function combinedIntro(directAnswer, intro){
         return [clean(directAnswer), clean(intro)].filter(Boolean).join("\n\n");
+      }
+
+      function renderRecentSightings(blocks){
+        const selected = new Set(blocks.map(block => block.id));
+        const half = selected.has("tour-andean") || selected.has("tour-jewels");
+        const full = selected.has("tour-full-day");
+        const custom = selected.has("tour-custom");
+        if (!half && !full && !custom) return "";
+        const spanish = getLanguage() === "es";
+        const page = spanish ? "/es/birding/avistamientos-recientes-mindo/" : "/birding/recent-bird-sightings-mindo/";
+        const duration = !custom && half !== full ? (half ? "half-day" : "full-day") : "";
+        const params = new URLSearchParams({
+          utm_source: "inquiry_email", utm_medium: "email", utm_campaign: "recent_sightings"
+        });
+        if (duration) params.set("duration", duration);
+        const url = "https://mindobirdwatching.com" + page + "?" + params + "#tour-recaps";
+        const label = spanish ? "Ver avistamientos recientes" : "View recent sightings";
+        const text = spanish
+          ? "Consulta las listas de aves que nuestros guías registraron en salidas recientes. Después de tu tour de aves, también recibirás tu propia lista."
+          : "See what our guides recorded on recent tours. After your birding tour, we’ll email you the checklist from your own outing.";
+        return "<tr><td style='padding:0 20px 10px;'>" +
+          "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0' style='background:#F6FAF0;border:1px solid #C8DABD;border-radius:18px;'>" +
+          "<tr><td style='padding:18px 20px;'><p style='margin:0 0 12px;font-size:14px;line-height:21px;color:#071923;'>" + esc(text) + "</p>" +
+          "<a href='" + attr(url) + "' style='display:inline-block;background:#0D5925;color:#fff;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:12px 16px;border-radius:12px;'>" +
+          esc(label) + "</a></td></tr></table></td></tr>";
       }
 
       function renderOrderedBlocks(blocks, includedBlock){

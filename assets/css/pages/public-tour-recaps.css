@@ -1,0 +1,65 @@
+.tourRecaps { background: #f6faf0; scroll-margin-top: 7rem; }
+body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+body[data-page-type="recent_bird_sightings_mindo"] .recentPage .heroMedia {
+  display: block;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+}
+body[data-page-type="recent_bird_sightings_mindo"] .recentPage .heroMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+body[data-page-type="recent_bird_sightings_mindo"] .heroCopy .tourRecapHeroFact {
+  border-inline-start: 3px solid #39794c;
+  padding-inline-start: .75rem;
+  color: #0d5925;
+  line-height: 1.45;
+}
+.tourRecapControls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tourRecapControls[hidden] { display: none; }
+.tourRecaps [hidden] { display: none !important; }
+.tourRecaps .tourRecapControls [aria-pressed="true"] { background: #0d5925; color: white; }
+.tourRecapSearch { display: grid; gap: .35rem; width: 100%; margin-top: .45rem; color: #0d5925; font-weight: 700; }
+.tourRecapSearch input {
+  font: inherit; font-weight: 400; color: #071923; background: white; border: 1px solid #90ad83;
+  border-radius: 10px; width: 100%; box-sizing: border-box; padding: .7rem .85rem;
+}
+.tourRecapStatus { width: 100%; margin: 0; font-size: .92rem; color: #425047; }
+.tourRecapIndex { width: 100%; border-bottom: 1px solid #c8dabd; padding: .35rem 0 .55rem; }
+.tourRecapIndex summary, .tourPlanning > summary { cursor: pointer; color: #0d5925; font-weight: 800; }
+.tourRecapSpecies { columns: 2; padding-inline-start: 1.25rem; margin-bottom: .25rem; }
+.tourRecapSpecies li { break-inside: avoid; margin-bottom: .35rem; }
+.tourRecapGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.tourRecapCard { background: white; border: 1px solid #c8dabd; border-radius: 16px; padding: clamp(14px, 3vw, 22px); }
+.tourRecapCard p { margin: .45rem 0; }
+.tourRecapFacts { display: flex; gap: .65rem; align-items: center; flex-wrap: wrap; font-size: .9rem; margin-bottom: .65rem; }
+.tourRecapFacts span { background: #edf5e6; border-radius: 999px; padding: .25rem .65rem; color: #0d5925; font-weight: 700; }
+.tourRecapCount { color: #0d5925; font-size: 1.2rem; font-weight: 800; }
+.tourRecapCard details { border-top: 1px solid #dae6d2; margin-top: .8rem; padding-top: .7rem; }
+.tourRecapCard summary { cursor: pointer; color: #0d5925; font-weight: 800; }
+.tourRecapTourLink { display: inline-block; color: #0d5925; font-weight: 700; margin-top: .75rem; }
+.tourRecapBirds { padding-inline-start: 1.5rem; margin-bottom: 0; }
+.tourRecapBirds li { padding: .4rem .3rem; overflow-wrap: anywhere; }
+.tourRecapBirds li:nth-child(odd) { background: #f6faf0; }
+.tourRecapBirds span, .tourRecapBirds i { display: block; font-size: .86rem; color: #425047; }
+.tourRecapActions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.tourRecaps [data-recap-more] { justify-self: start; }
+.tourPlanning > summary { padding: 1rem 18px; border-top: 1px solid #c8dabd; }
+body[data-page-type="recent_bird_sightings_mindo"] .tourPlanning .routeGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible;
+}
+body[data-page-type="recent_bird_sightings_mindo"] .tourPlanning .routeCard { min-height: 0; padding: 14px; }
+.tourPlanning .routeCard > strong { display: none !important; }
+@media (max-width: 760px) {
+  body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero { grid-template-columns: minmax(0, 1fr); }
+  body[data-page-type="recent_bird_sightings_mindo"] .recentPage .heroMedia { aspect-ratio: 16 / 8; }
+  .tourRecapGrid, body[data-page-type="recent_bird_sightings_mindo"] .tourPlanning .routeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tourRecapSpecies { columns: 1; }
+}
