@@ -187,6 +187,45 @@
   else buildBanner();
 })();
 
+/* Third-party video players load only with an active optional consent choice. */
+(function () {
+  "use strict";
+  var placeholders = new WeakMap();
+
+  function syncVideoConsent() {
+    var allowed = window.__mbwConsentStatus === "accepted" && window.navigator.globalPrivacyControl !== true;
+    var query = new URLSearchParams(window.location.search || "");
+    if (query.get("mbw_qa") === "1") allowed = false;
+    try { if (window.sessionStorage.getItem("mbw_qa") === "1") allowed = false; }
+    catch (error) { /* GPC and the current page's consent still apply. */ }
+    document.querySelectorAll("iframe[data-mbw-video-src]").forEach(function (frame) {
+      var source = frame.getAttribute("data-mbw-video-src");
+      if (!/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(source || "")) return;
+      if (frame.hasAttribute("srcdoc")) placeholders.set(frame, frame.getAttribute("srcdoc"));
+      if (allowed && frame.getAttribute("src") !== source) {
+        frame.setAttribute("src", source);
+        frame.removeAttribute("srcdoc");
+      } else if (!allowed && frame.hasAttribute("src")) {
+        frame.removeAttribute("src");
+        if (placeholders.has(frame)) frame.setAttribute("srcdoc", placeholders.get(frame));
+        else {
+          // Click-to-play facades supply their original external link on withdrawal.
+          var link = document.createElement("a");
+          link.className = frame.className;
+          link.href = frame.getAttribute("data-mbw-video-watch") || "https://www.youtube.com/";
+          link.rel = "noopener noreferrer";
+          link.textContent = /^es/i.test(document.documentElement.lang) ? "Ver en YouTube" : "Watch on YouTube";
+          frame.replaceWith(link);
+        }
+      }
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncVideoConsent);
+  else syncVideoConsent();
+  document.addEventListener("mbw:consent-update", syncVideoConsent);
+})();
+
 /* MBW shared attribution loader */
 (function loadMBWAttribution() {
   "use strict";

@@ -19,10 +19,12 @@ if (homepage.status === 403 && process.env.GITHUB_ACTIONS === 'true') {
 }
 
 console.log(`### Production attribution checks · ${new Date().toISOString()}`);
-for (const path of ['/', '/es/', '/book-tour/', '/es/reservar-tour/']) {
+for (const path of ['/', '/es/', '/book-tour/', '/es/reservar-tour/', '/activities/butterfly-tour/', '/es/actividades/tour-de-mariposas/']) {
   const response = await request(origin, path);
   assert.equal(response.status, 200, path);
-  assert.match(await response.text(), /(?:site-config|mbw-attribution)\.js/, path);
+  const html = await response.text();
+  assert.match(html, /(?:site-config|mbw-attribution)\.js/, path);
+  assert.doesNotMatch(html, /<iframe\b[^>]*\ssrc=["']https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\//i, `${path} auto-loads a video before consent`);
   console.log(`- Wiring: ${path}`);
 }
 
