@@ -26,8 +26,8 @@
 <script defer="" src="/assets/js/site-config.js"></script>
 <script defer="" src="/assets/js/includes.js"></script>
 <link href="/assets/css/pages/tour-collection.css" rel="stylesheet"/>
-<link href="/assets/css/pages/public-tour-recaps.css?v=20261203-reports" rel="stylesheet"/>
-<script defer="" src="/assets/js/public-tour-recaps.js?v=20261203-reports"></script>
+<link href="/assets/css/pages/public-tour-recaps.css?v=20261203-checklist-dialog" rel="stylesheet"/>
+<script defer="" src="/assets/js/public-tour-recaps.js?v=20261203-checklist-dialog"></script>
 <script async="" defer="" src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -259,7 +259,7 @@
 </article>
   </div>
 </section>
-<section class="section sightingsInquiry" id="recentSightingsForm" aria-labelledby="sightings-inquiry-title">
+<section class="section sightingsInquiry" id="recentSightingsForm" aria-labelledby="sightings-inquiry-title" tabindex="-1">
   <div class="sectionHead"><div><h2 id="sightings-inquiry-title">Solicita un reporte para tu viaje</h2><p class="sectionHint">Comparte tus fechas y las aves que buscas. Revisaremos las listas recientes de nuestros guías para ayudarte a decidir entre una salida de medio día y una de día completo.</p></div></div>
   <div class="leadGrid">
     <div class="infoCard sightingsSample">
@@ -490,6 +490,19 @@
     <aside class="nextSteps"><h3>Qué pasa después</h3><ol><li>Cuéntanos tus fechas, cuántas personas vienen y qué aves buscan.</li><li>Revisamos la actividad reciente y las opciones de tour.</li><li>Te enviamos las opciones disponibles y los pasos para reservar.</li></ol></aside>
   </div>
 </section>
+<dialog id="sightings-checklist" class="checklistDialog" aria-labelledby="sightings-checklist-title" aria-describedby="sightings-checklist-context">
+  <header class="checklistDialogHeader">
+    <div>
+      <h2 id="sightings-checklist-title">Lista de aves del tour</h2>
+      <p id="sightings-checklist-context" data-checklist-context></p>
+    </div>
+    <button class="btn secondary" type="button" data-checklist-close autofocus>Cerrar</button>
+  </header>
+  <div class="checklistDialogBody" tabindex="0" role="region" aria-label="Aves registradas" data-checklist-body></div>
+  <footer class="checklistDialogFooter">
+    <a class="btn primary" href="#recentSightingsForm" data-recap-action="checklist_dialog" data-checklist-request>Solicitar un reporte para este tour</a>
+  </footer>
+</dialog>
 </main>
 <div id="siteFooter">
 <link rel="stylesheet" href="/assets/css/footer-social-20261105.css">

@@ -112,14 +112,25 @@ body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero + .re
 
 body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourCard {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
 }
+.sightingsOutings .tourGrid:has(.tourRecapCard details[open]) { align-items: start; }
 .sightingsOutings .tourBody { min-width: 0; }
 .sightingsOutings .tourActions { margin-top: auto; }
 body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia {
+  position: relative;
+  align-self: start;
+  width: 100%;
   min-height: 0;
   aspect-ratio: 16 / 9;
 }
-body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia img { object-fit: contain; }
+body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .recentBirdsSection .relatedMedia {
   aspect-ratio: 4 / 3;
   height: auto;
@@ -158,6 +169,48 @@ body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia 
 .tourRecapBirds li { padding: .3rem .2rem; overflow-wrap: anywhere; }
 .tourRecapBirds li + li { border-top: 1px solid var(--line); }
 .tourRecapBirds :is(span, i), .sightingsEmailBody li span { display: block; font-size: .86rem; color: var(--muted); }
+.tourRecapOpen { margin-block: .4rem; min-height: 44px; }
+
+html:has(.checklistDialog) { scrollbar-gutter: stable; }
+html:has(.checklistDialog[open]) { overflow: hidden; }
+.checklistDialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(42rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: min(48rem, calc(100dvh - 2rem));
+  box-sizing: border-box;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: #fff;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+.checklistDialog::backdrop { background: rgba(7, 25, 35, .58); }
+.checklistDialogHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .75rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.checklistDialogHeader h2 { margin: 0; color: var(--forest); }
+.checklistDialogHeader p { margin: .25rem 0 0; color: var(--muted); }
+.checklistDialog :is(.btn, [data-checklist-close]) { min-height: 44px; box-sizing: border-box; }
+.checklistDialogBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .5rem 1rem;
+}
+.checklistDialogFooter {
+  padding: .75rem 1rem;
+  border-top: 1px solid var(--line);
+}
+.checklistDialogFooter .btn { text-align: center; }
 
 .sightingsInquiry .leadGrid {
   display: grid;
@@ -255,6 +308,17 @@ body[data-page-type="recent_bird_sightings_mindo"] .sightingsOutings .tourMedia 
   .tourRecapSpecies { columns: 1; }
 }
 @media (max-width: 640px) {
+  .checklistDialog[open] {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .checklistDialogHeader { padding-top: max(1rem, env(safe-area-inset-top)); }
+  .checklistDialogFooter { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  .checklistDialogFooter .btn { width: 100%; }
   .recentPage > :is(.section, .finalCta, .tourPlanning) { margin-inline: 12px; }
   body[data-page-type="recent_bird_sightings_mindo"] .recentPage .recentHero { padding: 12px; }
   .recentHero .heroCopy { padding: 18px; }

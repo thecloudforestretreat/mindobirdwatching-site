@@ -16,6 +16,7 @@ const recentSightingsPhotos = {
   const spanish = document.documentElement.lang.startsWith("es");
   const copy = spanish ? {
     half: "Medio día", full: "Día completo", check: "Ver lista completa",
+    viewSpecies: count => count === 1 ? "Ver la especie" : "Ver las " + count + " especies",
     latest: { "half-day": "Última salida de medio día", "full-day": "Última salida de día completo" },
     ask: "Consultar por esta salida",
     species: "especies registradas", empty: "No hay listas que coincidan con estos filtros.",
@@ -23,6 +24,7 @@ const recentSightingsPhotos = {
     areas: { "san-lorenzo": "Ruta San Lorenzo", "rio-nambillo": "Río Nambillo y senderos del bosque" }
   } : {
     half: "Half day", full: "Full day", check: "View full checklist",
+    viewSpecies: count => count === 1 ? "View the species" : "View all " + count + " species",
     latest: { "half-day": "Latest half-day tour", "full-day": "Latest full-day tour" },
     ask: "Ask about this outing",
     species: "species recorded", empty: "No checklists match these filters.",
@@ -40,6 +42,13 @@ const recentSightingsPhotos = {
   const tourLength = document.querySelector("[data-inquiry-duration]");
   const routeInterest = document.querySelector("[name=route_interests]");
   const note = document.querySelector("[name=visitor_notes]");
+  const dialog = document.getElementById("sightings-checklist");
+  const dialogTitle = dialog?.querySelector("#sightings-checklist-title");
+  const dialogContext = dialog?.querySelector("[data-checklist-context]");
+  const dialogBody = dialog?.querySelector("[data-checklist-body]");
+  const dialogRequest = dialog?.querySelector("[data-checklist-request]");
+  const canShowChecklist = typeof dialog?.showModal === "function";
+  let checklistTrigger;
   const element = (tag, content, className) => {
     const node = document.createElement(tag);
     if (content != null) node.textContent = content;
@@ -55,6 +64,19 @@ const recentSightingsPhotos = {
   const reportMetadata = report => ({
     recap_id: report.date + "-" + report.duration + "-" + report.area, tour_duration: report.duration
   });
+  if (canShowChecklist) {
+    dialog.querySelector("[data-checklist-close]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      if (dialog.open) return;
+      checklistTrigger?.focus({ preventScroll: true });
+      checklistTrigger = null;
+    });
+    dialogRequest.addEventListener("click", () => {
+      checklistTrigger = null;
+      dialog.close();
+      document.getElementById("recentSightingsForm").focus({ preventScroll: true });
+    });
+  }
   document.querySelector("main").addEventListener("click", event => {
     if (event.target.closest("[data-recap-search-link]")) archiveSection.open = true;
     const link = event.target.closest("[data-recap-action], [data-recap-resource]");
@@ -75,19 +97,7 @@ const recentSightingsPhotos = {
     track("recent_sightings_booking_click", { destination: link.dataset.recapAction, tour_duration: duration });
   });
 
-  function renderCard(report, birds, isFeatured = false, matchedBird) {
-    const article = element(isFeatured ? "div" : "article", null,
-      isFeatured ? "tourRecapCard" : "infoCard tourRecapCard");
-    const duration = report.duration === "half-day" ? copy.half : copy.full;
-    const heading = element(isFeatured ? "h4" : "h3", isFeatured ? copy.latest[report.duration] : duration);
-    const count = element("p", null, "tourRecapCount");
-    count.append(element("strong", report.birds.length + " " + copy.species),
-      document.createTextNode(" · " + copy.areas[report.area]));
-    const highlights = element("p", report.highlights.map(code => birdName(birds[code])).join(" · "), "tourRecapHighlights");
-    const details = element("details");
-    details.addEventListener("toggle", () => {
-      if (details.open) track("recent_sightings_checklist_open", reportMetadata(report));
-    });
+  function renderBirdList(report, birds) {
     const list = element("ol", null, "tourRecapBirds");
     for (const code of report.birds) {
       const bird = birds[code];
@@ -96,8 +106,49 @@ const recentSightingsPhotos = {
         element("i", bird.sci));
       list.append(li);
     }
-    details.append(element("summary", copy.check), list);
-    article.append(heading, count, highlights, details);
+    return list;
+  }
+
+  function openChecklist(trigger, title, report, birds, matchedBird) {
+    checklistTrigger = trigger;
+    dialogTitle.textContent = title;
+    dialogContext.textContent = report.birds.length + " " + copy.species + " · " + copy.areas[report.area];
+    dialogBody.replaceChildren(renderBirdList(report, birds));
+    dialogRequest.dataset.duration = report.duration;
+    dialogRequest.dataset.area = report.area;
+    if (matchedBird) dialogRequest.dataset.bird = birdName(matchedBird);
+    else delete dialogRequest.dataset.bird;
+    dialog.showModal();
+    dialogBody.scrollTop = 0;
+    track("recent_sightings_checklist_open", reportMetadata(report));
+  }
+
+  function renderCard(report, birds, isFeatured = false, matchedBird) {
+    const article = element(isFeatured ? "div" : "article", null,
+      isFeatured ? "tourRecapCard" : "infoCard tourRecapCard");
+    const duration = report.duration === "half-day" ? copy.half : copy.full;
+    const title = isFeatured ? copy.latest[report.duration] : duration;
+    const heading = element(isFeatured ? "h4" : "h3", title);
+    const count = element("p", null, "tourRecapCount");
+    count.append(element("strong", report.birds.length + " " + copy.species),
+      document.createTextNode(" · " + copy.areas[report.area]));
+    const highlights = element("p", report.highlights.map(code => birdName(birds[code])).join(" · "), "tourRecapHighlights");
+    article.append(heading, count, highlights);
+    if (canShowChecklist) {
+      const trigger = element("button", copy.viewSpecies(report.birds.length), "btn secondary tourRecapOpen");
+      trigger.type = "button";
+      trigger.setAttribute("aria-haspopup", "dialog");
+      trigger.setAttribute("aria-controls", dialog.id);
+      trigger.addEventListener("click", () => openChecklist(trigger, title, report, birds, matchedBird));
+      article.append(trigger);
+    } else {
+      const details = element("details");
+      details.addEventListener("toggle", () => {
+        if (details.open) track("recent_sightings_checklist_open", reportMetadata(report));
+      });
+      details.append(element("summary", copy.check), renderBirdList(report, birds));
+      article.append(details);
+    }
     if (isFeatured) return article;
     const link = element("a", copy.ask, "tourRecapTourLink");
     link.href = "#recentSightingsForm";
