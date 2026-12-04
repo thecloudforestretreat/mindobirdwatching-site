@@ -54,7 +54,10 @@ async function run() {
         if (pathname === "/api/admin/reels") return route.fulfill({ json: { reels } });
         if (pathname === "/api/admin/carousels") return route.fulfill(carouselOffline ?
           { status: 503, json: { ok: false } } : { json: { carousels: [carousel] } });
-        if (pathname === "/api/admin/media-insights") return route.fulfill({ json: insights });
+        if (pathname === "/api/admin/media-insights") {
+          return route.fulfill({ json: new URL(route.request().url()).searchParams.get("period") === "90d" ?
+            { configured: false } : insights });
+        }
         if (new URL(route.request().url()).hostname === "i.ytimg.com") return route.fulfill({ contentType: "image/png", body: png });
         if (/^\/slide-[12]\.png$/.test(pathname)) return route.fulfill({ contentType: "image/png", body: png });
         if (!/^\/(?:media\/|assets\/)/.test(pathname)) return route.abort();
@@ -86,6 +89,7 @@ async function run() {
 
       const basis = page.locator("#publishedSearchBasis");
       await basis.getByText(/2 of 3 with Instagram reach/).waitFor();
+      assert.match(await basis.textContent(), /Analytics coverage: last 28 days/);
       await page.locator("#publishedSearchSort").selectOption("performance");
       assert.deepEqual(await titles.allTextContents(), ["Cloud forest tour", "From feathers to frame", "Chocó Toucan in Mindo"]);
       await page.locator("#publishedSearchPlatform").selectOption("youtube");
