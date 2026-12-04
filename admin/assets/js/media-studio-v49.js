@@ -333,7 +333,8 @@
     return item.type === "reel" ? clean(item.raw?.youtube_title) || item.title : item.title;
   }
 
-  function publishedResultHtml(item, posts, platform, field, firstWeek) {
+  function publishedResultHtml(match, platform, field, metricLabel, firstWeek) {
+    var item = match.item;
     var carousel = item.type === "carousel";
     var key = esc(item.type + ":" + item.id);
     var youtube = shareableYoutubeUrl(item);
@@ -344,20 +345,43 @@
       .map(function(value) { return toDate(clean(value).split("T")[0]); }).filter(Boolean).sort()[0] || item.date;
     var date = publishedDate ? " · " + dateLabel(publishedDate, { month: "short", day: "numeric", year: "numeric" }) : "";
     var thumbnail = carousel ? item.cover : youtube ? "https://i.ytimg.com/vi/" + youtube.split("=").pop() + "/hqdefault.jpg" : "";
+    var details = publishedMetricsHtml(item, match.reports, platform, field, firstWeek);
+    var score = match.score == null ? "" : '<span class="publishedResultScore"><b>' +
+      match.score.toLocaleString("en-US") + '</b> ' + esc(metricLabel + (firstWeek ? " · first 7 days" : "")) + '</span>';
     return '<article class="publishedResult" data-media-type="' + item.type + '"><div class="publishedResultThumb" aria-hidden="true">' +
       '<span>' + (carousel ? "📸" : "🎥") + '</span>' +
       (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="lazy">' : '') +
-      '</div><div class="publishedResultText"><h3>' + esc(title) + '</h3><small>' + esc(label + date) +
-      '</small>' + publishedMetricsHtml(item, posts, platform, field, firstWeek) +
+      '</div><div class="publishedResultText"><h3>' + esc(title) + '</h3><div class="publishedResultMeta"><small>' + esc(label + date) +
+      '</small>' + score + '</div>' + (details ? '<details class="publishedResultDetails"><summary>Performance details</summary>' + details + '</details>' : '') +
       '</div><div class="publishedResultActions"><button class="button buttonGhost" type="button" data-preview-published="' + key + '">Preview</button>' +
       (youtube ? '<button class="button buttonPrimary" type="button" title="Copy YouTube link" aria-label="Copy YouTube link" data-copy-published="' + key + '">YouTube</button>' : '') +
       '</div></article>';
   }
 
-  function publishedPickHtml(match, label, note) {
-    var item = match.item;
-    return '<article class="publishedPick"><strong>' + esc(label) + '</strong><button type="button" data-preview-published="' +
-      esc(item.type + ":" + item.id) + '">' + esc(publishedItemTitle(item)) + '</button><small>' + esc(note) + '</small></article>';
+  function publishedPickHtml(matches, query, metricLabel, firstWeek) {
+    var shareable = matches.filter(function(match) {
+      return match.item.type === "carousel" ? match.item.slides?.length : shareableYoutubeUrl(match.item);
+    });
+    if (!shareable.length) return "";
+    // A title that leads with the subject is a stronger sharing cue than an incidental caption mention.
+    var titleMatches = shareable.filter(function(match) {
+      var titleStart = normalizeSearchText(publishedItemTitle(match.item)).split(" ").slice(0, query.split(" ").length + 4).join(" ");
+      return (" " + titleStart + " ").includes(" " + query + " ");
+    });
+    var relevant = titleMatches.length ? titleMatches : shareable.filter(function(match) { return match.rank === shareable[0].rank; });
+    var measured = relevant.filter(function(match) { return match.score != null; });
+    var pick = measured.length >= 2 ? measured.sort(function(a, b) { return b.score - a.score; })[0] : relevant[0];
+    var item = pick.item, key = esc(item.type + ":" + item.id);
+    var reason = titleMatches.length ? "The subject appears early in the title." :
+      pick.rank < 2 ? "Matches the subject or title." : "The description mentions your search.";
+    if (measured.length >= 2) reason += " Leads " + measured.length + " comparable matches with " +
+      pick.score.toLocaleString("en-US") + " " + metricLabel + (firstWeek ? " in the first 7 days." : " lifetime.");
+    return '<article class="publishedPick"><div><strong>Best to send</strong><h3>' + esc(publishedItemTitle(item)) +
+      '</h3><small>' + esc(reason) + '</small></div><div class="publishedPickActions">' +
+      '<button class="button buttonGhost" type="button" data-preview-published="' + key + '">' +
+        (item.type === "carousel" ? "Preview slides" : "Preview") + '</button>' +
+      (shareableYoutubeUrl(item) ? '<button class="button buttonPrimary" type="button" data-copy-published="' + key +
+        '" data-copy-label="Copy YouTube link">Copy YouTube link</button>' : '') + '</div></article>';
   }
 
   function renderPublishedSearch() {
@@ -385,17 +409,7 @@
       return a.rank - b.rank || sortUpcoming(b.item, a.item);
     });
     var count = matches.length;
-    var topMatch = matches[0];
-    var directlyMatched = matches.filter(function(match) { return match.score != null && (topMatch.rank === 2 || match.rank < 2); });
-    var leader = directlyMatched.slice().sort(function(a, b) { return b.score - a.score; })[0];
-    var pick = topMatch ? publishedPickHtml(topMatch, "Closest subject match",
-      topMatch.rank < 2 ? "Matches the subject or title" : "Matches the description") : "";
-    if (leader && directlyMatched.length >= 2) {
-      pick += publishedPickHtml(leader, leader.item === topMatch.item ? "Also leads in performance" : "Top-performing subject match",
-        leader.score.toLocaleString("en-US") + " " + metricLabel + " · " +
-        (firstWeek ? "First 7 days" : "Lifetime") + " · " + directlyMatched.length + " comparable matches");
-    }
-    $("publishedSearchPicks").innerHTML = pick;
+    $("publishedSearchPicks").innerHTML = publishedPickHtml(matches, query, metricLabel, firstWeek);
     if (byPerformance) matches.sort(function(a, b) { return (b.score ?? -1) - (a.score ?? -1); });
     var message = count ? "Showing " + Math.min(count, publishedSearch.limit) + " of " + count + " published matches." : "No published media matches this search.";
     if (!publishedSearch.loaded) message = "Loading published media…";
@@ -408,7 +422,7 @@
         (firstWeek ? "YouTube views from the first 7 days; other figures are lifetime totals" : "Lifetime totals favor posts that have had more time") +
         " · Analytics coverage: last " + (publishedSearch.insightsPeriod === "90d" ? "90" : "28") + " days.";
     $("publishedSearchList").innerHTML = matches.slice(0, publishedSearch.limit).map(function(match) {
-      return publishedResultHtml(match.item, match.reports, platform, field, firstWeek);
+      return publishedResultHtml(match, platform, field, metricLabel, firstWeek);
     }).join("");
     $("publishedSearchMore").hidden = count <= publishedSearch.limit;
   }
@@ -460,7 +474,7 @@
       } finally {
         setTimeout(function() {
           copy.disabled = false;
-          copy.textContent = "YouTube";
+          copy.textContent = copy.dataset.copyLabel || "YouTube";
         }, 1800);
       }
     });
