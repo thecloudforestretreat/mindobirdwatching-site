@@ -123,7 +123,12 @@
     try { data = demo ? demoInsights() : await fetchInsights("90d"); }
     catch { data = { configured: false, recommendations: { slots: [] } }; }
     renderRecommendations(data);
-    publishedSearch.insights = data;
+    if (data.configured) {
+      publishedSearch.insights = data;
+      publishedSearch.insightsPeriod = "90d";
+    } else if (!publishedSearch.insights?.configured && !publishedSearch.fallbackLoading) {
+      publishedSearch.insights = data;
+    }
     renderPublishedSearch();
   }
   async function loadAnalytics(){loadKeywordTrends();var period=$("analyticsPeriod").value;$("analyticsNotice").textContent="Checking analytics connections…";if(demo){var demoData=demoInsights();demoData.data_health.measurement={fair_comparison_window:"first-7-day totals",qualified_recommendation_samples:18};demoData.recommendations={configured:true,timezone:"America/New_York",sample_size:18,source:"Comparable first-7-day organic totals; minimum 5 posts per slot and 75% visibility coverage",slots:[{days:["Tuesday"],time:"7:00 AM",platform:"Instagram",score:88,basis:"7 posts with comparable first-7-day totals"},{days:["Wednesday"],time:"4:00 PM",platform:"Facebook",score:82,basis:"6 posts with comparable first-7-day totals"},{days:["Friday"],time:"9:00 AM",platform:"YouTube",score:79,basis:"5 posts with comparable first-7-day totals"}]};renderAnalytics(demoData);return}try{renderAnalytics(await fetchInsights(period))}catch(e){renderAnalytics({configured:false,message:"Analytics reporting is temporarily unavailable. Publishing is not affected.",platforms:{},recommendations:{slots:[]}})}}
@@ -169,7 +174,26 @@
   function copyLiveValue(button){var entry=state.selected&&state.selected.liveLinks&&state.selected.liveLinks[Number(button.dataset.copyLive)];if(!entry)return;copyText(clean(entry.url||entry),button,(entry.platform||"Live post")+" link")}
   function closeDetail(){$("mediaDetailBackdrop").hidden=true;document.body.style.overflow="";state.selected=null;state.detailTouchX=null;$("mediaDetailContent").replaceChildren();if(publishedSearch.opener){(publishedSearch.opener.isConnected?publishedSearch.opener:$("publishedSearchQuery")).focus();publishedSearch.opener=null}}
   async function rescheduleItem(key,newDate){var item=findItem(key),now=easternNow(),newTime=timeSort(item&&item.time);if(!item||item.status==="published")return;if(newDate<now.date||newDate===now.date&&newTime<=now.time){alert("Choose a future Eastern date and time.");return}if(newDate===item.date)return;var conflicts=state.items.filter(function(x){return x.id!==item.id&&x.date===newDate&&x.status!=="published"}).length,message="Move “"+item.title+"” to "+dateLabel(newDate)+" at "+(item.time||"its current time")+" ET?"+(conflicts?"\n\nThere "+(conflicts===1?"is 1 other post":"are "+conflicts+" other posts")+" scheduled that day.":"");if(!confirm(message))return;$("refreshStatus").textContent="Updating schedule…";try{if(!demo){var edits={scheduled_date:newDate,scheduled_time:newTime};await postJson(item.type==="reel"?REELS_API:CAROUSELS_API,{action:item.type==="reel"?"update_reel":"update_carousel",reel_id:item.type==="reel"?item.id:undefined,carousel_id:item.type==="carousel"?item.id:undefined,edits:edits})}item.date=newDate;if(item.raw)item.raw.scheduled_date=newDate;renderAll();$("refreshStatus").textContent="Moved to "+dateLabel(newDate)+" · "+(item.time||"current time")+" ET"}catch(error){$("refreshStatus").textContent="Schedule update failed: "+clean(error.message);alert("The schedule was not changed. "+clean(error.message))}}
-  var publishedSearch = { limit: 12, loaded: false, opener: null, insights: null };
+  var publishedSearch = { limit: 12, loaded: false, opener: null, insights: null, insightsPeriod: "", fallbackLoading: false, fallbackTried: false };
+
+  async function loadPublishedSearchInsights() {
+    if (demo || publishedSearch.insights?.configured || publishedSearch.fallbackTried ||
+        !normalizeSearchText($("publishedSearchQuery").value)) return;
+    publishedSearch.fallbackTried = true;
+    publishedSearch.fallbackLoading = true;
+    try {
+      var data = await fetchInsights("28d");
+      if (!publishedSearch.insights?.configured) {
+        publishedSearch.insights = data;
+        publishedSearch.insightsPeriod = "28d";
+      }
+    } catch {
+      if (!publishedSearch.insights) publishedSearch.insights = { configured: false };
+    } finally {
+      publishedSearch.fallbackLoading = false;
+      renderPublishedSearch();
+    }
+  }
 
   function normalizeSearchText(value) {
     return clean(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
@@ -274,11 +298,11 @@
     if (state.errors.length) message += " Could not load " + state.errors.join(" and ") + ". Use Refresh Media Studio to try again.";
     $("publishedSearchStatus").textContent = message;
     var measured = matches.filter(function(match) { return match.score != null; }).length;
-    $("publishedSearchBasis").textContent = !publishedSearch.insights ? "Loading performance data…" :
+    $("publishedSearchBasis").textContent = !publishedSearch.insights || (publishedSearch.fallbackLoading && !publishedSearch.insights.configured) ? "Loading performance data…" :
       !publishedSearch.insights.configured ? "Performance data is unavailable." :
       measured + " of " + count + " with " + metricLabel + " · " +
         (firstWeek ? "First 7 days after publication" : "Lifetime totals favor posts that have had more time") +
-        " · Analytics covers posts from the latest 90-day reporting period.";
+        " · Analytics coverage: last " + (publishedSearch.insightsPeriod === "90d" ? "90" : "28") + " days.";
     $("publishedSearchList").innerHTML = matches.slice(0, publishedSearch.limit).map(function(match) {
       return publishedResultHtml(match.item, match.score, metricLabel);
     }).join("");
@@ -289,6 +313,7 @@
     function restartSearch() {
       publishedSearch.limit = 12;
       $("publishedSearchCopyStatus").textContent = "";
+      loadPublishedSearchInsights();
       renderPublishedSearch();
     }
     $("publishedSearchQuery").addEventListener("input", restartSearch);
