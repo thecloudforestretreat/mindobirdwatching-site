@@ -13,7 +13,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
-  <link rel="stylesheet" href="/assets/css/media-studio-v36.css" />
+  <link rel="stylesheet" href="/assets/css/media-studio-v36.css?v=published-search-1" />
 </head>
 <body data-admin-layout="media" data-admin-page="media">
   <div data-admin-nav data-admin-page="media"></div>
@@ -32,6 +32,21 @@
         <button class="button buttonPrimary" id="openAddMenu" type="button">+ Add media</button>
       </div>
     </header>
+
+    <section class="publishedSearch" aria-labelledby="publishedSearchTitle">
+      <div class="publishedSearchControls" role="search" aria-labelledby="publishedSearchTitle">
+        <label for="publishedSearchQuery" id="publishedSearchTitle">Search published media</label>
+        <input id="publishedSearchQuery" type="search" placeholder="Bird name or topic, e.g. night walk" aria-controls="publishedSearchResults" />
+        <label class="srOnly" for="publishedSearchType">Media type</label>
+        <select id="publishedSearchType" aria-controls="publishedSearchResults"><option value="all">All media</option><option value="carousel">Carousels</option><option value="reel">Reels</option></select>
+      </div>
+      <div id="publishedSearchResults" hidden>
+        <p id="publishedSearchStatus" role="status"></p>
+        <div id="publishedSearchList"></div>
+        <button class="button buttonGhost" type="button" id="publishedSearchMore" hidden>Show more results</button>
+        <span class="srOnly" id="publishedSearchCopyStatus" role="status"></span>
+      </div>
+    </section>
 
     <section class="mediaStats" aria-label="Publishing summary">
       <article><span id="statUpcoming">0</span><small>Upcoming</small></article>
@@ -203,6 +218,6 @@
   <script defer src="/assets/js/media-zip.js?v=1"></script>
   <script defer src="/assets/js/media-analytics.js?v=7"></script>
   <script defer src="/assets/js/media-assurance.js?v=2"></script>
-  <script defer src="/assets/js/media-studio-v49.js?v=2"></script>
+  <script defer src="/assets/js/media-studio-v49.js?v=published-search-1"></script>
 </body>
 </html>
