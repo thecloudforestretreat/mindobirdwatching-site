@@ -14,7 +14,7 @@ assert(script.includes("The original preview file is no longer available."), "Re
 assert(page.includes("media-studio-v36.css"), "Media Studio CSS cache key must be current");
 assert(page.includes("media-analytics.js?v=7"), "Media analytics cache key must be current");
 assert(page.includes("media-assurance.js?v=2"), "Shared publishing assurance cache key must be current");
-assert(page.includes("media-studio-v49.js?v=published-search-3"), "Media Studio JS cache key must be current");
+assert(page.includes("media-studio-v49.js?v=published-search-4"), "Media Studio JS cache key must be current");
 assert(script.includes("function publishingAssurance(row,type)"), "Reels and carousels must use one assurance evaluator");
 assert(script.includes("assurance.partial||assurance.ambiguous||assurance.verification_overdue"), "Partial cross-post results must need attention");
 assert(script.includes("Pre-publication · next 60 minutes"), "Media Studio must show the automatic pre-publication window");
@@ -27,7 +27,7 @@ assert(script.includes("data.observed_patterns||[]"), "Observed guidance must co
 assert(!script.match(/function renderObservedPatterns\([^)]*\)\{[^\n]*analyticsEngine\(\)\.observedPatterns/), "Observed guidance must not be recomputed from lifetime totals in the browser");
 assert(script.includes("Action required: reconnect Meta analytics"), "Expired Meta credentials must be surfaced as an action, not as incomplete coverage");
 assert(script.includes("reason?'Reconnect required':'Connection required'"), "Platform cards must distinguish an expired credential from a missing connection");
-assert(script.includes("async function fetchInsights(period)")&&script.includes("50000"), "Analytics requests must allow the reporting workflow to finish");
+assert(script.includes("function fetchInsights(period)")&&script.includes("50000"), "Analytics requests must allow the reporting workflow to finish");
 assert(styles.includes(".youtubeFallback"), "YouTube fallback player must be styled");
 assert(script.includes('function editorLabel(item){return item.type==="reel"?"Edit Reel":"Edit Carousel"}'), "Editor links must identify the correct media type");
 assert(script.includes('class="calendarEventEdit"'), "Calendar cards must expose a direct editor link");
