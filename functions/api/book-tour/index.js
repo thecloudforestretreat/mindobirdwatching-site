@@ -1,4 +1,4 @@
-import {activityChoices} from "../../_shared/activity-choices.js";
+import {activityChoices, productForFormChoice} from "../../_shared/activity-choices.js";
 // functions/api/book-tour/index.js
 // MBW Book Tour proxy: Turnstile verify -> forward to Google Apps Script web app
 // Required CF Pages env vars (Production):
@@ -112,6 +112,15 @@ export async function onRequestPost({ request, env }) {
         if (!activityChoices.has(selectedActivity)) throw new Error("Choose a supported activity before submitting.");
         primary.tour = selectedActivity;
       }
+      primary.product=productForFormChoice(primary.tour);
+      if(primaryKey==="custom / private tour"){
+        const message=String(data.get("message_questions")||"");
+        const duration=/(?:^|[.!?]\s*)(?:looking for|prefer|prefiero|busco)\s+(?:a\s+)?(half[ -]day|medio d[ií]a|full[ -]day|d[ií]a completo)\b/i.exec(message);
+        if(duration&&/birdwatch|birding|bird tour|avistamiento|observaci[oó]n de aves/i.test(message)){
+          primary.service="Birdwatching";
+          primary.duration=/half|medio/i.test(duration[1])?"Half Day":"Full Day";
+        }
+      }
       const addOnMap = {
         "night walk": { tour:"Night Walk", service_type:"Activity", product_selected:"MBW016" },
         "additional birding day": { tour:"Additional Birding Day", service_type:"Birdwatching", product_selected:"" },
@@ -139,10 +148,12 @@ export async function onRequestPost({ request, env }) {
         }
         if (lower.indexOf("other:") === 0) {
           const detail = value.slice(value.indexOf(":") + 1).trim();
-          additions.push({ tour:detail || "Other Activity or Tour", service_type:"Custom", product_selected:"Other" });
+          const product=activityChoices.has(detail)?productForFormChoice(detail):"";
+          additions.push({ tour:detail || "Other Activity or Tour", service_type:product?"Activity":"Custom", product_selected:product });
           return;
         }
-        additions.push(addOnMap[lower] || { tour:value, service_type:"Custom", product_selected:"Other" });
+        const product=activityChoices.has(value)?productForFormChoice(value):"";
+        additions.push(addOnMap[lower] || { tour:value, service_type:product?"Activity":"Custom", product_selected:product });
       });
       const hasActivity = primary.service === "Activity" || additions.some(item => item.service_type === "Activity");
       const hasBirding = primary.service === "Birdwatching" || additions.some(item => item.service_type === "Birdwatching");

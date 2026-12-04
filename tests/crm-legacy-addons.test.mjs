@@ -308,3 +308,18 @@ test('server conflict after a successful preflight keeps the draft and skips ver
   assert.equal(h.node('notesInput').value,'Draft after a concurrent update');
   assert.match(h.node('crmSaveRecoveryMessage').textContent,/changed while you were editing/);
 });
+
+test('custom birding intake never selects custom transportation',()=>{
+  const recorded=harness({
+    tour_type:'Birdwatching',service_type:'Custom',duration_preference:'Flexible',transportation_needed:'Unknown',
+    message_questions:'Looking for half day. No transportation needed.',
+    tour_items_json:JSON.stringify([{id:'primary',tour:'Custom / Private Tour',product_selected:'',service_type:'Custom',duration:'Flexible',status:'new'}])
+  });
+  recorded.node('serviceTypeInput').options=[{value:'Custom'}];
+  recorded.q.fillForm(recorded.base);
+  assert.equal(recorded.node('productSelectedInput').value,'');
+  assert.equal(recorded.node('serviceTypeInput').value,'Custom');
+  assert.match(recorded.node('requestedServicesSummary').textContent,/Half-day birdwatching preference/);
+  assert.doesNotMatch(recorded.node('requestedServicesSummary').textContent,/Transportation requested/);
+  assert.equal(recorded.q.state.tourItems.length,0);
+});

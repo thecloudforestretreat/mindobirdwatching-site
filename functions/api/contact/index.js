@@ -1,3 +1,4 @@
+import {productForFormChoice} from "../../_shared/activity-choices.js";
 // functions/api/contact/index.js
 // MBW Contact proxy: Turnstile verify -> forward to Google Apps Script web app
 // Required CF Pages env vars (Production):
@@ -106,7 +107,7 @@ export async function onRequestPost({ request, env }) {
         "aun no estoy seguro": ["Other","Custom","Not Sure Yet","Flexible"]
       };
       const match = map[key] || [raw ? "Other" : "", raw ? "Custom" : "", raw, ""];
-      const product = match[2] === "Night Walk" ? "MBW016" : "";
+      const product = productForFormChoice(match[2]);
       const dates = String(data.get("dates_of_visit") || "").trim();
       const guests = String(data.get("number_of_guests") || "").trim();
       const items = match[2] ? [{ id:"primary", tour:match[2], date:dates.split(/\s+(?:to|through|–|—)\s+/i)[0] || "", guests, product_selected:product, service_type:match[1], duration:match[3], status:"new", pickup_location:String(data.get("pickup_location") || "").trim(), price:"", notes:"Primary request" }] : [];

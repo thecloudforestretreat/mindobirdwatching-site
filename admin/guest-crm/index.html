@@ -1079,7 +1079,7 @@
           "OSO002": "Wildlife",
           "ACCOM01": "Accommodation",
 };
-      function productCodeFromValue(value){ const text=clean(value); const direct=text.match(/^([A-Z]+[A-Z0-9-]*)\s+-\s+/); if(direct) return direct[1]; const upper=text.toUpperCase(); if(MBW_PRODUCT_NAME_BY_CODE[upper]) return upper; const low=text.toLowerCase(); return Object.keys(MBW_PRODUCT_NAME_BY_CODE).find(code => low.includes(MBW_PRODUCT_NAME_BY_CODE[code].toLowerCase()) || low.includes(code.toLowerCase())) || ""; }
+      function productCodeFromValue(value){ const text=clean(value); const direct=text.match(/^([A-Z]+[A-Z0-9-]*)\s+-\s+/); if(direct&&Object.hasOwn(MBW_PRODUCT_NAME_BY_CODE,direct[1])) return direct[1]; const upper=text.toUpperCase(); if(Object.hasOwn(MBW_PRODUCT_NAME_BY_CODE,upper)) return upper; const low=text.toLowerCase(); if(low==="custom") return ""; return Object.keys(MBW_PRODUCT_NAME_BY_CODE).find(code => low===MBW_PRODUCT_NAME_BY_CODE[code].toLowerCase()) || ""; }
       function productLabelFromCode(code){ const key=clean(code).toUpperCase(); return key&&MBW_PRODUCT_NAME_BY_CODE[key] ? key+" - "+MBW_PRODUCT_NAME_BY_CODE[key] : clean(code); }
       function productTitle(value){ const code=productCodeFromValue(value); if(code&&MBW_PRODUCT_NAME_BY_CODE[code]) return MBW_PRODUCT_NAME_BY_CODE[code]; const product=clean(value); if(product.includes(" - ")) return product.split(" - ").slice(1).join(" - "); return product; }
       const CUSTOM_QUOTE_PRODUCT_CODES=new Set(["TOUR001","TOUR002"]);
@@ -1244,11 +1244,15 @@
         const target=document.getElementById("requestedServicesSummary");if(!target)return;
         const message=clean(record.message_questions),addons=clean(record.tour_add_ons||record.optional_additions||record.add_ons);
         const parts=[record.tour_type||record.tour_category,addons];
-        if(/birdwatch|birding/i.test(message))parts.push("Birdwatching requested");
-        if(/night[ -]?walk/i.test(message))parts.push("Night Walk requested");
+        const birding=record.tour_type==="Birdwatching"||/birdwatch|birding|bird tour|observaci[oó]n de aves/i.test(message);
+        const halfDay=/(?:looking for|prefer|want|interested in|busco|prefiero)[^.?!;]{0,36}\b(?:half[ -]day|medio d[ií]a)\b/i.test(message);
+        if(birding&&halfDay&&!clean(record.product_selected))parts.push("Half-day birdwatching preference — review Jewels of the Morning Forest (MBW004) or Custom Half Day (MBW007)");
+        const mentions=[[/night[ -]?walk|caminata nocturna/i,"Night Walk"],[/waterfall|cascada/i,"Waterfalls"],[/chocolate/i,"Chocolate"],[/coffee|caf[eé]/i,"Coffee"],[/orchid|orqu[ií]dea/i,"Orchids"],[/transport|pickup|pick.up|traslado/i,"Transportation"]];
+        const topics=mentions.filter(([pattern])=>pattern.test(message)).map(([,label])=>label);
+        if(topics.length)parts.push("Mentioned in guest message (confirm intent): "+topics.join(", "));
         if(record.requested_date_text)parts.push("Saved visit dates: "+clean(record.requested_date_text));
         if(record.guest_count_text)parts.push("Saved guest count: "+clean(record.guest_count_text));
-        if(/transport|quito|pickup|pick.up/i.test(message)||clean(record.transportation_needed).toLowerCase()==="yes")parts.push("Transportation requested or mentioned — verify coverage");
+        if(clean(record.transportation_needed).toLowerCase()==="yes")parts.push("Transportation requested — confirm route");
         target.textContent=parts.filter(Boolean).join(" · ")+(message?" — Guest message: "+message:"")||"No original request details available. Review the guest conversation.";
       }
       function unrepresentedQuoteOptions(){const codes=new Set(Array.from(els.quoteOptionsList?.querySelectorAll("[data-quote-code]")||[]).map(row=>clean(row.dataset.quoteCode).toUpperCase()));const seen=new Set();return parseQuoteOptions(getSelected()?.quote_options_json).filter(item=>{const code=clean(item.code).toUpperCase();if(!codes.has(code)||seen.has(code))return true;seen.add(code);return false;});}
