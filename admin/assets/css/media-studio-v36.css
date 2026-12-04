@@ -188,7 +188,8 @@
   font-weight: 750;
 }
 .publishedSearchControls input,
-.publishedSearchControls select {
+.publishedSearchControls select,
+.publishedRankControls select {
   min-width: 0;
   min-height: 44px;
   padding: 8px 12px;
@@ -198,15 +199,25 @@
   color: #132722;
   font: inherit;
 }
+.publishedRankControls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.publishedRankControls label { display: grid; gap: 4px; font-size: .8rem; font-weight: 700; }
+.publishedRankControls select { width: 100%; }
 #publishedSearchStatus {
-  margin: 12px 0 8px;
+  margin: 12px 0 2px;
+  font-weight: 700;
   font-size: .875rem;
 }
+#publishedSearchBasis { margin: 0 0 10px; color: #485752; font-size: .8rem; line-height: 1.45; }
 #publishedSearchList { display: grid; gap: 8px; }
 #publishedSearchMore { margin-top: 8px; }
 .publishedResult {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
+  grid-template-columns: 100px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 10px;
@@ -217,21 +228,39 @@
 .publishedResultThumb {
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
+  position: relative;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
   border-radius: 7px;
   background: #edf2e8;
 }
-.publishedResultThumb img { width: 100%; height: 100%; object-fit: cover; }
+.publishedResultThumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.publishedResult[data-media-type="reel"] .publishedResultThumb { background: #233329; color: #fff; }
+.publishedResult[data-media-type="reel"] .publishedResultThumb img { object-fit: contain; }
 .publishedResultText h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
 .publishedResultText small { display: block; color: #485752; }
+.publishedMetric {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #e8f2e2;
+  color: #164d26;
+  font-size: .75rem;
+  font-weight: 750;
+}
+.publishedMetricMissing { margin-top: 4px; }
 .publishedResultActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.publishedResultActions button { min-height: 44px; }
+.publishedResultActions button { min-height: 44px; min-width: 82px; }
+.publishedPreviewMedia.isReel { margin-inline: auto; }
+#mediaDetailActions:empty { display: none; }
 
 @media(max-width:560px){
-  .publishedSearchControls { grid-template-columns: minmax(0, 1fr); }
-  .publishedResult { grid-template-columns: 52px minmax(0, 1fr); }
+  .publishedSearchControls,.publishedRankControls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .publishedSearchControls input { grid-column: 1 / -1; }
+  .publishedResult { grid-template-columns: 84px minmax(0, 1fr); }
   .publishedResultActions { grid-column: 1 / -1; }
+  .publishedResultActions button { flex: 1; }
   .platformScorecard .metricsGrid,.redditAccountMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .platformComparisonSet[data-layout="cards"] .topPostLink{grid-template-columns:84px minmax(0,1fr)}
   .platformComparisonSet[data-layout="cards"] .topPostMedia,
