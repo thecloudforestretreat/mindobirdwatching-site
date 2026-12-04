@@ -525,9 +525,9 @@
 ];
       const PRODUCT_DEFAULTS = {
         "MBW002 - Cloud Forest Icons Tour": {"type": "Birdwatching", "duration": "Half Day", "unitPrice": 70, "note": "Merged from accounting products, Stripe product export, and stripe_tours where available."},
-        "MBW004 - Jewels of the Morning Forest": {"type": "Birdwatching", "duration": "Half Day", "unitPrice": 60, "note": "Half-day guided birdwatching experience in the cloud forest of Mindo.Explore lush forest trails in search of toucans, tanagers, and hummingbirds during peak morning activity. Includes certified guide, equipment, and transportation."},
-        "MBW005 - Dance of the Andean Cock-of-the-Rock": {"type": "Birdwatching", "duration": "Half Day", "unitPrice": 85, "note": "Half-day guided birdwatching experience beginning at dawn in the cloud forest of Mindo.Starting at 5:00 AM, this immersive tour focuses on observing the spectacular Andean Cock-of-the-rock at its lek, followed by a forest hike in search of toucans, tanagers, a"},
-        "MBW006 - Quest for Five Toucans & the Andean Cock-of-the-Rock": {"type": "Birdwatching", "duration": "Full Day", "unitPrice": 115, "note": "Full-day guided birdwatching expedition in the cloud forest of Mindo, starting at dawn. The tour begins with early-morning observation of the Andean Cock-of-the-rock at its lek, followed by an extended forest hike in search of five toucan species, including th"},
+        "MBW004 - Jewels of the Morning Forest": {"type": "Birdwatching", "duration": "Half Day", "startTime": "06:00", "unitPrice": 60, "note": "Half-day guided birdwatching experience in the cloud forest of Mindo.Explore lush forest trails in search of toucans, tanagers, and hummingbirds during peak morning activity. Includes certified guide, equipment, and transportation."},
+        "MBW005 - Dance of the Andean Cock-of-the-Rock": {"type": "Birdwatching", "duration": "Half Day", "startTime": "05:00", "unitPrice": 85, "note": "Half-day guided birdwatching experience beginning at dawn in the cloud forest of Mindo.Starting at 5:00 AM, this immersive tour focuses on observing the spectacular Andean Cock-of-the-rock at its lek, followed by a forest hike in search of toucans, tanagers, a"},
+        "MBW006 - Quest for Five Toucans & the Andean Cock-of-the-Rock": {"type": "Birdwatching", "duration": "Full Day", "startTime": "05:00", "unitPrice": 115, "note": "Full-day guided birdwatching expedition in the cloud forest of Mindo, starting at dawn. The tour begins with early-morning observation of the Andean Cock-of-the-rock at its lek, followed by an extended forest hike in search of five toucan species, including th"},
         "MBW007 - Custom Half Day": {"type": "Birdwatching", "duration": "Half Day", "unitPrice": 90, "note": "This custom half-day tour in the cloud forest of Mindo is designed around your specific birding or nature interests. Led by an experienced local guide, the route and pace are adapted in real time for a personalized and relaxed experience."},
         "MBW008 - Custom Full Day": {"type": "Birdwatching", "duration": "Full Day", "unitPrice": 135, "note": "This custom full-day tour offers an in-depth exploration of the Mindo cloud forest. Guided by a local expert, the itinerary is tailored to your target species, preferred pace, and field conditions for a complete and immersive day."},
         "MBW009 - Flora Excursion": {"type": "nature_excursion", "duration": "Half Day", "unitPrice": 30, "note": "This flora excursion highlights the exceptional plant diversity of the Mindo cloud forest. Led by a knowledgeable guide, the tour focuses on orchids, bromeliads, and native species in a relaxed and educational setting."},
@@ -818,7 +818,18 @@
         if(!isKnownDefaultText('closing',closing)) return closing;
         return itineraryStage(data) === 'preliminary' ? copyFor(data).defaultClosing : stageCopyFor(data).closing;
       }
+      function canOfferDeposit(stage){
+        return stage === 'preliminary' || stage === 'approved_pending';
+      }
+      function itineraryDepositUrl(data){
+        return canOfferDeposit(itineraryStage(data)) ? validDepositUrl(data.depositLink) : '';
+      }
       function effectivePaymentText(data){
+        if(itineraryStage(data) === 'preliminary'){
+          return data.language === 'es'
+            ? 'Si está de acuerdo con el itinerario propuesto, puede pagar el depósito para continuar con la reserva.'
+            : 'If you approve the proposed itinerary, you can pay the deposit to proceed with the booking.';
+        }
         if(itineraryStage(data) !== 'approved_pending') return stageCopyFor(data).paymentText;
         const amount = Number(data?.depositAmount) === 500 ? 500 : 100;
         return data?.language === 'es'
@@ -831,14 +842,15 @@
         const copy = STAGE_COPY[$('language')?.value === 'es' ? 'es' : 'en'][stage];
         $('itineraryStageHint').textContent = copy.hint;
         const approved = stage === 'approved_pending';
+        const depositAvailable = canOfferDeposit(stage);
         const deposit = stage === 'deposit_received';
         const paid = stage === 'paid_in_full';
-        $('showDeposit').checked = approved;
+        $('showDeposit').checked = depositAvailable;
         $('depositPaid').checked = deposit || paid;
         $('paymentReceivedFields').hidden = !deposit;
-        $('depositLink').disabled = !approved;
-        $('depositAmount').disabled = !approved;
-        $('generateDepositLinkBtn').disabled = !approved;
+        $('depositLink').disabled = !depositAvailable;
+        $('depositAmount').disabled = !depositAvailable;
+        $('generateDepositLinkBtn').disabled = !depositAvailable;
         $('generateDepositLinkBtn').textContent = `Create US$${Number($('depositAmount').value) === 500 ? 500 : 100} Payment Button`;
         $('offerZelle').disabled = !approved;
         $('showInvoice').disabled = paid || stage === 'preliminary';
@@ -887,9 +899,12 @@
         return value;
       }
       function inferProductPreset(item){
-        if(item && PRODUCT_OPTIONS.includes(item.productPreset)) return item.productPreset;
-        const name = String(item && item.name || '');
+        const product = item?.productPreset || item?.product_selected || item?.product;
+        const preset = catalogProductPreset(product);
+        if(preset) return preset;
+        const name = String(item?.name || '');
         if(PRODUCT_OPTIONS.includes(name)) return name;
+        if(product && product !== 'Other') return 'Other';
         const legacyAliases = {
           'Secure door-to-door transportation':'Transportation',
           'Transporte seguro puerta a puerta':'Transportation',
@@ -1117,8 +1132,14 @@
         return 'Flexible';
       }
       function productCodeFromPreset(value){
-        const match = String(value || '').match(/^([A-Z0-9-]+)\s+-\s+/);
-        return match ? match[1] : '';
+        const match = String(value || '').trim().match(/^([A-Z]+\d+(?:-[A-Z0-9]+)*)(?:$|\s+[-–—]\s+)/i);
+        return match ? match[1].toUpperCase() : '';
+      }
+      function catalogProductPreset(value){
+        const product = String(value || '').trim();
+        if(product && product !== 'Other' && PRODUCT_OPTIONS.includes(product)) return product;
+        const code = productCodeFromPreset(product);
+        return code ? PRODUCT_OPTIONS.find(option => productCodeFromPreset(option) === code) || '' : '';
       }
       function pricingRuleFor(item){
         return PRODUCT_PRICING_RULES[productCodeFromPreset(inferProductPreset(item))] || null;
@@ -1431,7 +1452,7 @@
           depositReceivedDate:selectedStage === 'deposit_received' ? $('depositReceivedDate').value : '',
           depositReceivedMethod:selectedStage === 'deposit_received' ? $('depositReceivedMethod').value : '',
           depositReceivedReference:selectedStage === 'deposit_received' ? $('depositReceivedReference').value.trim() : '',
-          showDeposit:selectedStage === 'approved_pending',
+          showDeposit:canOfferDeposit(selectedStage),
           depositPaid:['deposit_received','paid_in_full'].includes(selectedStage),
           paidInFull:selectedStage === 'paid_in_full',
           paymentStatus:selectedStage === 'paid_in_full' ? 'paid' : selectedStage === 'deposit_received' ? 'deposit_paid' : selectedStage === 'approved_pending' ? 'payment_pending' : 'unpaid',
@@ -1552,7 +1573,7 @@
           ${pricingLines ? `<section class="pricingCard"><h3>${escapeHtml(c.pricing)}</h3>${pricingLines}${sum.adjustment ? `<div class="priceLine"><span>${escapeHtml(c.adjustment)}</span><strong>${money(sum.adjustment,data.language)}</strong></div>` : ''}<div class="priceLine${sum.received ? '' : ' total'}"><span>${escapeHtml(c.total)}</span><strong>${money(sum.total,data.language)}</strong></div>${sum.received ? `<div class="priceLine"><span>${escapeHtml(c.depositReceived)}</span><strong>-${money(sum.received,data.language)}</strong></div><div class="priceLine total"><span>${escapeHtml(c.balanceDue)}</span><strong>${money(sum.balance,data.language)}</strong></div>` : ''}</section>` : ''}
           ${data.pricingNote && stage !== 'deposit_received' ? `<section class="guestNote${stage === 'paid_in_full' ? ' paidInFullNote' : ''}">${stage === 'paid_in_full' ? `<strong>${escapeHtml(data.pricingNote)}</strong>` : escapeHtml(data.pricingNote)}</section>` : ''}
           <section class="nextStepsCard${stage === 'deposit_received' ? ' confirmedNextSteps' : ''}"><h3>${escapeHtml(stage === 'deposit_received' ? (data.language === 'es' ? 'Reservación confirmada' : 'Reservation confirmed') : c.nextSteps)}</h3><p>${multilineHtml(effectiveClosing(data))}</p></section>
-          ${stage !== 'preliminary' ? `<section class="depositBox${stage === 'paid_in_full' ? ' paidInFullBox' : ''}${stage === 'deposit_received' ? ' depositReceivedBox' : ''}"><h3>${escapeHtml(stageCopy.paymentTitle)}</h3><p>${multilineHtml(effectivePaymentText(data))}</p>${stage === 'deposit_received' ? `<div class="paymentReceipt"><div class="paymentReceiptItem"><span>${escapeHtml(c.depositReceived)}</span><strong>${money(sum.received,data.language)}</strong></div><div class="paymentReceiptItem"><span>${escapeHtml(c.balanceDue)}</span><strong>${money(sum.balance,data.language)}</strong></div></div>${paymentDetails(data).length ? `<p class="paymentMeta">${paymentDetails(data).map(escapeHtml).join(' · ')}</p>` : ''}` : ''}${stage === 'paid_in_full' ? `<div class="balancePaid">${escapeHtml(data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00')}</div>` : ''}<div class="ctaButtons">${stage === 'approved_pending' && validHttpsUrl(getDepositLink()) ? `<a class="depositBtn" href="${escapeHtml(getDepositLink())}" target="_blank" rel="noopener">${escapeHtml(c.payDeposit)}</a>` : ''}${data.showInvoice && validHttpsUrl(data.invoiceLink) ? `<a class="depositBtn" href="${escapeHtml(validHttpsUrl(data.invoiceLink))}" target="_blank" rel="noopener">${escapeHtml(c.payInvoice)}</a>` : ''}<a class="whatsappGuestBtn" href="${buildGuestWhatsAppUrl(data)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.whatsapp)}</a></div>${stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:500px;font-size:12px;line-height:18px;color:#F4FAEF">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900">${escapeHtml(c.bookingTerms)}</a></p>` : ''}${data.offerZelle && stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:470px;font-size:15px;line-height:22px"><strong>${escapeHtml(c.zelleOption)} ${escapeHtml(data.zelleEmail)}</strong></p>` : ''}</section>` : ''}
+          ${(stage !== 'preliminary' || itineraryDepositUrl(data)) ? `<section class="depositBox${stage === 'paid_in_full' ? ' paidInFullBox' : ''}${stage === 'deposit_received' ? ' depositReceivedBox' : ''}"><h3>${escapeHtml(stage === 'preliminary' && itineraryDepositUrl(data) ? c.payDeposit : stageCopy.paymentTitle)}</h3><p>${multilineHtml(effectivePaymentText(data))}</p>${stage === 'deposit_received' ? `<div class="paymentReceipt"><div class="paymentReceiptItem"><span>${escapeHtml(c.depositReceived)}</span><strong>${money(sum.received,data.language)}</strong></div><div class="paymentReceiptItem"><span>${escapeHtml(c.balanceDue)}</span><strong>${money(sum.balance,data.language)}</strong></div></div>${paymentDetails(data).length ? `<p class="paymentMeta">${paymentDetails(data).map(escapeHtml).join(' · ')}</p>` : ''}` : ''}${stage === 'paid_in_full' ? `<div class="balancePaid">${escapeHtml(data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00')}</div>` : ''}<div class="ctaButtons">${itineraryDepositUrl(data) ? `<a class="depositBtn" href="${escapeHtml(itineraryDepositUrl(data))}" target="_blank" rel="noopener">${escapeHtml(c.payDeposit)}</a>` : ''}${data.showInvoice && validHttpsUrl(data.invoiceLink) ? `<a class="depositBtn" href="${escapeHtml(validHttpsUrl(data.invoiceLink))}" target="_blank" rel="noopener">${escapeHtml(c.payInvoice)}</a>` : ''}<a class="whatsappGuestBtn" href="${buildGuestWhatsAppUrl(data)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.whatsapp)}</a></div>${(stage === 'approved_pending' || itineraryDepositUrl(data)) ? `<p style="margin:14px auto 0;max-width:500px;font-size:12px;line-height:18px;color:#F4FAEF">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900">${escapeHtml(c.bookingTerms)}</a></p>` : ''}${data.offerZelle && stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:470px;font-size:15px;line-height:22px"><strong>${escapeHtml(c.zelleOption)} ${escapeHtml(data.zelleEmail)}</strong></p>` : ''}</section>` : ''}
           <section class="signatureCard"><p>${escapeHtml(c.regards)}<br><strong>Mindo Bird Watching</strong></p><div class="socialRow">
             <a href="https://mindobirdwatching.com"><img src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt="Website"></a>
             <a href="https://www.instagram.com/mindobirdwatching/"><img src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png" alt="Instagram"></a>
@@ -1670,18 +1691,18 @@
 
         rows.push(row(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F6FAF0;border:1px solid #b8d3ad;border-radius:18px;"><tr><td align="${stage === 'deposit_received' ? 'center' : 'left'}" style="padding:${stage === 'deposit_received' ? '18px 22px' : '20px 22px'};"><h2 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:${stage === 'deposit_received' ? '20px' : '24px'};line-height:28px;color:#0D5925;">${escapeHtml(stage === 'deposit_received' ? (data.language === 'es' ? 'Reservación confirmada' : 'Reservation confirmed') : c.nextSteps)}</h2><p style="margin:0;color:#536067;font-size:14px;line-height:22px;">${multilineHtml(effectiveClosing(data))}</p></td></tr></table>`));
 
-        if(stage !== 'preliminary'){
+        if(stage !== 'preliminary' || itineraryDepositUrl(data)){
           rows.push(row(
             `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:${stage === 'paid_in_full' ? '#087335' : '#0D5925'};border-radius:18px;">
               <tr><td align="center" style="padding:22px 20px;">
-                <h2 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:25px;line-height:29px;color:#ffffff;font-weight:900;">${escapeHtml(stageCopy.paymentTitle)}</h2>
+                <h2 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:25px;line-height:29px;color:#ffffff;font-weight:900;">${escapeHtml(stage === 'preliminary' && itineraryDepositUrl(data) ? c.payDeposit : stageCopy.paymentTitle)}</h2>
                 <p style="margin:0 0 14px;font-size:14px;line-height:21px;color:#F4FAEF;">${multilineHtml(effectivePaymentText(data))}</p>
                 ${stage === 'deposit_received' ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:500px;margin:16px auto 12px;"><tr><td width="50%" valign="top" style="padding:0 4px 0 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#ffffff;border-radius:12px;"><tr><td align="center" style="padding:12px 14px;"><span style="display:block;color:#607168;font-size:9px;line-height:13px;letter-spacing:.07em;text-transform:uppercase;font-weight:900;">${escapeHtml(c.depositReceived)}</span><strong style="display:block;margin-top:3px;color:#0D5925;font-size:17px;line-height:21px;">${money(sum.received,data.language)}</strong></td></tr></table></td><td width="50%" valign="top" style="padding:0 0 0 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#ffffff;border-radius:12px;"><tr><td align="center" style="padding:12px 14px;"><span style="display:block;color:#607168;font-size:9px;line-height:13px;letter-spacing:.07em;text-transform:uppercase;font-weight:900;">${escapeHtml(c.balanceDue)}</span><strong style="display:block;margin-top:3px;color:#0D5925;font-size:17px;line-height:21px;">${money(sum.balance,data.language)}</strong></td></tr></table></td></tr></table>${paymentDetails(data).length ? `<p style="margin:0 0 14px;font-size:12px;line-height:18px;color:#DCEBC8;text-align:center;">${paymentDetails(data).map(escapeHtml).join(' · ')}</p>` : ''}` : ''}
                 ${communications.billingNote(data.brandId,data.language)?`<p data-billing-brand="mbw" style="margin:0 0 14px;font-size:13px;line-height:19px;color:#ffffff;text-align:center;">${escapeHtml(communications.billingNote(data.brandId,data.language))}</p>`:''}
                 ${stage === 'paid_in_full' ? `<span style="display:inline-block;margin:0 4px 14px;padding:8px 14px;border-radius:999px;background:#ffffff;color:#0D5925;font-size:14px;line-height:18px;font-weight:900;">${escapeHtml(data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00')}</span><br>` : ''}
-                ${stage === 'approved_pending' && validHttpsUrl(getDepositLink()) ? `<a href="${escapeHtml(getDepositLink())}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payDeposit)}</a>` : ''}${data.showInvoice && validHttpsUrl(data.invoiceLink) ? `<a href="${escapeHtml(validHttpsUrl(data.invoiceLink))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payInvoice)}</a>` : ''}
+                ${itineraryDepositUrl(data) ? `<a href="${escapeHtml(itineraryDepositUrl(data))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payDeposit)}</a>` : ''}${data.showInvoice && validHttpsUrl(data.invoiceLink) ? `<a href="${escapeHtml(validHttpsUrl(data.invoiceLink))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payInvoice)}</a>` : ''}
                 <a href="${whatsappUrl}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#2f7443;color:#ffffff;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:12px 0;border-radius:14px;border:1px solid #9fc8aa;text-align:center;">${escapeHtml(c.whatsapp)}</a>
-                ${stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:500px;color:#F4FAEF;font-size:12px;line-height:18px;">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900;">${escapeHtml(c.bookingTerms)}</a></p>` : ''}
+                ${(stage === 'approved_pending' || itineraryDepositUrl(data)) ? `<p style="margin:14px auto 0;max-width:500px;color:#F4FAEF;font-size:12px;line-height:18px;">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900;">${escapeHtml(c.bookingTerms)}</a></p>` : ''}
                 ${data.offerZelle && stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:470px;color:#ffffff;font-size:15px;line-height:22px;"><strong>${escapeHtml(c.zelleOption)} ${escapeHtml(data.zelleEmail)}</strong></p>` : ''}
               </td></tr>
             </table>`
@@ -1749,7 +1770,7 @@
           if(sum.received) lines.push(`${c.depositReceived}: -${money(sum.received,data.language)}`,`${c.balanceDue}: ${money(sum.balance,data.language)}`);
           lines.push('');
         }
-        if(stage === 'approved_pending') lines.push(effectivePaymentText(data),...(!validHttpsUrl(getDepositLink()) ? [] : [getDepositLink()]),'');
+        if(stage === 'approved_pending' || itineraryDepositUrl(data)) lines.push(effectivePaymentText(data),...[itineraryDepositUrl(data)].filter(Boolean),'');
         if(stage === 'deposit_received') lines.push(stageCopy.paymentText,`${c.depositReceived}: ${money(sum.received,data.language)}`,`${c.balanceDue}: ${money(sum.balance,data.language)}`,...paymentDetails(data),'');
         if(stage === 'paid_in_full') lines.push(`*${stageCopy.pricing}*`,stageCopy.paymentText,data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00','');
         if(data.offerZelle && stage === 'approved_pending') lines.push(`${c.zelleOption} ${data.zelleEmail}`,'');
@@ -1774,7 +1795,7 @@
           $('tripTitle').value=stripGuestNameFromTitle($('tripTitle').value,$('guestName').value,COPY[$('language').value === 'es' ? 'es' : 'en'].defaultTitle);
           $('heroImage').value = HERO_IMAGES[data.heroImage] ? data.heroImage : DEFAULT_HERO_IMAGE;
           if(!ITINERARY_STAGES.includes($('itineraryStage').value)) $('itineraryStage').value = data.paidInFull ? 'paid_in_full' : data.depositPaid ? 'deposit_received' : 'preliminary';
-          $('showDeposit').checked = $('itineraryStage').value === 'approved_pending';
+          $('showDeposit').checked = canOfferDeposit($('itineraryStage').value);
           $('depositAmount').value = Number(data.depositAmount) === 500 ? '500' : '100';
           $('depositLink').value = validDepositUrl(data.depositLink) || '';
           $('offerZelle').checked = data.offerZelle === true;
@@ -1815,8 +1836,7 @@
           const parsed=JSON.parse(params.get('tour_items_json') || params.get('tour_items') || '[]');
           inboundItems=Array.isArray(parsed)?parsed.map(item=>{
             const product=String(item.productPreset||item.product_selected||item.product||'').trim();
-            const code=(product.match(/[A-Z]+\d+/)||[])[0]||'';
-            const known=PRODUCT_OPTIONS.find(option=>option===product||(code&&option.startsWith(code+' ')))||'';
+            const known=catalogProductPreset(product);
             const type=String(item.type||item.serviceType||item.service_type||'Custom');
             return {
               date:item.date||item.tour_date||params.get('start_date')||params.get('date')||'',
@@ -1832,8 +1852,7 @@
           }):[];
         }catch(error){ inboundItems=[]; }
         const fallbackProduct=String(params.get('product_selected')||'').trim();
-        const fallbackCode=(fallbackProduct.match(/[A-Z]+\d+/)||[])[0]||'';
-        const fallbackKnown=PRODUCT_OPTIONS.find(option=>option===fallbackProduct||(fallbackCode&&option.startsWith(fallbackCode+' ')))||'';
+        const fallbackKnown=catalogProductPreset(fallbackProduct);
         if(!inboundItems.length&&(params.get('tour')||fallbackProduct)) inboundItems.push({date:params.get('start_date')||params.get('date')||'',type:params.get('service_type')||'Custom',productPreset:fallbackKnown||'Other',name:fallbackKnown||params.get('tour')||fallbackProduct,quantity:inboundItemQuantity({product_selected:fallbackProduct,type:params.get('service_type')},params.get('guests')),unitPrice:''});
         return {
           source:'guest_crm',
@@ -1899,7 +1918,7 @@
         $('depositReceivedDate').value = String(draft.depositReceivedDate || draft.deposit_received_date || matchingCrmRecord?.deposit_paid_at || matchingCrmRecord?.date_paid || '').slice(0,10);
         $('depositReceivedMethod').value = draft.depositReceivedMethod || draft.deposit_received_method || matchingCrmRecord?.payment_method || '';
         $('depositReceivedReference').value = draft.depositReceivedReference || draft.deposit_received_reference || matchingCrmRecord?.payment_reference_note || '';
-        $('showDeposit').checked = $('itineraryStage').value === 'approved_pending';
+        $('showDeposit').checked = canOfferDeposit($('itineraryStage').value);
         $('offerZelle').checked = draft.offerZelle === true;
         $('zelleEmail').value = draft.zelleEmail || 'mindobirdwatching@gmail.com';
         $('zelleEmailField').hidden = !$('offerZelle').checked;
@@ -1917,20 +1936,22 @@
         $('lodgingDisplay').value = ['location_only','separate','guest_direct'].includes(draft.lodgingDisplay) ? draft.lodgingDisplay : 'separate';
         applyLanguageDefaults($('language').value,true);
         state.items = (Array.isArray(draft.items) ? draft.items : []).map(raw => {
-          const requestedProduct = String(raw.productPreset || raw.name || 'Other');
-          const knownProduct = requestedProduct !== 'Other' && PRODUCT_OPTIONS.includes(requestedProduct);
-          const rule = knownProduct ? PRODUCT_PRICING_RULES[productCodeFromPreset(requestedProduct)] : null;
+          const requestedProduct = String(raw.productPreset || raw.product_selected || raw.product || raw.name || 'Other');
+          const preset = inferProductPreset({productPreset:requestedProduct,name:raw.name || requestedProduct});
+          const knownProduct = preset === 'Other' ? '' : preset;
+          const defaults = PRODUCT_DEFAULTS[knownProduct];
+          const rule = knownProduct ? PRODUCT_PRICING_RULES[productCodeFromPreset(knownProduct)] : null;
           const hasQuantity = raw.quantity !== undefined && raw.quantity !== null && raw.quantity !== '';
           const hasUnitPrice = raw.unitPrice !== undefined && raw.unitPrice !== null && raw.unitPrice !== '';
           return defaultItem({
             id:raw.id || uid(),
             date:raw.date || draft.startDate || '',
-            startTime:raw.startTime || '',
-            duration:raw.duration || '',
-            type:SERVICE_TYPES.includes(raw.type) ? raw.type : 'Custom',
-            productPreset:knownProduct ? requestedProduct : 'Other',
-            name:knownProduct ? requestedProduct : String(raw.name || requestedProduct),
-            nameEs:String(raw.nameEs || raw.name || requestedProduct),
+            startTime:raw.startTime || raw.start_time || (draft.itineraryVersion ? '' : defaults?.startTime) || '',
+            duration:raw.duration || defaults?.duration || '',
+            type:defaults?.type || (SERVICE_TYPES.includes(raw.type) ? raw.type : 'Custom'),
+            productPreset:knownProduct || 'Other',
+            name:knownProduct || String(raw.name || requestedProduct),
+            nameEs:String(raw.nameEs || (knownProduct && PRODUCT_LABELS_ES[knownProduct]) || raw.name || requestedProduct),
             note:raw.note || raw.description || '',
             noteEs:raw.noteEs || raw.note || raw.description || '',
             dayTitle:raw.dayTitle || '',

@@ -26,3 +26,42 @@ test("CRM invoice mapping uses exact codes and leaves unavailable products blank
   assert.equal(resolve({ tour: "Waterfall Hike" }, "en"), "");
   assert.equal(resolve({ product_selected: "MBW013" }, "es"), "");
 });
+
+test("website waterfall and explicit transport retain catalog identity through itinerary and Stripe", async () => {
+  const { productForFormChoice } = await import("../functions/_shared/activity-choices.js");
+  const itinerary = fs.readFileSync(new URL("../admin/itinerary-generator/index.html", import.meta.url), "utf8");
+  const crm = fs.readFileSync(new URL("../admin/guest-crm/index.html", import.meta.url), "utf8");
+  const productOptions = itinerary.match(/const PRODUCT_OPTIONS = \[([\s\S]*?)\];/)?.[1];
+  assert.ok(productOptions);
+  const rulesSource = ["productCodeFromPreset", "catalogProductPreset"].map(name => {
+    const match = itinerary.match(new RegExp(`      function ${name}\\([^]*?\\n      \\}`));
+    assert.ok(match, name);
+    return match[0];
+  }).join("\n");
+  const preset = vm.runInNewContext(`${rulesSource}; catalogProductPreset`, { PRODUCT_OPTIONS: vm.runInNewContext(`[${productOptions}]`) });
+  const handoffSource = crm.match(/      function itineraryProduct\(value,tour\)\{[^\n]+/)?.[0];
+  const handoff = vm.runInNewContext(`${handoffSource}; itineraryProduct`, {
+    clean: value => String(value ?? "").trim(),
+    productCodeFromValue: value => String(value ?? "").split(" - ")[0],
+  });
+  const available = ["MBW013", "TRANS06"].flatMap(tour_code => ["en", "es"].map(language => {
+    assert.match(worker, new RegExp(`"tour_code": "${tour_code}",\\s+"language": "${language}"[^}]*"status": "active"`));
+    return { tour_code, language };
+  }));
+  const source = page.match(/  function inboundTourCode\(item, language\) \{[\s\S]*?\n  \}/)[0];
+  const invoiceCode = vm.runInNewContext(`(${source.trim()})`, { state: { tours: available } });
+  for (const [choice, label, expected] of [
+    [productForFormChoice("Waterfall Tour"), "MBW013 - Waterfall Hike", "MBW013"],
+    ["TRANS06 - Quito → Mindo → Quito", "TRANS06 - Quito -> Mindo -> Quito", "TRANS06"],
+  ]) {
+    const product_selected = preset(handoff(choice));
+    assert.equal(product_selected, label);
+    assert.equal(invoiceCode({ product_selected }, "en"), expected);
+    assert.equal(invoiceCode({ product_selected }, "es"), expected);
+  }
+  assert.equal(preset("ACT002 - Waterfalls"), "");
+  assert.equal(invoiceCode({ product_selected: "ACT002 - Waterfalls" }, "en"), "");
+  assert.equal(preset("Discuss TRANS06 with the guest"), "");
+  assert.equal(preset("TRANS06-UNKNOWN - Mixed route"), "");
+  assert.equal(preset("Transportation Requested"), "");
+});

@@ -66,3 +66,18 @@ test('confirmed itinerary uses a first-name greeting, full guest field, and non-
   assert.match(html,/depositReceivedBox/);
   assert.match(html,/\.paymentReceiptItem\{[^}]*text-align:center/);
 });
+
+test('secure deposit is optional on a proposal and suppressed after payment', () => {
+  const c = { URL, itineraryStage: data => data.itineraryStage };
+  vm.createContext(c);
+  for (const name of ['validHttpsUrl', 'validDepositUrl', 'canOfferDeposit', 'itineraryDepositUrl']) vm.runInContext(source(name), c);
+  const depositLink = 'https://mbw-shop-api.thecloudforestretreat.workers.dev/deposits/start?token=test';
+  for (const itineraryStage of ['preliminary', 'approved_pending']) {
+    assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink }), depositLink);
+    assert.equal(c.itineraryDepositUrl({ itineraryStage }), '');
+    assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink: 'https://example.com' }), '');
+  }
+  for (const itineraryStage of ['deposit_received', 'paid_in_full']) {
+    assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink }), '');
+  }
+});
