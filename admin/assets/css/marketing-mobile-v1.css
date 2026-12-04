@@ -1,6 +1,13 @@
-/* Phone-first repair for the Marketing Performance dashboard. */
+/* Keep the Marketing dashboard aligned with the shared admin navigation. */
+body[data-admin-layout="marketing"]{--admin-shell-max:1120px}
+body[data-admin-layout="marketing"] .shell{
+  width:min(calc(100% - 32px),var(--admin-shell-max));
+  margin-inline:auto;
+  padding-inline:0;
+}
+
 html,body{max-width:100%;overflow-x:hidden}
-.shell,.hero,.panel,.sectionHead,.dashboard,.historyColumns,.historyColumn{min-width:0;max-width:100%}
+.hero,.panel,.sectionHead,.dashboard,.historyColumns,.historyColumn{min-width:0;max-width:100%}
 .tableWrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
 
 @media(max-width:900px){
@@ -10,8 +17,12 @@ html,body{max-width:100%;overflow-x:hidden}
   .dashboard,.overviewGrid{grid-template-columns:minmax(0,1fr)!important}
 }
 
+@media(max-width:760px){
+  body[data-admin-layout="marketing"] .shell{width:calc(100% - 16px)}
+}
+
 @media(max-width:620px){
-  .shell{width:100%;padding:10px!important}
+  body[data-admin-layout="marketing"] .shell{padding-block:10px}
   .hero,.panel,.sectionHead{padding:15px!important;border-radius:15px}
   .hero{margin-bottom:12px}
   .top,.brand{min-width:0}
