@@ -29,15 +29,35 @@ function rollupSources(rows) {
     existing.count += Number(row.count) || 0;
     counts.set(key, existing);
   }
-  return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.source.localeCompare(b.source)).slice(0, 50);
+  return Array.from(counts.values()).sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
+}
+
+function dateBoundary(day, nextDay = false) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const utc = new Date(`${day}T00:00:00Z`);
+  if (!Number.isFinite(+utc) || utc.toISOString().slice(0, 10) !== day) return null;
+  if (nextDay) utc.setUTCDate(utc.getUTCDate() + 1);
+  const offset = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'longOffset' })
+    .formatToParts(new Date(+utc + 5 * 3600000)).find(part => part.type === 'timeZoneName').value;
+  const [, sign, hours, minutes, seconds = '0'] = offset.match(/^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  const offsetMs = (Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000;
+  return new Date(+utc + (sign === '-' ? offsetMs : -offsetMs)).toISOString();
 }
 
 export async function onRequestGet({ request, env }) {
   // Staff authorization is enforced by the admin host's root middleware.
-  if (new URL(request.url).hostname !== 'admin.mindobirdwatching.com') return reply({ error: 'not_found' }, 404);
+  const url = new URL(request.url);
+  if (url.hostname !== 'admin.mindobirdwatching.com') return reply({ error: 'not_found' }, 404);
   const db = env.MBW_ATTRIBUTION_DB;
   if (!db) return reply({ error: 'attribution_database_unavailable' }, 503);
-  const from = new Date(Date.now() - 30 * 86400000).toISOString();
+  const start = url.searchParams.get('start');
+  const end = url.searchParams.get('end');
+  const all = url.searchParams.get('range') === 'all';
+  const from = all || (end && !start) ? null : start ? dateBoundary(start) : new Date(Date.now() - 30 * 86400000).toISOString();
+  const to = all || !end ? null : dateBoundary(end, true);
+  if (!all && ((start && !from) || (end && !to) || (from && to && from >= to))) return reply({ error: 'invalid_date_range' }, 400);
+  const windowFor = column => `${from ? `${column} >= ? AND ` : ''}${to ? `${column} < ? AND ` : ''}`;
+  const dates = [from, to].filter(Boolean);
   const realSessions = `substr(s.session_id, 1, 3) <> 'qa_'
     AND lower(COALESCE(s.utm_content, s.last_touch_content, s.first_touch_content, '')) NOT GLOB 'qa_*'
     AND lower(COALESCE(s.utm_campaign, s.last_touch_campaign, s.first_touch_campaign, '')) NOT GLOB 'qa_*'
@@ -45,15 +65,15 @@ export async function onRequestGet({ request, env }) {
   try {
     const sourceCounts = prefix => db.prepare(`SELECT COALESCE(NULLIF(${prefix}_touch_source, ''), 'unknown') AS source,
       COALESCE(NULLIF(${prefix}_touch_medium, ''), 'unknown') AS medium, COUNT(*) AS count
-      FROM sessions s WHERE s.session_started_at >= ? AND ${realSessions}
-      GROUP BY 1, 2`).bind(from);
-    const [first, latest, journey, contacts, outcomes, confirmed] = await db.batch([
+      FROM sessions s WHERE ${windowFor('s.session_started_at')}${realSessions}
+      GROUP BY 1, 2`).bind(...dates);
+    const [first, latest, journey, contacts, outcomes, confirmed, coverage] = await db.batch([
       sourceCounts('first'), sourceCounts('last'),
       db.prepare(`SELECT e.event_name AS name, json_extract(e.event_data, '$.category') AS category,
         json_extract(e.event_data, '$.language') AS language, json_extract(e.event_data, '$.detail') AS detail, COUNT(*) AS count
         FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
-        WHERE e.event_source = 'website_journey' AND e.occurred_at >= ? AND ${realSessions}
-        GROUP BY 1, 2, 3, 4 ORDER BY name, category, language, detail`).bind(from),
+        WHERE e.event_source = 'website_journey' AND ${windowFor('e.occurred_at')}${realSessions}
+        GROUP BY 1, 2, 3, 4 ORDER BY name, category, language, detail`).bind(...dates),
       db.prepare(`SELECT ci.channel, CASE
         WHEN lower(ci.cta_location) LIKE '%float%' OR lower(ci.cta_location) LIKE '%sticky%' THEN 'floating'
         WHEN lower(ci.cta_location) LIKE '%hero%' THEN 'hero'
@@ -62,20 +82,22 @@ export async function onRequestGet({ request, env }) {
         WHEN ci.channel = 'email_form' THEN 'form'
         WHEN ci.cta_location IS NOT NULL THEN 'content' ELSE 'unknown' END AS placement, COUNT(*) AS count
         FROM contact_intents ci JOIN sessions s ON s.session_id = ci.session_id
-        WHERE ci.occurred_at >= ? AND ${realSessions} GROUP BY 1, 2 ORDER BY 1, 2`).bind(from),
+        WHERE ${windowFor('ci.occurred_at')}${realSessions} GROUP BY 1, 2 ORDER BY 1, 2`).bind(...dates),
       db.prepare(`SELECT e.event_name AS name, COALESCE(json_extract(e.event_data, '$.source'), 'unknown') AS source, COUNT(*) AS count
         FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
-        WHERE e.event_source = 'crm_provider_outcome' AND e.occurred_at >= ? AND ${realSessions}
-        GROUP BY 1, 2 ORDER BY 1, 2`).bind(from),
+        WHERE e.event_source = 'crm_provider_outcome' AND ${windowFor('e.occurred_at')}${realSessions}
+        GROUP BY 1, 2 ORDER BY 1, 2`).bind(...dates),
       db.prepare(`SELECT DISTINCT l.inquiry_id FROM attribution_events e
         JOIN attribution_links l ON l.attribution_link_id = e.attribution_link_id
         JOIN sessions s ON s.session_id = e.session_id
         WHERE e.event_source = 'crm_provider_outcome' AND e.event_name = 'confirmed_booking'
-          AND l.link_status = 'active' AND ${realSessions}`).bind()
+          AND l.link_status = 'active' AND ${realSessions}`).bind(),
+      db.prepare(`SELECT MIN(e.occurred_at) AS since FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
+        WHERE e.event_source = 'website_journey' AND ${realSessions}`).bind()
     ]);
-    return reply({ ok: true, from, first: rollupSources(first.results), latest: rollupSources(latest.results),
+    return reply({ ok: true, from, to, first: rollupSources(first.results), latest: rollupSources(latest.results),
       journey: journey.results, contacts: contacts.results, outcomes: outcomes.results,
-      confirmed_inquiries: confirmed.results.map(row => row.inquiry_id) });
+      journey_since: coverage.results[0]?.since, confirmed_inquiries: confirmed.results.map(row => row.inquiry_id) });
   } catch (error) {
     console.error('Journey summary failed', error);
     return reply({ error: 'journey_report_failed' }, 500);
