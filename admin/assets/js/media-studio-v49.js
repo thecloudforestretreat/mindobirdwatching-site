@@ -151,9 +151,138 @@
   async function copyText(text,button,label){if(!text)return;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);else{var input=document.createElement("textarea");input.value=text;input.style.position="fixed";input.style.opacity="0";document.body.appendChild(input);input.select();document.execCommand("copy");input.remove()}var original=button.textContent;button.textContent="Copied ✓";var status=$("detailCopyStatus");if(status)status.textContent=label+" copied.";setTimeout(function(){button.textContent=original},1600)}catch(error){alert("Could not copy automatically. Open the full editor to copy this text.")}}
   function copyPackageValue(button){var pkg=state.selected&&state.selected.copyPackages&&state.selected.copyPackages[Number(button.dataset.copyPackage)],kind=button.dataset.copyKind;if(!pkg)return;var value=kind==="title"?pkg.title:kind==="hashtags"?pkg.hashtags:kind==="all"?[pkg.caption,pkg.hashtags].filter(Boolean).join("\n\n"):pkg.caption;copyText(value,button,pkg.platform+" "+(kind==="all"?"caption and hashtags":kind))}
   function copyLiveValue(button){var entry=state.selected&&state.selected.liveLinks&&state.selected.liveLinks[Number(button.dataset.copyLive)];if(!entry)return;copyText(clean(entry.url||entry),button,(entry.platform||"Live post")+" link")}
-  function closeDetail(){$("mediaDetailBackdrop").hidden=true;document.body.style.overflow="";state.selected=null;state.detailTouchX=null}
+  function closeDetail(){$("mediaDetailBackdrop").hidden=true;document.body.style.overflow="";state.selected=null;state.detailTouchX=null;if(publishedSearch.opener){(publishedSearch.opener.isConnected?publishedSearch.opener:$("publishedSearchQuery")).focus();publishedSearch.opener=null}}
   async function rescheduleItem(key,newDate){var item=findItem(key),now=easternNow(),newTime=timeSort(item&&item.time);if(!item||item.status==="published")return;if(newDate<now.date||newDate===now.date&&newTime<=now.time){alert("Choose a future Eastern date and time.");return}if(newDate===item.date)return;var conflicts=state.items.filter(function(x){return x.id!==item.id&&x.date===newDate&&x.status!=="published"}).length,message="Move “"+item.title+"” to "+dateLabel(newDate)+" at "+(item.time||"its current time")+" ET?"+(conflicts?"\n\nThere "+(conflicts===1?"is 1 other post":"are "+conflicts+" other posts")+" scheduled that day.":"");if(!confirm(message))return;$("refreshStatus").textContent="Updating schedule…";try{if(!demo){var edits={scheduled_date:newDate,scheduled_time:newTime};await postJson(item.type==="reel"?REELS_API:CAROUSELS_API,{action:item.type==="reel"?"update_reel":"update_carousel",reel_id:item.type==="reel"?item.id:undefined,carousel_id:item.type==="carousel"?item.id:undefined,edits:edits})}item.date=newDate;if(item.raw)item.raw.scheduled_date=newDate;renderAll();$("refreshStatus").textContent="Moved to "+dateLabel(newDate)+" · "+(item.time||"current time")+" ET"}catch(error){$("refreshStatus").textContent="Schedule update failed: "+clean(error.message);alert("The schedule was not changed. "+clean(error.message))}}
-  function renderAll(){counts();renderCalendar();renderAgenda();renderQueue()}
+  var publishedSearch = { limit: 12, loaded: false, opener: null };
+
+  function normalizeSearchText(value) {
+    return clean(value).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
+
+  function searchMatchRank(item, query) {
+    var row = item.raw || {};
+    var fields = [
+      [row.featured_birds, row.bird_name, row.species_tags, row.content_tags, row.internal_tags, row.search_tags, row.tags, row.activity_name],
+      [item.title, row.youtube_title, row.carousel_title, item.id],
+      [item.description, row.reel_description, row.carousel_description, row.caption, row.facebook_caption, row.youtube_description]
+    ];
+    if (!item.raw) fields[0].push(item.tags || []);
+    var tokens = query.split(" ");
+    for (var rank = 0; rank < fields.length; rank++) {
+      if (fields[rank].some(function(value) {
+        var field = " " + normalizeSearchText(value) + " ";
+        return tokens.every(function(token) { return field.includes(" " + token + " "); });
+      })) return rank;
+    }
+    return -1;
+  }
+
+  function shareableYoutubeUrl(item) {
+    if (item.type !== "reel" || item.status !== "published") return "";
+    for (var entry of item.liveLinks || []) {
+      if (entry.platform !== "YouTube") continue;
+      try {
+        var url = new URL(entry.url);
+        if (url.protocol !== "https:") continue;
+        var id = url.hostname === "youtu.be" ? url.pathname.split("/")[1] :
+          ["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname) ?
+            (url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/shorts\/([^/]+)\/?$/)?.[1]) : "";
+        if (/^[A-Za-z0-9_-]{11}$/.test(id || "")) return "https://www.youtube.com/watch?v=" + id;
+      } catch {}
+    }
+    var savedId = clean(item.raw?.youtube_post_id);
+    return /^[A-Za-z0-9_-]{11}$/.test(savedId) ? "https://www.youtube.com/watch?v=" + savedId : "";
+  }
+
+  function publishedResultHtml(item) {
+    var carousel = item.type === "carousel";
+    var key = esc(item.type + ":" + item.id);
+    var youtube = shareableYoutubeUrl(item);
+    var title = carousel ? item.title : clean(item.raw?.youtube_title) || item.title;
+    var label = carousel ? "Carousel · " + (item.slides || []).length + " slides" : "Reel";
+    var raw = item.raw || {};
+    var publishedDate = [raw.youtube_published_date, raw.instagram_published_date, raw.facebook_published_date]
+      .map(function(value) { return toDate(clean(value).split("T")[0]); }).filter(Boolean).sort()[0] || item.date;
+    var date = publishedDate ? " · " + dateLabel(publishedDate, { month: "short", day: "numeric", year: "numeric" }) : "";
+    return '<article class="publishedResult"><div class="publishedResultThumb" aria-hidden="true">' +
+      (carousel && item.cover ? '<img src="' + esc(item.cover) + '" alt="" loading="lazy">' : carousel ? "📸" : "🎥") +
+      '</div><div class="publishedResultText"><h3>' + esc(title) + '</h3><small>' + esc(label + date) +
+      '</small></div><div class="publishedResultActions"><button class="button buttonGhost" type="button" data-preview-published="' + key + '">' +
+      (carousel ? "View slides" : "Preview reel") + '</button>' +
+      (youtube ? '<button class="button buttonPrimary" type="button" data-copy-published="' + key + '">Copy YouTube link</button>' : '') +
+      '</div></article>';
+  }
+
+  function renderPublishedSearch() {
+    var query = normalizeSearchText($("publishedSearchQuery").value);
+    var type = $("publishedSearchType").value;
+    $("publishedSearchResults").hidden = !query;
+    if (!query) return;
+    var matches = state.items.filter(function(item) {
+      return item.status === "published" && (type === "all" || type === item.type);
+    }).map(function(item) {
+      return { item: item, rank: searchMatchRank(item, query) };
+    }).filter(function(match) {
+      return match.rank >= 0;
+    }).sort(function(a, b) {
+      return a.rank - b.rank || sortUpcoming(b.item, a.item);
+    });
+    var count = matches.length;
+    var message = count ? "Showing " + Math.min(count, publishedSearch.limit) + " of " + count + " published matches." : "No published media matches this search.";
+    if (!publishedSearch.loaded) message = "Loading published media…";
+    if (state.errors.length) message += " Could not load " + state.errors.join(" and ") + ". Use Refresh Media Studio to try again.";
+    $("publishedSearchStatus").textContent = message;
+    $("publishedSearchList").innerHTML = matches.slice(0, publishedSearch.limit).map(function(match) {
+      return publishedResultHtml(match.item);
+    }).join("");
+    $("publishedSearchMore").hidden = count <= publishedSearch.limit;
+  }
+
+  function bindPublishedSearch() {
+    function restartSearch() {
+      publishedSearch.limit = 12;
+      $("publishedSearchCopyStatus").textContent = "";
+      renderPublishedSearch();
+    }
+    $("publishedSearchQuery").addEventListener("input", restartSearch);
+    $("publishedSearchType").addEventListener("change", restartSearch);
+    $("publishedSearchMore").addEventListener("click", function() {
+      var nextResult = publishedSearch.limit;
+      publishedSearch.limit += 12;
+      renderPublishedSearch();
+      $("publishedSearchList").querySelectorAll("[data-preview-published]")[nextResult]?.focus();
+    });
+    $("publishedSearchList").addEventListener("click", async function(event) {
+      var preview = event.target.closest("[data-preview-published]");
+      if (preview) {
+        publishedSearch.opener = preview;
+        openDetail(preview.dataset.previewPublished);
+        $("closeMediaDetail").focus();
+        return;
+      }
+      var copy = event.target.closest("[data-copy-published]");
+      var item = copy && findItem(copy.dataset.copyPublished);
+      var url = item && shareableYoutubeUrl(item);
+      if (!url || copy.disabled) return;
+      copy.disabled = true;
+      try {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = "Copied ✓";
+        $("publishedSearchCopyStatus").textContent = "YouTube link copied.";
+      } catch {
+        $("publishedSearchCopyStatus").textContent = "Could not copy the YouTube link.";
+        copy.textContent = "Copy failed";
+      } finally {
+        setTimeout(function() {
+          copy.disabled = false;
+          copy.textContent = "Copy YouTube link";
+        }, 1800);
+      }
+    });
+  }
+
+  function renderAll(){counts();renderCalendar();renderAgenda();renderQueue();publishedSearch.loaded=true;renderPublishedSearch()}
   function updateUrl(){var url=new URL(location.href);url.searchParams.set("view",state.view);url.searchParams.set("month",monthKey(state.month));url.searchParams.set("range",state.calendarRange);if(demo)url.searchParams.set("demo","1");history.replaceState(null,"",url.pathname+url.search)}
   function setView(name,skipUrl){state.view=name;document.querySelectorAll('.viewTab').forEach(function(x){var active=x.dataset.view===name;x.classList.toggle('isActive',active);x.setAttribute('aria-selected',active?'true':'false')});document.querySelectorAll('[data-panel]').forEach(function(x){var active=x.dataset.panel===name;x.hidden=!active;x.classList.toggle('isActive',active)});if(!skipUrl)updateUrl();if(name==='queue')renderQueue();if(name==='analytics')loadAnalytics()}
   function closeAdd(){$("addMenuBackdrop").hidden=true;document.body.style.overflow=""}
@@ -198,7 +327,7 @@ function analyticsPeriodShortLabel(){return"Current "+analyticsSelectedDays()+" 
 function analyticsPeriodRangeLabel(){var days=analyticsSelectedDays(),end=new Date(),start=new Date(end.getFullYear(),end.getMonth(),end.getDate()-(days-1)),format=function(date,withYear){return new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:withYear?"numeric":undefined}).format(date)},sameYear=start.getFullYear()===end.getFullYear(),sameMonth=sameYear&&start.getMonth()===end.getMonth();if(sameMonth)return format(start,false)+"–"+new Intl.DateTimeFormat("en-US",{day:"numeric",year:"numeric"}).format(end);return format(start,!sameYear)+"–"+format(end,true)}
 function renderAnalyticsDashboard(){var data=state.analytics;if(!data)return;if($("analyticsPeriodRange"))$("analyticsPeriodRange").textContent=analyticsPeriodShortLabel()+" · "+analyticsPeriodRangeLabel();state.analyticsDrilldowns={};var allCurrent=analyticsPosts("current"),allPrevious=analyticsPosts("previous"),metric=state.analyticsFilters.metric,hasVisibility=function(post){return analyticsEngine().visibility(post)>0},current=metric==="engagements"?allCurrent:allCurrent.filter(hasVisibility),previous=metric==="engagements"?allPrevious:allPrevious.filter(hasVisibility),mixed=metric==="result"&&state.analyticsFilters.platform==="all",platforms=data.platforms||{},visuals,decisions;renderFilteredSummary(allCurrent,allPrevious);$("platformAnalytics").innerHTML=metricCard("Instagram",platforms.instagram)+metricCard("Facebook",platforms.facebook)+metricCard("YouTube",platforms.youtube)+metricCard("Reddit",platforms.reddit,renderRedditOverall(data));if(mixed){visuals='<div class="analyticsAllPlatforms">'+renderPlatformLeaders(current,metric)+renderPlatformComparison("Performance by publish date","Each chart uses that platform’s own visibility measure and scale.",current,previous,"stacked",function(now,prior){return renderTrend(now,prior,metric)})+renderPlatformComparison("Response versus visibility","Compare reach or views with engagement inside each platform.",current,previous,"stacked",function(now){return renderResponseMap(now)})+renderPlatformComparison("Top 5 by platform","Five leading results per platform. Reddit groups repeated creative first, then reveals each community post.",current,previous,"cards",function(now){return renderTopPosts(now,metric)})+'</div>';decisions=renderPlatformComparison("Publishing heatmap","Timing patterns are shown separately for each connected platform.",current,previous,"stacked",function(now){return renderHeatmap(now,metric)})+renderRetention(data)+renderYouTubeAudience(data)+renderPlatformComparison("Observed patterns","Measured guidance is calculated separately for each platform.",current,previous,"stacked",function(now){return renderObservedPatterns(now,metric,data)})+renderCrossPlatformTags(current,metric)}else{visuals='<div class="analyticsPrimaryColumn">'+renderTrend(current,previous,metric)+renderResponseMap(current)+'</div>'+renderTopPosts(current,metric);decisions=renderHeatmap(current,metric)+renderRetention(data)+renderYouTubeAudience(data)+renderObservedPatterns(current,metric,data)+renderTagPerformance(current,metric)}$("analyticsVisuals").innerHTML=renderRedditAudienceTrends(state.keywordTrends)+renderRedditPlanningLayer(state.keywordTrends,(data.post_results||[]).filter(function(post){return clean(post.platform).toLowerCase()==="reddit"}))+visuals;$("analyticsDecisionGrid").innerHTML=decisions;$("analyticsHealth").innerHTML=renderDataHealth(data,allCurrent);$("analyticsDrilldown").hidden=true;renderRecommendations(data)}
   function bindDownloadBrandControls(){$("mediaDetailContent").addEventListener("change",function(e){var input=e.target.closest("[data-download-brand]");if(!input)return;state.downloadBranding[input.dataset.downloadBrand]=input.checked;var preview=$("mediaDetailContent").querySelector(".brandPreview");if(preview){preview.querySelector("img").hidden=!state.downloadBranding.logo;preview.querySelector("strong").hidden=!state.downloadBranding.url}if(state.downloadBranding.logo){var logo=$("mediaDetailContent").querySelector(".brandPreview img");if(logo){logo.onerror=function(){downloadMessage("Logo could not load. Refresh and retry before downloading.","error")};if(logo.complete&&!logo.naturalWidth)logo.onerror()}}})}
-  function init(){bind();bindAnalyticsControls();bindDownloadBrandControls();document.addEventListener("error",function(e){if(e.target&&e.target.matches&&e.target.matches(".topPostMedia img"))e.target.remove();if(e.target&&e.target.matches&&e.target.matches(".detailPreview video"))handleVideoPreviewError(e.target)},true);setView(state.view,true);load()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+  function init(){bind();bindAnalyticsControls();bindDownloadBrandControls();bindPublishedSearch();document.addEventListener("error",function(e){if(e.target&&e.target.matches&&e.target.matches(".topPostMedia img"))e.target.remove();if(e.target&&e.target.matches&&e.target.matches(".detailPreview video"))handleVideoPreviewError(e.target)},true);setView(state.view,true);load()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 /* The production branch previously contained the same bindings without copy and tag actions.
   function bind(){document.querySelectorAll('.viewTab').forEach(function(x){x.onclick=function(){setView(x.dataset.view)}});document.querySelectorAll('[data-type-filter]').forEach(function(x){x.onclick=function(){state.type=x.dataset.typeFilter;document.querySelectorAll('[data-type-filter]').forEach(function(y){y.classList.toggle('isActive',y===x)});renderQueue()}});document.querySelectorAll('[data-calendar-range]').forEach(function(x){x.onclick=function(){state.calendarRange=x.dataset.calendarRange;document.querySelectorAll('[data-calendar-range]').forEach(function(y){y.classList.toggle('isActive',y===x)});renderCalendar();updateUrl()};x.classList.toggle('isActive',x.dataset.calendarRange===state.calendarRange)});$("calendarTypeFilter").onchange=function(e){state.calendarType=e.target.value;renderCalendar()};$("calendarStatusFilter").onchange=function(e){state.calendarStatus=e.target.value;renderCalendar()};$("statusFilter").onchange=function(e){state.status=e.target.value;renderQueue()};$("platformFilter").onchange=function(e){state.platform=e.target.value;renderQueue()};$("mediaSearch").oninput=function(e){state.query=e.target.value;renderQueue()};$("refreshMedia").onclick=load;$("previousMonth").onclick=function(){state.month=new Date(state.month);if(state.calendarRange==="week")state.month.setDate(state.month.getDate()-7);else state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1);renderCalendar();updateUrl()};$("nextMonth").onclick=function(){state.month=new Date(state.month);if(state.calendarRange==="week")state.month.setDate(state.month.getDate()+7);else state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1);renderCalendar();updateUrl()};$("todayMonth").onclick=function(){state.month=new Date();renderCalendar();updateUrl()};$("analyticsPeriod").onchange=loadAnalytics;$("openAddMenu").onclick=function(){$("addMenuBackdrop").hidden=false;document.body.style.overflow="hidden"};$("closeAddMenu").onclick=closeAdd;$("addMenuBackdrop").onclick=function(e){if(e.target===this)closeAdd()};$("closeMediaDetail").onclick=closeDetail;$("mediaDetailBackdrop").onclick=function(e){if(e.target===this)closeDetail()};$("mediaDetailContent").onclick=function(e){var step=e.target.closest("[data-detail-step]"),dot=e.target.closest("[data-detail-slide]"),current=e.target.closest("[data-download-current]"),all=e.target.closest("[data-download-all]");if(step)moveDetailSlide(Number(step.dataset.detailStep));if(dot)moveDetailSlide(0,Number(dot.dataset.detailSlide));if(current)downloadCurrentSlide(current);if(all)downloadCarouselZip(all)};$("mediaDetailContent").addEventListener("touchstart",function(e){if(state.selected&&state.selected.type==="carousel"&&e.touches.length===1)state.detailTouchX=e.touches[0].clientX},{passive:true});$("mediaDetailContent").addEventListener("touchend",function(e){if(state.detailTouchX===null||!e.changedTouches.length)return;var delta=e.changedTouches[0].clientX-state.detailTouchX;state.detailTouchX=null;if(Math.abs(delta)>45)moveDetailSlide(delta>0?-1:1)},{passive:true});$("mediaCalendar").addEventListener("dragstart",function(e){var event=e.target.closest('.calendarEvent[draggable="true"]');if(!event)return;state.draggedKey=event.dataset.openMedia;event.classList.add("isDragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",state.draggedKey)});$("mediaCalendar").addEventListener("dragover",function(e){var day=e.target.closest("[data-calendar-date]");if(!day||!state.draggedKey)return;e.preventDefault();e.dataTransfer.dropEffect="move";document.querySelectorAll(".calendarDay.isDropTarget").forEach(function(x){x.classList.remove("isDropTarget")});day.classList.add("isDropTarget")});$("mediaCalendar").addEventListener("drop",function(e){var day=e.target.closest("[data-calendar-date]");if(!day)return;e.preventDefault();day.classList.remove("isDropTarget");var key=state.draggedKey||e.dataTransfer.getData("text/plain");state.draggedKey="";rescheduleItem(key,day.dataset.calendarDate)});$("mediaCalendar").addEventListener("dragend",function(e){state.draggedKey="";e.target.classList.remove("isDragging");document.querySelectorAll(".calendarDay.isDropTarget").forEach(function(x){x.classList.remove("isDropTarget")})});document.addEventListener("click",function(e){var target=e.target.closest("[data-open-media]");if(target){e.preventDefault();openDetail(target.dataset.openMedia)}});document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$("mediaDetailBackdrop").hidden)closeDetail();else closeAdd()}else if(!$("mediaDetailBackdrop").hidden&&state.selected&&state.selected.type==="carousel"&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();moveDetailSlide(e.key==="ArrowLeft"?-1:1)}})}
   function bindAnalyticsControls(){$("analyticsPlatform").onchange=function(e){state.analyticsFilters.platform=e.target.value;renderAnalyticsDashboard()};$("analyticsContentType").onchange=function(e){state.analyticsFilters.contentType=e.target.value;renderAnalyticsDashboard()};$("analyticsMetric").onchange=function(e){state.analyticsFilters.metric=e.target.value;renderAnalyticsDashboard()};$("exportAnalytics").onclick=exportAnalyticsCsv}
