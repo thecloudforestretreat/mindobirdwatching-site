@@ -35,10 +35,12 @@ const reels = [
 const insights = {
   configured: true,
   post_results: [
-    { content_id: "CAR-CHOCO", type: "carousel", platform: "Instagram", reach: 125, result_metric: "Reach" },
-    { content_id: "reel-1", type: "reel", platform: "Instagram", reach: 250, result_metric: "Reach" },
+    { content_id: "CAR-CHOCO", type: "carousel", platform: "Instagram", reach: 125, saves: 11, shares: 2, result_metric: "Reach" },
+    { content_id: "reel-1", type: "reel", platform: "Instagram", reach: 250, saves: 3, shares: 1, result_metric: "Reach" },
     { content_id: "reel-2", type: "reel", platform: "Instagram", reach: 900, result_metric: "Reach" },
-    { content_id: "reel-1", type: "reel", platform: "YouTube", views: 450, result_metric: "Views", normalized_7d_total: 180 }
+    { content_id: "CAR-CHOCO", type: "carousel", platform: "Facebook", reach: 100, views: 420, engagements: 8, shares: 2, result_metric: "Unique viewers" },
+    { content_id: "reel-1", type: "reel", platform: "Facebook", reach: 0, views: 0, engagements: 16, shares: 5, visibility_available: false },
+    { content_id: "reel-1", type: "reel", platform: "YouTube", views: 450, likes: 10, result_metric: "Views", normalized_7d_total: 180 }
   ]
 };
 
@@ -104,18 +106,32 @@ async function run() {
       assert.match(await picks.locator("article").last().innerText(), /Chocó Toucan in Mindo.*250 Instagram reach/s);
       assert.doesNotMatch(await picks.innerText(), /Cloud forest tour/);
       assert.match(await basis.textContent(), /Analytics coverage: last 28 days/);
+      assert.equal(await reel.locator(".publishedPlatformMetric").count(), 3);
+      assert.match(await reel.locator('.publishedPlatformMetric[data-platform="instagram"]').innerText(), /250 reach.*3 saves.*1 shares/s);
+      assert.match(await reel.locator('.publishedPlatformMetric[data-platform="facebook"]').innerText(), /16 engagements.*5 shares/s);
+      assert.doesNotMatch(await reel.locator('.publishedPlatformMetric[data-platform="facebook"]').innerText(), /0 media views/);
       assert.deepEqual(insightRequests, [
         { period: "90d", wideReportFinished: false },
         { period: "28d", wideReportFinished: true }
       ]);
       await page.locator("#publishedSearchSort").selectOption("performance");
       assert.deepEqual(await titles.allTextContents(), ["Cloud forest tour", "Chocó Toucan in Mindo", "From feathers to frame"]);
+      await page.locator("#publishedSearchPlatform").selectOption("instagram-saves");
+      assert.equal(await titles.first().textContent(), "From feathers to frame");
+      await page.locator("#publishedSearchPlatform").selectOption("facebook");
+      await basis.getByText(/1 of 3 with Facebook media views/).waitFor();
+      assert.equal(await titles.first().textContent(), "From feathers to frame");
+      assert.match(await page.locator(".publishedResult").first().locator('.publishedPlatformMetric[data-platform="facebook"]').innerText(), /420 media views.*100 unique viewers/s);
+      await page.locator("#publishedSearchPlatform").selectOption("facebook-engagements");
+      await basis.getByText(/2 of 3 with Facebook engagements/).waitFor();
+      assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
       await page.locator("#publishedSearchPlatform").selectOption("youtube");
       assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
-      assert.equal(await reel.locator(".publishedMetric").textContent(), "450 YouTube views");
+      assert.equal(await reel.locator(".publishedMetric.isSelected").textContent(), "450 views");
       await page.locator("#publishedSearchWindow").selectOption("7d");
-      assert.equal(await reel.locator(".publishedMetric").textContent(), "180 YouTube views");
-      await basis.getByText(/1 of 3 with YouTube views.*First 7 days/).waitFor();
+      assert.equal(await reel.locator(".publishedMetric.isSelected").textContent(), "180 views · first 7 days");
+      assert.equal(await reel.locator('[data-platform="instagram"] .publishedMetric').first().textContent(), "250 reach");
+      await basis.getByText(/1 of 3 with YouTube views.*first 7 days/).waitFor();
       const copy = page.getByRole("button", { name: "Copy YouTube link" });
       await copy.click();
       await page.locator("#publishedSearchCopyStatus").getByText("YouTube link copied.").waitFor();
