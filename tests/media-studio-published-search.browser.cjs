@@ -29,7 +29,8 @@ const reels = [
     youtube_url: "https://example.com/watch?v=kJ1Ujca8rUY"
   },
   ...Array.from({ length: 13 }, (_, i) => ({
-    ...date, post_id: "reel-history-" + i, activity_name: "Hummingbird tour " + i, instagram_post_id: "historical-" + i
+    ...date, post_id: "reel-history-" + i, activity_name: "Hummingbird tour " + i, instagram_post_id: "historical-" + i,
+    youtube_post_id: i < 2 ? "kJ1Ujca8rUY" : ""
   }))
 ];
 const insights = {
@@ -40,7 +41,9 @@ const insights = {
     { content_id: "reel-2", type: "reel", platform: "Instagram", reach: 900, result_metric: "Reach" },
     { content_id: "CAR-CHOCO", type: "carousel", platform: "Facebook", reach: 100, views: 420, engagements: 8, shares: 2, result_metric: "Unique viewers" },
     { content_id: "reel-1", type: "reel", platform: "Facebook", reach: 0, views: 0, engagements: 16, shares: 5, visibility_available: false },
-    { content_id: "reel-1", type: "reel", platform: "YouTube", views: 450, likes: 10, result_metric: "Views", normalized_7d_total: 180 }
+    { content_id: "reel-1", type: "reel", platform: "YouTube", views: 450, likes: 10, result_metric: "Views", normalized_7d_total: 180 },
+    { content_id: "reel-history-0", type: "reel", platform: "Instagram", reach: 100, result_metric: "Reach" },
+    { content_id: "reel-history-1", type: "reel", platform: "Instagram", reach: 150, result_metric: "Reach" }
   ]
 };
 
@@ -102,10 +105,15 @@ async function run() {
       const basis = page.locator("#publishedSearchBasis");
       await basis.getByText(/3 of 3 with Instagram reach/).waitFor();
       const picks = page.locator("#publishedSearchPicks");
-      assert.equal(await picks.locator("article").count(), 2);
-      assert.match(await picks.locator("article").last().innerText(), /Chocó Toucan in Mindo.*250 Instagram reach/s);
+      assert.equal(await picks.locator("article").count(), 1);
+      assert.match(await picks.innerText(), /Best to send.*Chocó Toucan in Mindo.*subject appears early/s);
       assert.doesNotMatch(await picks.innerText(), /Cloud forest tour/);
       assert.match(await basis.textContent(), /Analytics coverage: last 28 days/);
+      assert.equal(await reel.locator(".publishedResultScore").textContent(), "250 Instagram reach");
+      assert.equal(await reel.locator(".publishedResultDetails").getAttribute("open"), null);
+      assert.equal(await reel.locator(".publishedPlatformMetrics").isVisible(), false);
+      await reel.getByText("Performance details", { exact: true }).click();
+      assert.equal(await reel.locator(".publishedPlatformMetrics").isVisible(), true);
       assert.equal(await reel.locator(".publishedPlatformMetric").count(), 3);
       assert.match(await reel.locator('.publishedPlatformMetric[data-platform="instagram"]').innerText(), /250 reach.*3 saves.*1 shares/s);
       assert.match(await reel.locator('.publishedPlatformMetric[data-platform="facebook"]').innerText(), /16 engagements.*5 shares/s);
@@ -121,25 +129,28 @@ async function run() {
       await page.locator("#publishedSearchPlatform").selectOption("facebook");
       await basis.getByText(/1 of 3 with Facebook media views/).waitFor();
       assert.equal(await titles.first().textContent(), "From feathers to frame");
+      await page.locator(".publishedResult").first().getByText("Performance details", { exact: true }).click();
       assert.match(await page.locator(".publishedResult").first().locator('.publishedPlatformMetric[data-platform="facebook"]').innerText(), /420 media views.*100 unique viewers/s);
       await page.locator("#publishedSearchPlatform").selectOption("facebook-engagements");
       await basis.getByText(/2 of 3 with Facebook engagements/).waitFor();
       assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
       await page.locator("#publishedSearchPlatform").selectOption("youtube");
       assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
+      assert.equal(await reel.locator(".publishedResultScore").textContent(), "450 YouTube views");
       assert.equal(await reel.locator(".publishedMetric.isSelected").textContent(), "450 views");
       await page.locator("#publishedSearchWindow").selectOption("7d");
       assert.equal(await reel.locator(".publishedMetric.isSelected").textContent(), "180 views · first 7 days");
       assert.equal(await reel.locator('[data-platform="instagram"] .publishedMetric').first().textContent(), "250 reach");
       await basis.getByText(/1 of 3 with YouTube views.*first 7 days/).waitFor();
       const copy = page.getByRole("button", { name: "Copy YouTube link" });
-      await copy.click();
+      await picks.getByRole("button", { name: "Copy YouTube link" }).click();
       await page.locator("#publishedSearchCopyStatus").getByText("YouTube link copied.").waitFor();
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
 
       const type = page.getByLabel("Media type", { exact: true });
       await type.selectOption("carousel");
       assert.deepEqual(await titles.allTextContents(), ["From feathers to frame"]);
+      assert.equal(await picks.getByRole("button", { name: "Preview slides" }).count(), 1);
       const slides = page.getByRole("button", { name: "Preview", exact: true });
       await slides.click();
       const dialog = page.getByRole("dialog", { name: "From feathers to frame" });
@@ -167,6 +178,8 @@ async function run() {
       assert.equal(await copy.count(), 0);
       await search.fill("hummingbird tour");
       await status.getByText("Showing 12 of 13 published matches.").waitFor();
+      await page.locator("#publishedSearchPlatform").selectOption("instagram");
+      assert.match(await picks.innerText(), /Hummingbird tour 1.*Leads 2 comparable matches with 150 Instagram reach/s);
       await page.getByRole("button", { name: "Show more results" }).click();
       assert.equal(await titles.count(), 13);
       await search.fill("no match");
