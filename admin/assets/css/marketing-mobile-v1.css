@@ -9,6 +9,29 @@ body[data-admin-layout="marketing"] .shell{
 html,body{max-width:100%;overflow-x:hidden}
 .hero,.panel,.sectionHead,.dashboard,.historyColumns,.historyColumn{min-width:0;max-width:100%}
 .tableWrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}
+.tableWrap[data-scrollable]::after{content:"Scroll for more columns";position:sticky;left:0;display:block;width:max-content;margin-top:7px;color:var(--muted);font-size:.75rem}
+.tableWrap:focus-visible,.reportDisclosure summary:focus-visible,.reportDetail summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.reportDisclosure{scroll-margin-top:110px}
+.reportDisclosure>summary,.reportDetail>summary{cursor:pointer;color:var(--green);font-weight:750}
+.reportDisclosure>summary>span{margin-left:3px}
+.reportDisclosure>summary small{float:right;color:var(--muted);font-size:.78rem;font-weight:500}
+.reportDetail{margin-top:10px;border:1px solid var(--line);border-radius:11px;padding:0 12px;background:rgba(255,255,255,.55)}
+.reportDetail>summary{padding:10px 0;min-height:42px}
+.reportDetail[open]{padding-bottom:12px}
+.reportDetail[open]>summary{margin-bottom:10px;border-bottom:1px solid var(--line)}
+.reportDetail .dashboard,.reportDetail .overviewGrid{margin:12px 0 0}
+.reportPair,.campaignComparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.reportInset{min-width:0;padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.reportInset h2{margin:0;font-size:1.05rem}
+.reportMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:10px 0 0}
+.reportMetrics dt,.reportNote{font-size:.82rem;color:var(--muted)}
+.reportMetrics dd{margin:3px 0 0;color:var(--green);font-size:1.26rem;font-weight:800}
+.reportNote{margin:10px 0;line-height:1.5}
+.campaignActivity .panelHeader{margin-bottom:4px;align-items:center;flex-wrap:wrap}
+.campaignActivity .panelHeader>select{width:auto;max-width:100%}
+.campaignActivity .trend{margin-top:4px}
+.campaignBins{gap:1px}
+.campaignBins .progressBar{width:60%;min-width:0}
 
 @media(max-width:900px){
   .historyColumns{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:start!important}
@@ -19,6 +42,8 @@ html,body{max-width:100%;overflow-x:hidden}
 
 @media(max-width:760px){
   body[data-admin-layout="marketing"] .shell{width:calc(100% - 16px)}
+  .reportDisclosure>summary small{float:none;display:block;margin:3px 0 0 16px}
+  .reportPair,.campaignComparison{grid-template-columns:1fr}
 }
 
 @media(max-width:620px){
@@ -66,7 +91,6 @@ html,body{max-width:100%;overflow-x:hidden}
   .currentInquiryTable{min-width:640px}
   .table th,.table td{padding:10px 8px;line-height:1.4}
   .table th{font-size:10px}
-  .tableWrap::after{content:"Swipe sideways for more columns";position:sticky;left:0;display:block;width:max-content;margin-top:8px;color:var(--muted);font-size:10px;font-weight:850}
 
   .crmPulse{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .pulseCard span{min-height:0!important}

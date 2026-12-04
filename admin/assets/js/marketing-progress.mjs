@@ -256,3 +256,29 @@ document.addEventListener('mbw:marketing-progress', event => {
   updateTrend(report);
   updateOpportunities(report);
 });
+
+const dashboard = chart.closest('main');
+let scrollCheck;
+function updateScrollableTables() {
+  cancelAnimationFrame(scrollCheck);
+  scrollCheck = requestAnimationFrame(() => {
+    dashboard.querySelectorAll('.tableWrap').forEach(wrapper => {
+      const wide = wrapper.clientWidth > 0 && wrapper.scrollWidth > wrapper.clientWidth + 1;
+      wrapper.toggleAttribute('data-scrollable', wide);
+      if (wide) {
+        const title = wrapper.querySelector('caption')?.textContent ||
+          wrapper.closest('article, section')?.querySelector('h2, h3')?.textContent || 'Report table';
+        wrapper.setAttribute('role', 'region');
+        wrapper.setAttribute('aria-label', title.trim());
+        wrapper.tabIndex = 0;
+      } else {
+        wrapper.removeAttribute('role');
+        wrapper.removeAttribute('aria-label');
+        wrapper.removeAttribute('tabindex');
+      }
+    });
+  });
+}
+new MutationObserver(updateScrollableTables).observe(dashboard, { subtree: true, childList: true });
+dashboard.addEventListener('toggle', updateScrollableTables, true);
+window.addEventListener('resize', updateScrollableTables);

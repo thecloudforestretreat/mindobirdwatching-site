@@ -104,9 +104,9 @@ function table(title, columns, rows) {
 }
 
 function activityDetails(data, selectedSource) {
-  const details = node('details', null, 'journeyDetails');
-  details.append(node('summary', 'Source, placement, and activity detail'));
-  const tables = node('div', null, 'journeyTables');
+  const sources = node('details', null, 'journeyDetails');
+  sources.append(node('summary', 'Sources and contact placement'));
+  const sourceTables = node('div', null, 'journeyTables');
   const sourceTable = table('First source', ['Source', 'Medium', 'Sessions'], []);
   const updateSources = () => {
     const touch = selectedSource.value;
@@ -115,17 +115,22 @@ function activityDetails(data, selectedSource) {
   };
   selectedSource.addEventListener('change', updateSources);
   updateSources();
-  tables.append(sourceTable);
-  tables.append(table('Contact actions by placement', ['Channel', 'Placement', 'Actions'],
+  sourceTables.append(sourceTable);
+  sourceTables.append(table('Contact actions by placement', ['Channel', 'Placement', 'Actions'],
     data.contacts.slice().sort((a, b) => Number(b.count) - Number(a.count))
       .map(row => [label(row.channel), label(row.placement), number.format(row.count)])));
-  tables.append(table('Page activity', ['Event', 'Page type', 'Language', 'Detail', 'Count'],
+  sources.append(sourceTables);
+
+  const activity = node('details', null, 'journeyDetails');
+  activity.append(node('summary', 'Page activity and Stripe matches'));
+  const activityTables = node('div', null, 'journeyTables');
+  activityTables.append(table('Page activity', ['Event', 'Page type', 'Language', 'Detail', 'Count'],
     data.journey.map(row => [label(row.name), label(row.category), row.language.toUpperCase(),
       typeof row.detail === 'number' ? `${row.detail}%` : row.detail ? label(row.detail) : '—', number.format(row.count)])));
-  tables.append(table('Matched Stripe outcomes by source', ['Outcome', 'Source', 'Count'],
+  activityTables.append(table('Matched Stripe outcomes by source', ['Outcome', 'Source', 'Count'],
     data.outcomes.map(row => [label(row.name), label(row.source), number.format(row.count)])));
-  details.append(tables);
-  return details;
+  activity.append(activityTables);
+  return [sources, activity];
 }
 
 export function renderJourney(root, data, selection) {
@@ -184,7 +189,7 @@ export function renderJourney(root, data, selection) {
   summaries.append(acquisition, contacts);
   const since = data.journey_since;
   const coverage = node('p', since ? `Page, scroll, and booking-click data available from ${date.format(new Date(since))}.` : 'Page and booking-click tracking has no recorded events yet.', 'journeyNote');
-  content.replaceChildren(metrics, summaries, outcome, coverage, activityDetails(data, touch));
+  content.replaceChildren(metrics, summaries, outcome, coverage, ...activityDetails(data, touch));
 
   const { start, end } = selection;
   const boundary = day => date.format(new Date(`${day}T12:00:00Z`));
