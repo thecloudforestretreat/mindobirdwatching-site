@@ -262,23 +262,78 @@
     return /^[A-Za-z0-9_-]{11}$/.test(savedId) ? "https://www.youtube.com/watch?v=" + savedId : "";
   }
 
-  function performanceByMedia(platform, firstWeek) {
-    var scores = new Map();
-    var metric = platform === "youtube" ? "views" : "reach";
+  var searchMeasures = {
+    instagram: ["instagram", "reach", "Instagram reach"],
+    "instagram-saves": ["instagram", "saves", "Instagram saves"],
+    "instagram-shares": ["instagram", "shares", "Instagram shares"],
+    facebook: ["facebook", "views", "Facebook media views"],
+    "facebook-viewers": ["facebook", "reach", "Facebook unique viewers"],
+    "facebook-engagements": ["facebook", "engagements", "Facebook engagements"],
+    "facebook-shares": ["facebook", "shares", "Facebook shares"],
+    youtube: ["youtube", "views", "YouTube views"],
+    "youtube-likes": ["youtube", "likes", "YouTube likes"]
+  };
+  var searchPlatforms = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
+
+  function performanceByMedia() {
+    var posts = new Map();
     for (var post of publishedSearch.insights?.post_results || []) {
-      if ((post.cohort || "current") !== "current" || clean(post.platform).toLowerCase() !== platform || clean(post.result_metric).toLowerCase() !== metric) continue;
-      var value = firstWeek ? post.normalized_7d_total : post[metric] ?? post.result;
-      if (value == null || value === "" || !Number.isFinite(Number(value)) || Number(value) < 0 || post.visibility_available === false) continue;
-      scores.set(clean(post.type).toLowerCase() + ":" + clean(post.content_id), Number(value));
+      var platform = clean(post.platform).toLowerCase();
+      if ((post.cohort || "current") !== "current" || !Object.hasOwn(searchPlatforms, platform)) continue;
+      var key = clean(post.type).toLowerCase() + ":" + clean(post.content_id);
+      if (!posts.has(key)) posts.set(key, {});
+      posts.get(key)[platform] = post;
     }
-    return scores;
+    return posts;
+  }
+
+  function publishedMetricValue(post, field, firstWeek) {
+    if (!post) return null;
+    var value = firstWeek ? post.normalized_7d_total : post[field];
+    if (value == null || value === "" || !Number.isFinite(Number(value)) || Number(value) < 0) return null;
+    if (field === "views" || field === "reach") {
+      if (post.visibility_available === false) return null;
+      // Meta can return zero when a visibility metric is unavailable.
+      if (Number(value) === 0 && clean(post.platform).toLowerCase() !== "youtube") return null;
+    }
+    return Number(value);
+  }
+
+  function publishedMetricsHtml(item, posts, selectedPlatform, selectedField, firstWeek) {
+    if (!publishedSearch.insights?.configured) return "";
+    var definitions = {
+      instagram: [["reach", "reach"], ["saves", "saves"], ["shares", "shares"]],
+      facebook: [["views", "media views"], ["reach", "unique viewers"], ["engagements", "engagements"], ["shares", "shares"]],
+      youtube: [["views", "views"], ["likes", "likes"]]
+    };
+    var cards = Object.keys(definitions).map(function(platform) {
+      var post = posts?.[platform];
+      var platformName = searchPlatforms[platform];
+      if (!post && !item.platforms.includes(platformName) && !(platform === "youtube" && shareableYoutubeUrl(item))) return "";
+      var selected = platform === selectedPlatform;
+      var values = definitions[platform].map(function(metric) {
+        var field = metric[0], label = metric[1];
+        var week = selected && firstWeek && field === selectedField;
+        var value = publishedMetricValue(post, field, week);
+        if (value == null) return "";
+        return '<span class="publishedMetric' + (selected && field === selectedField ? ' isSelected' : '') +
+          '"><b>' + value.toLocaleString("en-US") + '</b> ' + esc(label + (week ? " · first 7 days" : "")) + '</span>';
+      }).filter(Boolean);
+      if (selected && publishedMetricValue(post, selectedField, firstWeek) == null && values.length) {
+        values.push('<small class="publishedMetricMissing">Comparison metric unavailable</small>');
+      }
+      return '<div class="publishedPlatformMetric" data-platform="' + platform + '"><strong>' +
+        platformLogo(platform) + esc(platformName) + '</strong><div>' +
+        (values.join("") || '<small class="publishedMetricMissing">No reported metrics</small>') + '</div></div>';
+    }).join("");
+    return cards ? '<div class="publishedPlatformMetrics" aria-label="Platform performance">' + cards + '</div>' : "";
   }
 
   function publishedItemTitle(item) {
     return item.type === "reel" ? clean(item.raw?.youtube_title) || item.title : item.title;
   }
 
-  function publishedResultHtml(item, score, metricLabel) {
+  function publishedResultHtml(item, posts, platform, field, firstWeek) {
     var carousel = item.type === "carousel";
     var key = esc(item.type + ":" + item.id);
     var youtube = shareableYoutubeUrl(item);
@@ -293,8 +348,7 @@
       '<span>' + (carousel ? "📸" : "🎥") + '</span>' +
       (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="lazy">' : '') +
       '</div><div class="publishedResultText"><h3>' + esc(title) + '</h3><small>' + esc(label + date) +
-      '</small>' + (score != null ? '<span class="publishedMetric"><b>' + score.toLocaleString("en-US") + '</b> ' + esc(metricLabel) + '</span>' :
-        publishedSearch.insights?.configured ? '<small class="publishedMetricMissing">No data for this measure</small>' : '') +
+      '</small>' + publishedMetricsHtml(item, posts, platform, field, firstWeek) +
       '</div><div class="publishedResultActions"><button class="button buttonGhost" type="button" data-preview-published="' + key + '">Preview</button>' +
       (youtube ? '<button class="button buttonPrimary" type="button" title="Copy YouTube link" aria-label="Copy YouTube link" data-copy-published="' + key + '">YouTube</button>' : '') +
       '</div></article>';
@@ -309,20 +363,22 @@
   function renderPublishedSearch() {
     var query = normalizeSearchText($("publishedSearchQuery").value);
     var type = $("publishedSearchType").value;
-    var platform = $("publishedSearchPlatform").value;
+    var measure = $("publishedSearchPlatform").value;
+    var [platform, field, metricLabel] = searchMeasures[measure] || searchMeasures.instagram;
     var windowSelector = $("publishedSearchWindow");
-    windowSelector.options[1].disabled = platform !== "youtube";
+    windowSelector.options[1].disabled = measure !== "youtube";
     if (windowSelector.options[1].disabled) windowSelector.value = "lifetime";
     var firstWeek = windowSelector.value === "7d";
     var byPerformance = $("publishedSearchSort").value === "performance";
     $("publishedSearchResults").hidden = !query;
     if (!query) return;
-    var scores = performanceByMedia(platform, firstWeek);
-    var metricLabel = platform === "youtube" ? "YouTube views" : "Instagram reach";
+    var posts = performanceByMedia();
     var matches = state.items.filter(function(item) {
       return item.status === "published" && (type === "all" || type === item.type);
     }).map(function(item) {
-      return { item: item, rank: searchMatchRank(item, query), score: scores.get(item.type + ":" + item.id) };
+      var reports = posts.get(item.type + ":" + item.id);
+      return { item: item, reports: reports, rank: searchMatchRank(item, query),
+        score: publishedMetricValue(reports?.[platform], field, firstWeek) };
     }).filter(function(match) {
       return match.rank >= 0;
     }).sort(function(a, b) {
@@ -349,10 +405,10 @@
     $("publishedSearchBasis").textContent = !publishedSearch.insights || (publishedSearch.fallbackLoading && !publishedSearch.insights.configured) ? "Loading performance data…" :
       !publishedSearch.insights.configured ? "Performance data is unavailable." :
       measured + " of " + count + " with " + metricLabel + " · " +
-        (firstWeek ? "First 7 days after publication" : "Lifetime totals favor posts that have had more time") +
+        (firstWeek ? "YouTube views from the first 7 days; other figures are lifetime totals" : "Lifetime totals favor posts that have had more time") +
         " · Analytics coverage: last " + (publishedSearch.insightsPeriod === "90d" ? "90" : "28") + " days.";
     $("publishedSearchList").innerHTML = matches.slice(0, publishedSearch.limit).map(function(match) {
-      return publishedResultHtml(match.item, match.score, metricLabel);
+      return publishedResultHtml(match.item, match.reports, platform, field, firstWeek);
     }).join("");
     $("publishedSearchMore").hidden = count <= publishedSearch.limit;
   }
