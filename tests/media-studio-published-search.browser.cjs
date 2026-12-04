@@ -49,14 +49,22 @@ async function run() {
       const context = await browser.newContext({ viewport: { width, height: 900 }, acceptDownloads: true });
       await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost:4173" });
       let carouselOffline = false;
+      let wideReportFinished = false;
+      const insightRequests = [];
       await context.route("**/*", async (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname === "/api/admin/reels") return route.fulfill({ json: { reels } });
         if (pathname === "/api/admin/carousels") return route.fulfill(carouselOffline ?
           { status: 503, json: { ok: false } } : { json: { carousels: [carousel] } });
         if (pathname === "/api/admin/media-insights") {
-          return route.fulfill({ json: new URL(route.request().url()).searchParams.get("period") === "90d" ?
-            { configured: false } : insights });
+          const period = new URL(route.request().url()).searchParams.get("period");
+          insightRequests.push({ period, wideReportFinished });
+          if (period === "90d") {
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            wideReportFinished = true;
+            return route.fulfill({ json: { configured: false } });
+          }
+          return route.fulfill({ json: insights });
         }
         if (new URL(route.request().url()).hostname === "i.ytimg.com") return route.fulfill({ contentType: "image/png", body: png });
         if (/^\/slide-[12]\.png$/.test(pathname)) return route.fulfill({ contentType: "image/png", body: png });
@@ -90,6 +98,10 @@ async function run() {
       const basis = page.locator("#publishedSearchBasis");
       await basis.getByText(/2 of 3 with Instagram reach/).waitFor();
       assert.match(await basis.textContent(), /Analytics coverage: last 28 days/);
+      assert.deepEqual(insightRequests, [
+        { period: "90d", wideReportFinished: false },
+        { period: "28d", wideReportFinished: true }
+      ]);
       await page.locator("#publishedSearchSort").selectOption("performance");
       assert.deepEqual(await titles.allTextContents(), ["Cloud forest tour", "From feathers to frame", "Chocó Toucan in Mindo"]);
       await page.locator("#publishedSearchPlatform").selectOption("youtube");

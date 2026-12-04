@@ -33,7 +33,29 @@
   function normalizeCarousel(row){var imgs=images(row),records=imgs.map(function(image,index){return{url:imageUrl(image),name:imageName(image,index)}}).filter(function(image){return image.url}),slides=records.map(function(image){return image.url}),cover=slides[0],status=carouselStatus(row);return{type:"carousel",id:clean(row.carousel_id||row.row_number),title:clean(row.carousel_title||row.featured_birds||"Untitled carousel"),description:clean(row.caption||row.carousel_description),date:toDate(row.scheduled_date),time:timeLabel(row.scheduled_time),status:status,statusLabel:statusLabel(status),cover:cover,slides:slides,slideNames:records.map(function(image){return image.name}),platforms:[truthy(row.post_to_instagram)||row.instagram_post_id?"Instagram":"",truthy(row.post_to_facebook)||row.facebook_post_id?"Facebook":""].filter(Boolean),href:"/media/carousels/",liveLinks:[link("Instagram",row.instagram_permalink||row.instagram_url),link("Facebook",row.facebook_permalink||row.facebook_url)].filter(Boolean),copyPackages:[copyPackage("Instagram",row.caption,row.instagram_hashtags),copyPackage("Facebook",row.facebook_caption||row.caption,row.facebook_hashtags||row.instagram_hashtags),copyPackage("Reddit",row.reddit_caption,row.reddit_hashtags,row.reddit_title)].filter(Boolean),tags:tagValues(row),raw:row}}
   function normalizeReel(row){var status=reelStatus(row),ytId=youtubeId(row);return{type:"reel",id:clean(row.reel_id||row.post_id||row.row_number),title:clean(row.activity_name||row.youtube_title||row.reel_description||"Untitled reel"),description:clean(row.instagram_caption_final||row.reel_description),date:toDate(row.scheduled_date),time:timeLabel(row.scheduled_time),status:status,statusLabel:statusLabel(status),cover:clean(row.video_url),youtubeId:ytId,platforms:[truthy(row.post_to_instagram)||row.instagram_post_id?"Instagram":"",truthy(row.post_to_facebook)||row.facebook_post_id?"Facebook":"",truthy(row.post_on_youtube)||row.youtube_post_id?"YouTube":""].filter(Boolean),href:"/media/reels/",liveLinks:[link("Instagram",row.instagram_permalink||row.instagram_url),link("Facebook",row.facebook_permalink||row.facebook_url),link("YouTube",youtubeUrl(row))].filter(Boolean),copyPackages:[copyPackage("Instagram / Facebook",row.instagram_caption_final,row.instagram_hashtags),copyPackage("YouTube",row.youtube_description,row.youtube_hashtags,row.youtube_title),copyPackage("TikTok",row.tiktok_caption,row.tiktok_hashtags||row.tiktok_additional_hashtags),copyPackage("X",row.x_caption,row.x_hashtags)].filter(Boolean),tags:tagValues(row),raw:row}}
   async function fetchJson(url){var controller=new AbortController(),timer=setTimeout(function(){controller.abort()},20000);try{var response=await fetch(url,{cache:"no-store",signal:controller.signal}),data=await response.json();if(!response.ok||data.ok===false)throw new Error(data.message||"Unable to load data.");return data}finally{clearTimeout(timer)}}
-  async function fetchInsights(period){var controller=new AbortController(),timer=setTimeout(function(){controller.abort()},50000);try{var response=await fetch(INSIGHTS_API+"?period="+encodeURIComponent(period),{cache:"no-store",signal:controller.signal}),data=await response.json();if(!response.ok||data.ok===false)throw new Error(data.message||"Unable to load analytics.");return data}finally{clearTimeout(timer)}}
+  var insightsRequests = new Map();
+  function fetchInsights(period) {
+    if (insightsRequests.has(period)) return insightsRequests.get(period);
+    var request = (async function() {
+      var controller = new AbortController(), timer = setTimeout(function(){ controller.abort(); }, 50000);
+      try {
+        var response = await fetch(INSIGHTS_API + "?period=" + encodeURIComponent(period), { cache: "no-store", signal: controller.signal });
+        var data = await response.json();
+        if (!response.ok || data.ok === false) throw new Error(data.message || "Unable to load analytics.");
+        if (period === "28d" && data.configured && publishedSearch.insightsPeriod !== "90d") {
+          publishedSearch.insights = data;
+          publishedSearch.insightsPeriod = "28d";
+          renderPublishedSearch();
+        }
+        return data;
+      } finally {
+        clearTimeout(timer);
+        insightsRequests.delete(period);
+      }
+    })();
+    insightsRequests.set(period, request);
+    return request;
+  }
   async function postJson(url,body){var controller=new AbortController(),timer=setTimeout(function(){controller.abort()},30000);try{var response=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal:controller.signal}),data=await response.json();if(!response.ok||data.ok===false)throw new Error(data.message||"Unable to save the schedule.");return data}finally{clearTimeout(timer)}}
   function demoItems(){return[
     {type:"carousel",id:"CAR-DEMO-01",title:"Crimson-rumped Toucanet",description:"Three-image bird study.",date:"2026-10-21",time:"5:25 PM",status:"review",statusLabel:"Needs review",cover:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_fill,g_auto,h_1350,w_1080,q_auto/sample.jpg",slides:["https://res.cloudinary.com/dd25hpdx3/image/upload/c_fill,g_auto,h_1350,w_1080,q_auto/sample.jpg","https://res.cloudinary.com/dd25hpdx3/image/upload/c_pad,b_rgb:f7f4e8,h_1350,w_1080,q_auto/sample.jpg","https://res.cloudinary.com/dd25hpdx3/image/upload/c_fill,g_south,h_1350,w_1080,q_auto/sample.jpg"],slideNames:["toucanet-portrait.jpg","toucanet-xray.jpg","toucanet-field-guide.jpg"],platforms:["Instagram","Facebook"],href:"/media/carousels/",liveLinks:[],tags:["Crimson-rumped Toucanet","Mindo","bird portrait"],copyPackages:[{platform:"Instagram",caption:"A closer look at a Crimson-rumped Toucanet in Mindo.",hashtags:"#mindobirdwatching #mindo #ecuador #Toucanet #BirdingEcuador"}]},
@@ -120,8 +142,11 @@
   function renderAnalytics(data){var platforms=data.platforms||{};state.analytics=data;renderAnalyticsDashboard();hydrateRedditPreviews(data);var rows=[platforms.instagram,platforms.facebook,platforms.youtube,platforms.reddit],connected=rows.filter(function(x){return x&&x.connected}).length,reasons=rows.map(function(x){return clean(x&&x.connection_reason)}).filter(Boolean),stale=Boolean(data.data_health&&data.data_health.stale),sync=clean(data.last_successful_sync_at||data.data_health&&data.data_health.last_successful_sync_at||data.updated_at),syncDate=sync?new Date(sync):null,syncLabel=syncDate&&!Number.isNaN(syncDate.getTime())?new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(syncDate)+" ET":"";$("analyticsNotice").dataset.tone=connected===4&&!stale?"ready":"setup";$("analyticsNotice").textContent=data.configured?(connected+" of 4 platforms connected"+(stale?" · Showing last successful data":reasons.length?" · Action required: reconnect Meta analytics":" · Historical coverage varies by platform")+(syncLabel?" · Last successful sync "+syncLabel:"")+" · Cross-platform visibility totals are never combined."):clean(data.message||"Organic social analytics are not configured yet.")}
   async function loadRecommendations(){
     var data;
+    publishedSearch.recommendationsPending = true;
+    publishedSearch.fallbackTried = false;
     try { data = demo ? demoInsights() : await fetchInsights("90d"); }
     catch { data = { configured: false, recommendations: { slots: [] } }; }
+    publishedSearch.recommendationsPending = false;
     renderRecommendations(data);
     if (data.configured) {
       publishedSearch.insights = data;
@@ -129,6 +154,7 @@
     } else if (!publishedSearch.insights?.configured && !publishedSearch.fallbackLoading) {
       publishedSearch.insights = data;
     }
+    loadPublishedSearchInsights();
     renderPublishedSearch();
   }
   async function loadAnalytics(){loadKeywordTrends();var period=$("analyticsPeriod").value;$("analyticsNotice").textContent="Checking analytics connections…";if(demo){var demoData=demoInsights();demoData.data_health.measurement={fair_comparison_window:"first-7-day totals",qualified_recommendation_samples:18};demoData.recommendations={configured:true,timezone:"America/New_York",sample_size:18,source:"Comparable first-7-day organic totals; minimum 5 posts per slot and 75% visibility coverage",slots:[{days:["Tuesday"],time:"7:00 AM",platform:"Instagram",score:88,basis:"7 posts with comparable first-7-day totals"},{days:["Wednesday"],time:"4:00 PM",platform:"Facebook",score:82,basis:"6 posts with comparable first-7-day totals"},{days:["Friday"],time:"9:00 AM",platform:"YouTube",score:79,basis:"5 posts with comparable first-7-day totals"}]};renderAnalytics(demoData);return}try{renderAnalytics(await fetchInsights(period))}catch(e){renderAnalytics({configured:false,message:"Analytics reporting is temporarily unavailable. Publishing is not affected.",platforms:{},recommendations:{slots:[]}})}}
@@ -174,10 +200,11 @@
   function copyLiveValue(button){var entry=state.selected&&state.selected.liveLinks&&state.selected.liveLinks[Number(button.dataset.copyLive)];if(!entry)return;copyText(clean(entry.url||entry),button,(entry.platform||"Live post")+" link")}
   function closeDetail(){$("mediaDetailBackdrop").hidden=true;document.body.style.overflow="";state.selected=null;state.detailTouchX=null;$("mediaDetailContent").replaceChildren();if(publishedSearch.opener){(publishedSearch.opener.isConnected?publishedSearch.opener:$("publishedSearchQuery")).focus();publishedSearch.opener=null}}
   async function rescheduleItem(key,newDate){var item=findItem(key),now=easternNow(),newTime=timeSort(item&&item.time);if(!item||item.status==="published")return;if(newDate<now.date||newDate===now.date&&newTime<=now.time){alert("Choose a future Eastern date and time.");return}if(newDate===item.date)return;var conflicts=state.items.filter(function(x){return x.id!==item.id&&x.date===newDate&&x.status!=="published"}).length,message="Move “"+item.title+"” to "+dateLabel(newDate)+" at "+(item.time||"its current time")+" ET?"+(conflicts?"\n\nThere "+(conflicts===1?"is 1 other post":"are "+conflicts+" other posts")+" scheduled that day.":"");if(!confirm(message))return;$("refreshStatus").textContent="Updating schedule…";try{if(!demo){var edits={scheduled_date:newDate,scheduled_time:newTime};await postJson(item.type==="reel"?REELS_API:CAROUSELS_API,{action:item.type==="reel"?"update_reel":"update_carousel",reel_id:item.type==="reel"?item.id:undefined,carousel_id:item.type==="carousel"?item.id:undefined,edits:edits})}item.date=newDate;if(item.raw)item.raw.scheduled_date=newDate;renderAll();$("refreshStatus").textContent="Moved to "+dateLabel(newDate)+" · "+(item.time||"current time")+" ET"}catch(error){$("refreshStatus").textContent="Schedule update failed: "+clean(error.message);alert("The schedule was not changed. "+clean(error.message))}}
-  var publishedSearch = { limit: 12, loaded: false, opener: null, insights: null, insightsPeriod: "", fallbackLoading: false, fallbackTried: false };
+  var publishedSearch = { limit: 12, loaded: false, opener: null, insights: null, insightsPeriod: "", recommendationsPending: true, fallbackLoading: false, fallbackTried: false };
 
   async function loadPublishedSearchInsights() {
-    if (demo || publishedSearch.insights?.configured || publishedSearch.fallbackTried ||
+    if (demo || publishedSearch.recommendationsPending || publishedSearch.insights?.configured ||
+        publishedSearch.fallbackLoading || publishedSearch.fallbackTried ||
         !normalizeSearchText($("publishedSearchQuery").value)) return;
     publishedSearch.fallbackTried = true;
     publishedSearch.fallbackLoading = true;
