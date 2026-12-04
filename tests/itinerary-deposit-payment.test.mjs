@@ -81,3 +81,31 @@ test('secure deposit is optional on a proposal and suppressed after payment', ()
     assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink }), '');
   }
 });
+
+test('pre-send review uses guest totals, accepts zero, and warns about repeated services', () => {
+  const c = {
+    billableGuestItems: (data, items) => items.filter(item => !item.guestDirect),
+    timelineGuestItems: (data, items) => items,
+    itineraryStage: data => data.itineraryStage,
+    itineraryDepositUrl: data => data.depositLink,
+    productDisplayName: item => item.name,
+  };
+  vm.createContext(c);
+  for (const name of ['groupTotal', 'totals', 'preSendReview']) vm.runInContext(source(name), c);
+  const birding = { name: 'Birding', date: '2027-01-26', quantity: 2, unitPrice: 75 };
+  const data = { itineraryStage: 'preliminary', depositLink: 'test', depositAmount: 100, items: [
+    birding, { ...birding, unitPrice: 0 }, { name: 'Hotel', guestDirect: true },
+  ] };
+  let result = c.preSendReview(data);
+  assert.equal(result.total, 150);
+  assert.equal(result.balance, 50);
+  assert.equal(result.errors.length, 0);
+  assert.match(result.warnings[0], /Birding/);
+  assert.equal(result.rows[0].time, '');
+  assert.equal(result.rows[2].amount, null);
+
+  result = c.preSendReview({ ...data, depositAmount: 500, items: [birding, { name: 'Night Walk', unitPrice: '' }] });
+  assert.match(result.errors[0], /Night Walk/);
+  assert.match(result.errors[1], /exceeds the balance/);
+  assert.equal(result.warnings.length, 0);
+});

@@ -171,6 +171,14 @@
     .toast.show{opacity:1;transform:translateY(0)}
     @media(max-width:1180px){.appGrid{grid-template-columns:1fr}.editorPanel{position:static;max-height:none}.previewWrap{max-height:none}}
     @media(max-width:720px){.shell{padding:10px}.pageCard{padding:12px;border-radius:14px}.two,.three{grid-template-columns:1fr}.actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.actions .buttonLink,.actions button{width:100%}.actions button{white-space:normal}.previewWrap{padding:8px}.guestPage{width:640px}.titleWrap p{display:none}h1{font-size:24px}.brandCard,.guestHeroCard,.contentCard,.dayBlock,.pricingCard,.guestNote,.nextStepsCard,.depositBox,.signatureCard{margin-left:10px;margin-right:10px}.paymentReceipt{grid-template-columns:1fr}}
+    #sendReview{width:min(620px,calc(100% - 2rem));max-height:85vh;overflow:auto;border:1px solid #b8cbb5;border-radius:16px;padding:22px;color:#122720}
+    #sendReview::backdrop{background:#15281e88}
+    #sendReview h2{margin-top:0}
+    #sendReview ul{padding-left:1.4em}
+    #sendReview li{margin:.35em 0}
+    #sendReview .reviewErrors{color:#8c2727}
+    #sendReview .reviewWarnings{color:#785200}
+    #sendReview .reviewActions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
   </style>
 <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928">
 </head>
@@ -445,6 +453,14 @@
     </section>
   </main>
 
+  <dialog id="sendReview" aria-labelledby="sendReviewTitle">
+    <h2 id="sendReviewTitle">Review before sharing</h2>
+    <div id="sendReviewDetails"></div>
+    <form method="dialog" class="reviewActions">
+      <button type="submit" value="edit" autofocus>Back to editing</button>
+      <button type="button" class="primary" id="sendReviewContinue">Continue</button>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="/assets/js/communication-library.js?v=20261106-custom-tour-images"></script>
@@ -2164,9 +2180,56 @@
         $('zelleEmailField').hidden = !$('offerZelle').checked;
         updateAll(false);
       });
-      $('downloadBtn').addEventListener('click',() => {
+      function preSendReview(data){
+        const billable = billableGuestItems(data,data.items);
+        const visible = new Set([...billable,...timelineGuestItems(data,data.items)]);
+        const errors = [];
+        const warnings = [];
+        const seen = new Set();
+        const duplicates = new Set();
+        const rows = data.items.filter(item => visible.has(item)).map(item => {
+          const name = productDisplayName(item,data.language) || 'Unnamed service';
+          const rate = item.unitPrice;
+          const charged = billable.includes(item);
+          const missingRate = charged && (rate == null || String(rate).trim() === '' || !Number.isFinite(Number(rate)) || Number(rate) < 0);
+          const date = item.date || '';
+          const key = JSON.stringify([date,String(item.productPreset !== 'Other' && item.productPreset || name).trim().toLowerCase()]);
+          if(seen.has(key)) duplicates.add(name);
+          seen.add(key);
+          if(missingRate) errors.push(`Enter the agreed rate for ${name}. Use 0 for a complimentary service.`);
+          return {name,date,time:item.startTime || '',amount:charged && !missingRate ? groupTotal([item]) : null};
+        });
+        if(!rows.length) errors.push('Add at least one service before sharing.');
+        if(duplicates.size) warnings.push(`Check repeated services on the same date: ${[...duplicates].join(', ')}.`);
+        const sum = totals(data);
+        const deposit = itineraryDepositUrl(data) ? (Number(data.depositAmount) === 500 ? 500 : 100) : 0;
+        if(!Number.isFinite(sum.total) || sum.total < 0) errors.push('Check the itinerary total and any price adjustment.');
+        if(deposit > sum.balance) errors.push('The payment button exceeds the balance. Choose a smaller deposit or remove the link.');
+        return {rows,errors,warnings,total:sum.total,received:sum.received,deposit,balance:Math.max(0,sum.balance-deposit)};
+      }
+      function reviewBeforeSharing(label, share){
         if(!requireDepositLink()) return;
         const data = getFormData();
+        const review = preSendReview(data);
+        const dialog = $('sendReview');
+        const list = (items,className) => items.length ? `<ul class="${className}">${items.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : '';
+        const services = review.rows.map(row => [row.date || 'Date to confirm',row.time ? formatTime(row.time,'en') : 'Flexible time',row.name,row.amount === null ? '' : money(row.amount)].filter(Boolean).join(' · '));
+        $('sendReviewDetails').innerHTML = `${list(services,'reviewServices')}
+          <p><strong>Itinerary total</strong> ${money(review.total)}<br>
+          <strong>Deposit button</strong> ${review.deposit ? money(review.deposit) : 'None'}<br>
+          ${review.received ? `<strong>Payment recorded</strong> ${money(review.received)}<br>` : ''}
+          <strong>${review.deposit ? 'Balance after deposit' : 'Remaining balance'}</strong> ${money(review.balance)}</p>
+          ${list(review.errors,'reviewErrors')}${list(review.warnings,'reviewWarnings')}`;
+        const continueButton = $('sendReviewContinue');
+        continueButton.textContent = label;
+        continueButton.disabled = review.errors.length > 0;
+        continueButton.onclick = () => {
+          dialog.close();
+          share(data);
+        };
+        dialog.showModal();
+      }
+      $('downloadBtn').addEventListener('click',() => reviewBeforeSharing('Download HTML',(data) => {
         if(!data.guestName) toast('Add the guest name before downloading.');
         const html = buildStandaloneHtml(data);
         const blob = new Blob([html],{type:'text/html;charset=utf-8'});
@@ -2180,15 +2243,13 @@
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url),1000);
         toast('Guest itinerary HTML downloaded.');
-      });
-      $('copyHtmlBtn').addEventListener('click',async() => {
-        if(!requireDepositLink()) return;
-        const html = buildEmailSafeHtml(getFormData());
+      }));
+      $('copyHtmlBtn').addEventListener('click',() => reviewBeforeSharing('Copy HTML',async(data) => {
+        const html = buildEmailSafeHtml(data);
         try{ await navigator.clipboard.writeText(html); toast('Email HTML copied.'); }
         catch(error){ prompt('Copy this email HTML:',html); }
-      });
-      $('copyRenderedBtn').addEventListener('click',() => {
-        if(!requireDepositLink()) return;
+      }));
+      $('copyRenderedBtn').addEventListener('click',() => reviewBeforeSharing('Copy rendered email',(data) => {
         const range = document.createRange();
         range.selectNodeContents($('guestPreview'));
         const selection = window.getSelection();
@@ -2201,18 +2262,17 @@
           toast('Select the preview and copy it manually.');
         }
         selection.removeAllRanges();
-      });
+      }));
       $('toggleHtmlBtn').addEventListener('click',() => {
         const output = $('htmlOutput');
         output.hidden = !output.hidden;
         $('toggleHtmlBtn').textContent = output.hidden ? 'Show HTML' : 'Hide HTML';
       });
-      $('copyWhatsAppBtn').addEventListener('click',async() => {
-        if(!requireDepositLink()) return;
-        const message = buildWhatsAppMessage(getFormData());
+      $('copyWhatsAppBtn').addEventListener('click',() => reviewBeforeSharing('Copy WhatsApp message',async(data) => {
+        const message = buildWhatsAppMessage(data);
         try{ await navigator.clipboard.writeText(message); toast('WhatsApp message copied.'); }
         catch(error){ prompt('Copy this WhatsApp message:',message); }
-      });
+      }));
       $('openWhatsAppBtn').addEventListener('click',() => {
         if(!requireDepositLink()) return;
         const data = getFormData();
