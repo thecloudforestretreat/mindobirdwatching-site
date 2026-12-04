@@ -36,6 +36,7 @@ const insights = {
   configured: true,
   post_results: [
     { content_id: "CAR-CHOCO", type: "carousel", platform: "Instagram", reach: 125, result_metric: "Reach" },
+    { content_id: "reel-1", type: "reel", platform: "Instagram", reach: 250, result_metric: "Reach" },
     { content_id: "reel-2", type: "reel", platform: "Instagram", reach: 900, result_metric: "Reach" },
     { content_id: "reel-1", type: "reel", platform: "YouTube", views: 450, result_metric: "Views", normalized_7d_total: 180 }
   ]
@@ -87,7 +88,8 @@ async function run() {
       assert.equal(await titles.last().textContent(), "Cloud forest tour");
       assert.equal(await page.getByRole("tab", { name: "Calendar" }).getAttribute("aria-selected"), "true");
       const reel = page.locator(".publishedResult").filter({ hasText: "Chocó Toucan in Mindo" });
-      assert.equal(await reel.locator("img").getAttribute("src"), "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
+      assert.equal(await reel.locator("img").getAttribute("src"), "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+      assert((await reel.locator(".publishedResultThumb").boundingBox()).width >= 108);
       assert.deepEqual(await reel.getByRole("button").allTextContents(), ["Preview", "YouTube"]);
       await reel.getByRole("button", { name: "Preview" }).click();
       const reelDialog = page.getByRole("dialog", { name: "Chocó Toucan in Mindo" });
@@ -96,14 +98,18 @@ async function run() {
       assert.equal(await page.locator("#mediaDetailContent iframe").count(), 0);
 
       const basis = page.locator("#publishedSearchBasis");
-      await basis.getByText(/2 of 3 with Instagram reach/).waitFor();
+      await basis.getByText(/3 of 3 with Instagram reach/).waitFor();
+      const picks = page.locator("#publishedSearchPicks");
+      assert.equal(await picks.locator("article").count(), 2);
+      assert.match(await picks.locator("article").last().innerText(), /Chocó Toucan in Mindo.*250 Instagram reach/s);
+      assert.doesNotMatch(await picks.innerText(), /Cloud forest tour/);
       assert.match(await basis.textContent(), /Analytics coverage: last 28 days/);
       assert.deepEqual(insightRequests, [
         { period: "90d", wideReportFinished: false },
         { period: "28d", wideReportFinished: true }
       ]);
       await page.locator("#publishedSearchSort").selectOption("performance");
-      assert.deepEqual(await titles.allTextContents(), ["Cloud forest tour", "From feathers to frame", "Chocó Toucan in Mindo"]);
+      assert.deepEqual(await titles.allTextContents(), ["Cloud forest tour", "Chocó Toucan in Mindo", "From feathers to frame"]);
       await page.locator("#publishedSearchPlatform").selectOption("youtube");
       assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
       assert.equal(await reel.locator(".publishedMetric").textContent(), "450 YouTube views");

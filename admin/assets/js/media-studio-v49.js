@@ -274,26 +274,36 @@
     return scores;
   }
 
+  function publishedItemTitle(item) {
+    return item.type === "reel" ? clean(item.raw?.youtube_title) || item.title : item.title;
+  }
+
   function publishedResultHtml(item, score, metricLabel) {
     var carousel = item.type === "carousel";
     var key = esc(item.type + ":" + item.id);
     var youtube = shareableYoutubeUrl(item);
-    var title = carousel ? item.title : clean(item.raw?.youtube_title) || item.title;
+    var title = publishedItemTitle(item);
     var label = carousel ? "Carousel · " + (item.slides || []).length + " slides" : "Reel";
     var raw = item.raw || {};
     var publishedDate = [raw.youtube_published_date, raw.instagram_published_date, raw.facebook_published_date]
       .map(function(value) { return toDate(clean(value).split("T")[0]); }).filter(Boolean).sort()[0] || item.date;
     var date = publishedDate ? " · " + dateLabel(publishedDate, { month: "short", day: "numeric", year: "numeric" }) : "";
-    var thumbnail = carousel ? item.cover : youtube ? "https://i.ytimg.com/vi/" + youtube.split("=").pop() + "/mqdefault.jpg" : "";
+    var thumbnail = carousel ? item.cover : youtube ? "https://i.ytimg.com/vi/" + youtube.split("=").pop() + "/hqdefault.jpg" : "";
     return '<article class="publishedResult" data-media-type="' + item.type + '"><div class="publishedResultThumb" aria-hidden="true">' +
       '<span>' + (carousel ? "📸" : "🎥") + '</span>' +
       (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="lazy">' : '') +
       '</div><div class="publishedResultText"><h3>' + esc(title) + '</h3><small>' + esc(label + date) +
-      '</small>' + (score != null ? '<span class="publishedMetric">' + score.toLocaleString("en-US") + ' ' + esc(metricLabel) + '</span>' :
+      '</small>' + (score != null ? '<span class="publishedMetric"><b>' + score.toLocaleString("en-US") + '</b> ' + esc(metricLabel) + '</span>' :
         publishedSearch.insights?.configured ? '<small class="publishedMetricMissing">No data for this measure</small>' : '') +
       '</div><div class="publishedResultActions"><button class="button buttonGhost" type="button" data-preview-published="' + key + '">Preview</button>' +
       (youtube ? '<button class="button buttonPrimary" type="button" title="Copy YouTube link" aria-label="Copy YouTube link" data-copy-published="' + key + '">YouTube</button>' : '') +
       '</div></article>';
+  }
+
+  function publishedPickHtml(match, label, note) {
+    var item = match.item;
+    return '<article class="publishedPick"><strong>' + esc(label) + '</strong><button type="button" data-preview-published="' +
+      esc(item.type + ":" + item.id) + '">' + esc(publishedItemTitle(item)) + '</button><small>' + esc(note) + '</small></article>';
   }
 
   function renderPublishedSearch() {
@@ -316,10 +326,21 @@
     }).filter(function(match) {
       return match.rank >= 0;
     }).sort(function(a, b) {
-      if (byPerformance && a.score !== b.score) return (b.score ?? -1) - (a.score ?? -1);
       return a.rank - b.rank || sortUpcoming(b.item, a.item);
     });
     var count = matches.length;
+    var topMatch = matches[0];
+    var directlyMatched = matches.filter(function(match) { return match.score != null && (topMatch.rank === 2 || match.rank < 2); });
+    var leader = directlyMatched.slice().sort(function(a, b) { return b.score - a.score; })[0];
+    var pick = topMatch ? publishedPickHtml(topMatch, "Closest subject match",
+      topMatch.rank < 2 ? "Matches the subject or title" : "Matches the description") : "";
+    if (leader && directlyMatched.length >= 2) {
+      pick += publishedPickHtml(leader, leader.item === topMatch.item ? "Also leads in performance" : "Top-performing subject match",
+        leader.score.toLocaleString("en-US") + " " + metricLabel + " · " +
+        (firstWeek ? "First 7 days" : "Lifetime") + " · " + directlyMatched.length + " comparable matches");
+    }
+    $("publishedSearchPicks").innerHTML = pick;
+    if (byPerformance) matches.sort(function(a, b) { return (b.score ?? -1) - (a.score ?? -1); });
     var message = count ? "Showing " + Math.min(count, publishedSearch.limit) + " of " + count + " published matches." : "No published media matches this search.";
     if (!publishedSearch.loaded) message = "Loading published media…";
     if (state.errors.length) message += " Could not load " + state.errors.join(" and ") + ". Use Refresh Media Studio to try again.";
@@ -357,12 +378,12 @@
       renderPublishedSearch();
       $("publishedSearchList").querySelectorAll("[data-preview-published]")[nextResult]?.focus();
     });
-    $("publishedSearchList").addEventListener("click", async function(event) {
+    $("publishedSearchResults").addEventListener("click", async function(event) {
       var preview = event.target.closest("[data-preview-published]");
       if (preview) {
         publishedSearch.opener = preview;
         openDetail(preview.dataset.previewPublished);
-        $("mediaDetailTitle").textContent = preview.closest("article").querySelector("h3").textContent;
+        $("mediaDetailTitle").textContent = publishedItemTitle(state.selected);
         $("mediaDetailActions").replaceChildren();
         $("closeMediaDetail").focus();
         $("mediaDetailContent").querySelector("video")?.play().catch(function() {});
