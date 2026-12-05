@@ -1,4 +1,3 @@
-import { onRequestPost as readCrm } from "./crm-read.js";
 import { authorize } from "../whatsapp/index.js";
 import { extractRecords } from "../../lib/mobile-crm.mjs";
 
@@ -38,7 +37,6 @@ async function callCrm(payload, timeout) {
 }
 
 export async function onRequestPost({request, env}) {
-  if (request.headers.get("X-MBW-CRM-Read") === "1") return readCrm({request});
   const denied = await authorize(request);
   if (denied) return denied;
   if (request.headers.get("Origin") !== new URL(request.url).origin) return reply(403, {ok:false,error:"same_origin_required"});

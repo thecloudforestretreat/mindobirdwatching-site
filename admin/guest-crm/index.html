@@ -1410,10 +1410,6 @@
         const payload={action,...data};
         delete payload.verified_save;
         const isRead=action.startsWith("list_");
-        const sameOriginRead=isRead&&url===CRM_API_DEFAULT&&location.origin==="https://admin.mindobirdwatching.com";
-        const endpoint=sameOriginRead?"/api/admin/crm-save":url;
-        const readHeaders=sameOriginRead?{"X-MBW-CRM-Read":"1"}:{};
-        const credentials=sameOriginRead?"same-origin":"omit";
         const attempts=isRead&&!data?.verification_only?2:1;
         if(isRead&&Date.now()<crmReadCooldownUntil){
           throw Object.assign(new Error("CRM reads are temporarily limited. Wait about a minute, then check the saved record."),{crmReadThrottled:true});
@@ -1423,40 +1419,28 @@
           const controller=new AbortController();
           const timer=setTimeout(()=>controller.abort(),30000);
           try{
-            let res=await fetch(endpoint,{
+            let res=await fetch(url,{
               method:"POST",
-              headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8",...readHeaders},
+              headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
               body:new URLSearchParams({payload:JSON.stringify(payload)}).toString(),
               signal:controller.signal,
               cache:"no-store",
-              credentials
+              credentials:"omit"
             });
-            if(sameOriginRead&&!res.redirected&&(res.status===404||res.status===405||(res.ok&&res.headers.get("Content-Type")?.includes("text/html")))){
-              // The admin API can lag behind the page during a rolling deployment.
-              res=await fetch(url,{
-                method:"POST",
-                headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
-                body:new URLSearchParams({payload:JSON.stringify(payload)}).toString(),
-                signal:controller.signal,cache:"no-store",credentials:"omit"
-              });
-            }
             let text=await res.text();
             // Read calls are safe to replay for backward compatibility. Never replay a
             // write after a blank response: the workflow may already have changed a
             // sheet before failing to return JSON, which would create duplicate rows.
             if(isRead&&res.ok&&!text&&!data?.verification_only){
-              res=await fetch(endpoint,{
+              res=await fetch(url,{
                 method:"POST",
-                headers:{"Content-Type":"application/json",...readHeaders},
+                headers:{"Content-Type":"application/json"},
                 body:JSON.stringify(payload),
                 signal:controller.signal,
                 cache:"no-store",
-                credentials
+                credentials:"omit"
               });
               text=await res.text();
-            }
-            if(sameOriginRead&&(res.status===401||res.status===403||res.redirected||res.headers.get("Content-Type")?.includes("text/html"))){
-              throw Object.assign(new Error("Sign in to MBW Admin again and refresh CRM."),{crmSignInRequired:true});
             }
             if(!res.ok) throw new Error("API returned "+res.status+(text?": "+text.slice(0,160):""));
             let result;
@@ -1467,7 +1451,6 @@
             if(result.ok===false) throw new Error(result.error||"API rejected the request");
             return result;
           }catch(error){
-            if(error.crmSignInRequired) throw error;
             lastError=error;
             if(crmReadQuotaError(error.message)){
               crmReadCooldownUntil=Math.max(crmReadCooldownUntil,Date.now()+60000);
@@ -1563,8 +1546,8 @@
           if(!hasCreateDraft()) fillForm(getSelected());
           render();
           refreshRetryAttempt+=1;
-          if(!e.crmSignInRequired) scheduleRefreshRetry();
-          if(!isBackground||e.crmSignInRequired) showToast(e.crmSignInRequired?e.message:(state.records.length?"Live CRM unavailable. Showing this device's saved snapshot; automatic retry is active.":e.message));
+          scheduleRefreshRetry();
+          if(!isBackground) showToast((state.records.length?"Live CRM unavailable. Showing this device's saved snapshot; automatic retry is active.":e.message));
         }finally{ refreshInFlight=false; renderPreparationOverview(); }
       }
       async function loadGlobalOperationsData(){
