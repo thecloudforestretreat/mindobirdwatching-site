@@ -1414,7 +1414,8 @@
         delete payload.verified_save;
         const isRead=action.startsWith("list_");
         const sameOriginRead=isRead&&url===CRM_API_DEFAULT&&location.origin==="https://admin.mindobirdwatching.com";
-        const endpoint=sameOriginRead?"/api/admin/crm-read":url;
+        const endpoint=sameOriginRead?"/api/admin/crm-save":url;
+        const readHeaders=sameOriginRead?{"X-MBW-CRM-Read":"1"}:{};
         const credentials=sameOriginRead?"same-origin":"omit";
         const attempts=isRead&&!data?.verification_only?2:1;
         if(isRead&&Date.now()<crmReadCooldownUntil){
@@ -1427,12 +1428,21 @@
           try{
             let res=await fetch(endpoint,{
               method:"POST",
-              headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
+              headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8",...readHeaders},
               body:new URLSearchParams({payload:JSON.stringify(payload)}).toString(),
               signal:controller.signal,
               cache:"no-store",
               credentials
             });
+            if(sameOriginRead&&!res.redirected&&(res.status===404||res.status===405||(res.ok&&res.headers.get("Content-Type")?.includes("text/html")))){
+              // The admin API can lag behind the page during a rolling deployment.
+              res=await fetch(url,{
+                method:"POST",
+                headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
+                body:new URLSearchParams({payload:JSON.stringify(payload)}).toString(),
+                signal:controller.signal,cache:"no-store",credentials:"omit"
+              });
+            }
             let text=await res.text();
             // Read calls are safe to replay for backward compatibility. Never replay a
             // write after a blank response: the workflow may already have changed a
@@ -1440,7 +1450,7 @@
             if(isRead&&res.ok&&!text&&!data?.verification_only){
               res=await fetch(endpoint,{
                 method:"POST",
-                headers:{"Content-Type":"application/json"},
+                headers:{"Content-Type":"application/json",...readHeaders},
                 body:JSON.stringify(payload),
                 signal:controller.signal,
                 cache:"no-store",
