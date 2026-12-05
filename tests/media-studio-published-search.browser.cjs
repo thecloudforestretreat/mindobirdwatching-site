@@ -56,6 +56,8 @@ async function run() {
       await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost:4173" });
       let carouselOffline = false;
       let wideReportFinished = false;
+      let releaseWideReport;
+      let wideReportGate = new Promise((resolve) => { releaseWideReport = resolve; });
       const insightRequests = [];
       await context.route("**/*", async (route) => {
         const { pathname } = new URL(route.request().url());
@@ -66,7 +68,7 @@ async function run() {
           const period = new URL(route.request().url()).searchParams.get("period");
           insightRequests.push({ period, wideReportFinished });
           if (period === "90d") {
-            await new Promise((resolve) => setTimeout(resolve, 150));
+            await wideReportGate;
             wideReportFinished = true;
             return route.fulfill({ json: { configured: false } });
           }
@@ -93,6 +95,13 @@ async function run() {
       assert.equal(await titles.last().textContent(), "Cloud forest tour");
       assert.equal(await page.getByRole("tab", { name: "Calendar" }).getAttribute("aria-selected"), "true");
       const reel = page.locator(".publishedResult").filter({ hasText: "Chocó Toucan in Mindo" });
+      const tiles = reel.locator(".publishedPrimaryMetric");
+      assert.equal(await tiles.count(), 3);
+      assert.deepEqual(await tiles.locator("strong").allTextContents(), ["Loading…", "Loading…", "Loading…"]);
+      const cards = await page.locator(".publishedResult").evaluateAll((results) =>
+        results.map((result) => ({ x: result.offsetLeft, y: result.offsetTop })));
+      assert.equal(cards[0].y === cards[1].y, width > 740);
+      assert.equal(cards[0].x === cards[1].x, width <= 740);
       assert.equal(await reel.locator("img").getAttribute("src"), "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
       assert((await reel.locator(".publishedResultThumb").boundingBox()).width >= 108);
       assert.deepEqual(await reel.getByRole("button").allTextContents(), ["Preview", "YouTube"]);
@@ -101,6 +110,7 @@ async function run() {
       await reelDialog.locator('iframe[src*="youtube-nocookie.com/embed/dQw4w9WgXcQ"]').waitFor();
       await reelDialog.getByRole("button", { name: "Close" }).click();
       assert.equal(await page.locator("#mediaDetailContent iframe").count(), 0);
+      releaseWideReport();
 
       const basis = page.locator("#publishedSearchBasis");
       await basis.getByText(/3 of 3 with Instagram reach/).waitFor();
@@ -109,7 +119,8 @@ async function run() {
       assert.match(await picks.innerText(), /Best to send.*Chocó Toucan in Mindo.*subject appears early/s);
       assert.doesNotMatch(await picks.innerText(), /Cloud forest tour/);
       assert.match(await basis.textContent(), /Analytics coverage: last 28 days/);
-      assert.equal(await reel.locator(".publishedResultScore").textContent(), "250 Instagram reach");
+      assert.deepEqual(await tiles.locator("strong").allTextContents(), ["250", "No data", "450"]);
+      assert.equal(await reel.locator(".publishedPrimaryMetric.isSelected").getAttribute("data-platform"), "instagram");
       assert.equal(await reel.locator(".publishedResultDetails").getAttribute("open"), null);
       assert.equal(await reel.locator(".publishedPlatformMetrics").isVisible(), false);
       await reel.getByText("Performance details", { exact: true }).click();
@@ -136,10 +147,11 @@ async function run() {
       assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
       await page.locator("#publishedSearchPlatform").selectOption("youtube");
       assert.equal(await titles.first().textContent(), "Chocó Toucan in Mindo");
-      assert.equal(await reel.locator(".publishedResultScore").textContent(), "450 YouTube views");
+      assert.equal(await reel.locator(".publishedPrimaryMetric.isSelected > strong").textContent(), "450");
       assert.equal(await reel.locator(".publishedMetric.isSelected").textContent(), "450 views");
       await page.locator("#publishedSearchWindow").selectOption("7d");
       assert.equal(await reel.locator(".publishedMetric.isSelected").textContent(), "180 views · first 7 days");
+      assert.equal(await reel.locator(".publishedPrimaryExtra b").textContent(), "180");
       assert.equal(await reel.locator('[data-platform="instagram"] .publishedMetric').first().textContent(), "250 reach");
       await basis.getByText(/1 of 3 with YouTube views.*first 7 days/).waitFor();
       const copy = page.getByRole("button", { name: "Copy YouTube link" });
@@ -151,7 +163,8 @@ async function run() {
       await type.selectOption("carousel");
       assert.deepEqual(await titles.allTextContents(), ["From feathers to frame"]);
       assert.equal(await picks.getByRole("button", { name: "Preview slides" }).count(), 1);
-      const slides = page.getByRole("button", { name: "Preview", exact: true });
+      assert.match(await page.locator('.publishedPrimaryMetric[data-platform="youtube"]').innerText(), /Not on YouTube/);
+      const slides = page.getByRole("button", { name: "View slides", exact: true });
       await slides.click();
       const dialog = page.getByRole("dialog", { name: "From feathers to frame" });
       await dialog.getByRole("img", { name: "Slide 1 of 2" }).waitFor();
@@ -188,6 +201,14 @@ async function run() {
       await page.getByRole("button", { name: "Refresh Media Studio" }).click();
       await status.getByText(/Could not load Carousels/).waitFor();
       assert.equal(await page.locator(".publishedSearch").evaluate((section) => section.scrollWidth <= section.clientWidth), true);
+      carouselOffline = false;
+      wideReportGate = new Promise((resolve) => { releaseWideReport = resolve; });
+      await page.reload();
+      await search.fill("choco toucan");
+      await basis.getByText(/Saved report.*Refreshing/).waitFor();
+      await status.getByText("Showing 3 of 3 published matches.").waitFor();
+      assert.deepEqual(await tiles.locator("strong").allTextContents(), ["250", "No data", "450"]);
+      releaseWideReport();
       assert.deepEqual(errors, []);
       await context.close();
     }

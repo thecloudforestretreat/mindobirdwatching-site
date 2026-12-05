@@ -42,9 +42,8 @@
         var response = await fetch(INSIGHTS_API + "?period=" + encodeURIComponent(period), { cache: "no-store", signal: controller.signal });
         var data = await response.json();
         if (!response.ok || data.ok === false) throw new Error(data.message || "Unable to load analytics.");
-        if (period === "28d" && data.configured && publishedSearch.insightsPeriod !== "90d") {
-          publishedSearch.insights = data;
-          publishedSearch.insightsPeriod = "28d";
+        if (period === "28d" && data.configured && (publishedSearch.insightsPeriod !== "90d" || publishedSearch.cached)) {
+          usePublishedReport(data, "28d");
           renderPublishedSearch();
         }
         return data;
@@ -149,8 +148,7 @@
     publishedSearch.recommendationsPending = false;
     renderRecommendations(data);
     if (data.configured) {
-      publishedSearch.insights = data;
-      publishedSearch.insightsPeriod = "90d";
+      usePublishedReport(data, "90d");
     } else if (!publishedSearch.insights?.configured && !publishedSearch.fallbackLoading) {
       publishedSearch.insights = data;
     }
@@ -200,10 +198,40 @@
   function copyLiveValue(button){var entry=state.selected&&state.selected.liveLinks&&state.selected.liveLinks[Number(button.dataset.copyLive)];if(!entry)return;copyText(clean(entry.url||entry),button,(entry.platform||"Live post")+" link")}
   function closeDetail(){$("mediaDetailBackdrop").hidden=true;document.body.style.overflow="";state.selected=null;state.detailTouchX=null;$("mediaDetailContent").replaceChildren();if(publishedSearch.opener){(publishedSearch.opener.isConnected?publishedSearch.opener:$("publishedSearchQuery")).focus();publishedSearch.opener=null}}
   async function rescheduleItem(key,newDate){var item=findItem(key),now=easternNow(),newTime=timeSort(item&&item.time);if(!item||item.status==="published")return;if(newDate<now.date||newDate===now.date&&newTime<=now.time){alert("Choose a future Eastern date and time.");return}if(newDate===item.date)return;var conflicts=state.items.filter(function(x){return x.id!==item.id&&x.date===newDate&&x.status!=="published"}).length,message="Move “"+item.title+"” to "+dateLabel(newDate)+" at "+(item.time||"its current time")+" ET?"+(conflicts?"\n\nThere "+(conflicts===1?"is 1 other post":"are "+conflicts+" other posts")+" scheduled that day.":"");if(!confirm(message))return;$("refreshStatus").textContent="Updating schedule…";try{if(!demo){var edits={scheduled_date:newDate,scheduled_time:newTime};await postJson(item.type==="reel"?REELS_API:CAROUSELS_API,{action:item.type==="reel"?"update_reel":"update_carousel",reel_id:item.type==="reel"?item.id:undefined,carousel_id:item.type==="carousel"?item.id:undefined,edits:edits})}item.date=newDate;if(item.raw)item.raw.scheduled_date=newDate;renderAll();$("refreshStatus").textContent="Moved to "+dateLabel(newDate)+" · "+(item.time||"current time")+" ET"}catch(error){$("refreshStatus").textContent="Schedule update failed: "+clean(error.message);alert("The schedule was not changed. "+clean(error.message))}}
-  var publishedSearch = { limit: 12, loaded: false, opener: null, insights: null, insightsPeriod: "", recommendationsPending: true, fallbackLoading: false, fallbackTried: false };
+  var publishedSearch = { limit: 12, loaded: false, opener: null, insights: null, insightsPeriod: "", cached: null, recommendationsPending: true, fallbackLoading: false, fallbackTried: false };
+  var publishedReportCacheKey = "mbw-media-search-report-v1";
+
+  function restorePublishedReport() {
+    if (demo) return;
+    try {
+      var cached = JSON.parse(sessionStorage.getItem(publishedReportCacheKey));
+      var age = Date.now() - cached?.savedAt;
+      if (!(age >= 0 && age < 30 * 60 * 1000) || !Array.isArray(cached.post_results) || !["28d", "90d"].includes(cached.period)) return;
+      publishedSearch.insights = { configured: true, post_results: cached.post_results };
+      publishedSearch.insightsPeriod = cached.period;
+      publishedSearch.cached = cached.savedAt;
+    } catch {}
+  }
+
+  function usePublishedReport(data, period) {
+    publishedSearch.insights = data;
+    publishedSearch.insightsPeriod = period;
+    publishedSearch.cached = null;
+    if (demo || !Array.isArray(data.post_results) || !data.post_results.length) return;
+    try {
+      var fields = ["cohort", "content_id", "type", "platform", "reach", "views", "saves", "shares",
+        "engagements", "likes", "visibility_available", "normalized_7d_total"];
+      var rows = data.post_results.filter(function(post) {
+        return (post.cohort || "current") === "current" && ["Instagram", "Facebook", "YouTube"].includes(post.platform);
+      }).map(function(post) {
+        return Object.fromEntries(fields.map(function(key) { return [key, post[key]]; }));
+      });
+      sessionStorage.setItem(publishedReportCacheKey, JSON.stringify({ period: period, savedAt: Date.now(), post_results: rows }));
+    } catch {}
+  }
 
   async function loadPublishedSearchInsights() {
-    if (demo || publishedSearch.recommendationsPending || publishedSearch.insights?.configured ||
+    if (demo || publishedSearch.recommendationsPending || (publishedSearch.insights?.configured && !publishedSearch.cached) ||
         publishedSearch.fallbackLoading || publishedSearch.fallbackTried ||
         !normalizeSearchText($("publishedSearchQuery").value)) return;
     publishedSearch.fallbackTried = true;
@@ -329,6 +357,30 @@
     return cards ? '<div class="publishedPlatformMetrics" aria-label="Platform performance">' + cards + '</div>' : "";
   }
 
+  function primaryPublishedMetrics(match, selectedPlatform, selectedField, metricLabel, firstWeek) {
+    var metrics = [
+      ["instagram", "reach", "Reach"],
+      ["facebook", "views", "Media views"],
+      ["youtube", "views", "Views"]
+    ];
+    var loading = !publishedSearch.insights || publishedSearch.fallbackLoading;
+    return '<div class="publishedPrimaryMetrics" aria-label="Platform metrics">' + metrics.map(function(metric) {
+      var [platform, field, label] = metric;
+      var selected = platform === selectedPlatform;
+      var value = publishedMetricValue(match.reports?.[platform], field, false);
+      var applies = platform !== "youtube" || match.item.type !== "carousel";
+      var status = !applies ? "Not on YouTube" : loading ? "Loading…" : "No data";
+      var extra = selected && (selectedField !== field || firstWeek) && applies ?
+        '<small class="publishedPrimaryExtra">' + esc(metricLabel.replace(searchPlatforms[platform] + " ", "") +
+          (firstWeek ? " · first 7 days" : "")) + '<b>' +
+        (match.score == null ? esc(status) : match.score.toLocaleString("en-US")) + '</b></small>' : "";
+      return '<div class="publishedPrimaryMetric' + (selected ? ' isSelected' : '') + '" data-platform="' + platform +
+        '"><span>' + platformLogo(platform) + esc(searchPlatforms[platform]) + '</span><small>' + esc(label) + '</small><strong>' +
+        (value == null ? '<small>' + esc(status) + '</small>' : value.toLocaleString("en-US")) +
+        '</strong>' + extra + '</div>';
+    }).join("") + '</div>';
+  }
+
   function publishedItemTitle(item) {
     return item.type === "reel" ? clean(item.raw?.youtube_title) || item.title : item.title;
   }
@@ -346,14 +398,14 @@
     var date = publishedDate ? " · " + dateLabel(publishedDate, { month: "short", day: "numeric", year: "numeric" }) : "";
     var thumbnail = carousel ? item.cover : youtube ? "https://i.ytimg.com/vi/" + youtube.split("=").pop() + "/hqdefault.jpg" : "";
     var details = publishedMetricsHtml(item, match.reports, platform, field, firstWeek);
-    var score = match.score == null ? "" : '<span class="publishedResultScore"><b>' +
-      match.score.toLocaleString("en-US") + '</b> ' + esc(metricLabel + (firstWeek ? " · first 7 days" : "")) + '</span>';
-    return '<article class="publishedResult" data-media-type="' + item.type + '"><div class="publishedResultThumb" aria-hidden="true">' +
+    return '<article class="publishedResult" data-media-type="' + item.type + '"><div class="publishedResultHeader"><div class="publishedResultThumb" aria-hidden="true">' +
       '<span>' + (carousel ? "📸" : "🎥") + '</span>' +
       (thumbnail ? '<img src="' + esc(thumbnail) + '" alt="" loading="lazy">' : '') +
       '</div><div class="publishedResultText"><h3>' + esc(title) + '</h3><div class="publishedResultMeta"><small>' + esc(label + date) +
-      '</small>' + score + '</div>' + (details ? '<details class="publishedResultDetails"><summary>Performance details</summary>' + details + '</details>' : '') +
-      '</div><div class="publishedResultActions"><button class="button buttonGhost" type="button" data-preview-published="' + key + '">Preview</button>' +
+      '</small></div></div></div>' + primaryPublishedMetrics(match, platform, field, metricLabel, firstWeek) +
+      (details ? '<details class="publishedResultDetails"><summary>Performance details</summary>' + details + '</details>' : '') +
+      '<div class="publishedResultActions"><button class="button buttonGhost" type="button" data-preview-published="' + key + '">' +
+      (carousel ? "View slides" : "Preview") + '</button>' +
       (youtube ? '<button class="button buttonPrimary" type="button" title="Copy YouTube link" aria-label="Copy YouTube link" data-copy-published="' + key + '">YouTube</button>' : '') +
       '</div></article>';
   }
@@ -378,10 +430,9 @@
       pick.score.toLocaleString("en-US") + " " + metricLabel + (firstWeek ? " in the first 7 days." : " lifetime.");
     return '<article class="publishedPick"><div><strong>Best to send</strong><h3>' + esc(publishedItemTitle(item)) +
       '</h3><small>' + esc(reason) + '</small></div><div class="publishedPickActions">' +
-      '<button class="button buttonGhost" type="button" data-preview-published="' + key + '">' +
-        (item.type === "carousel" ? "Preview slides" : "Preview") + '</button>' +
       (shareableYoutubeUrl(item) ? '<button class="button buttonPrimary" type="button" data-copy-published="' + key +
-        '" data-copy-label="Copy YouTube link">Copy YouTube link</button>' : '') + '</div></article>';
+        '" data-copy-label="Copy YouTube link">Copy YouTube link</button>' :
+        '<button class="button buttonGhost" type="button" data-preview-published="' + key + '">Preview slides</button>') + '</div></article>';
   }
 
   function renderPublishedSearch() {
@@ -416,11 +467,14 @@
     if (state.errors.length) message += " Could not load " + state.errors.join(" and ") + ". Use Refresh Media Studio to try again.";
     $("publishedSearchStatus").textContent = message;
     var measured = matches.filter(function(match) { return match.score != null; }).length;
+    var savedReport = publishedSearch.cached ? " · Saved report " + new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    }).format(publishedSearch.cached) + " ET" + (publishedSearch.recommendationsPending || publishedSearch.fallbackLoading ? " · Refreshing…" : "") : "";
     $("publishedSearchBasis").textContent = !publishedSearch.insights || (publishedSearch.fallbackLoading && !publishedSearch.insights.configured) ? "Loading performance data…" :
       !publishedSearch.insights.configured ? "Performance data is unavailable." :
       measured + " of " + count + " with " + metricLabel + " · " +
         (firstWeek ? "YouTube views from the first 7 days; other figures are lifetime totals" : "Lifetime totals favor posts that have had more time") +
-        " · Analytics coverage: last " + (publishedSearch.insightsPeriod === "90d" ? "90" : "28") + " days.";
+        " · Analytics coverage: last " + (publishedSearch.insightsPeriod === "90d" ? "90" : "28") + " days." + savedReport;
     $("publishedSearchList").innerHTML = matches.slice(0, publishedSearch.limit).map(function(match) {
       return publishedResultHtml(match, platform, field, metricLabel, firstWeek);
     }).join("");
@@ -428,6 +482,7 @@
   }
 
   function bindPublishedSearch() {
+    restorePublishedReport();
     function restartSearch() {
       publishedSearch.limit = 12;
       $("publishedSearchCopyStatus").textContent = "";
