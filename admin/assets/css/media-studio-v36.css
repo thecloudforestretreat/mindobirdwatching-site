@@ -231,17 +231,23 @@
 .publishedPick small { color: #485752; }
 .publishedPickActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .publishedPickActions button { min-height: 44px; }
-#publishedSearchList { display: grid; gap: 8px; }
+#publishedSearchList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 #publishedSearchMore { margin-top: 8px; }
 .publishedResult {
   display: grid;
-  grid-template-columns: clamp(128px, 18vw, 192px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 10px;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
   background: #fff;
   border: 1px solid #d7dfd4;
   border-radius: 11px;
+}
+.publishedResultHeader {
+  display: grid;
+  grid-template-columns: minmax(108px, 42%) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
 }
 .publishedResultThumb {
   display: grid;
@@ -258,14 +264,24 @@
 .publishedResultText h3 { margin: 0 0 4px; font-size: 1.07rem; line-height: 1.3; overflow-wrap: anywhere; }
 .publishedResultText small { display: block; color: #485752; }
 .publishedResultMeta { display: grid; justify-items: start; gap: 5px; }
-.publishedResultScore {
-  padding: 3px 7px;
-  border-radius: 5px;
-  background: #e8f2e2;
-  color: #164d26;
-  font-size: .8rem;
+.publishedPrimaryMetrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.publishedPrimaryMetric {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #e0e8dc;
+  border-radius: 7px;
+  background: #f5f8f3;
 }
-.publishedResultDetails { margin-top: 6px; }
+.publishedPrimaryMetric.isSelected { border-color: #9aba91; background: #e8f2e2; }
+.publishedPrimaryMetric > span { display: flex; align-items: center; gap: 4px; font-size: .73rem; font-weight: 750; }
+.publishedPrimaryMetric svg { display: block; width: 13px; height: 13px; }
+.publishedPrimaryMetric > small { color: #485752; font-size: .69rem; overflow-wrap: anywhere; }
+.publishedPrimaryMetric > strong { color: #164d26; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.publishedPrimaryMetric > strong small { font-size: .72rem; font-weight: 600; color: #485752; }
+.publishedPrimaryExtra { display: grid; margin-top: 3px; }
+.publishedPrimaryExtra b { color: #164d26; }
 .publishedResultDetails summary {
   width: fit-content;
   padding: 4px 0;
@@ -311,26 +327,21 @@
 .publishedMetricMissing { font-size: .73rem; }
 .publishedMetric b { font-size: .83rem; }
 .publishedResultActions { display: flex; flex-wrap: wrap; gap: 8px; }
-.publishedResultActions button { min-height: 44px; min-width: 82px; }
+.publishedResultActions button { min-height: 44px; flex: 1 1 82px; }
 .publishedPreviewMedia.isReel { margin-inline: auto; }
 #mediaDetailActions:empty { display: none; }
 
+@media(max-width:740px){
+  #publishedSearchList { grid-template-columns: minmax(0, 1fr); }
+}
 @media(max-width:560px){
   .publishedSearchControls,.publishedRankControls { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .publishedSearchControls input { grid-column: 1 / -1; }
   .publishedPick { grid-template-columns: minmax(0, 1fr); }
   .publishedPickActions button { flex: 1; }
-  .publishedResult { grid-template-columns: minmax(108px, 34%) minmax(0, 1fr); gap: 10px; }
-  .publishedResultText { display: contents; }
-  .publishedResultText h3 { align-self: start; }
-  .publishedResultMeta { grid-column: 2; }
-  .publishedResultThumb { grid-row: span 2; }
-  .publishedResultDetails { grid-column: 1 / -1; margin-top: 0; }
+  .publishedResultHeader { grid-template-columns: minmax(108px, 37%) minmax(0, 1fr); gap: 8px; }
   .publishedResultDetails summary { min-height: 32px; align-content: center; }
-  .publishedPlatformMetrics { margin-top: 0; }
   .publishedPlatformMetric { flex-basis: 98px; }
-  .publishedResultActions { grid-column: 1 / -1; }
-  .publishedResultActions button { flex: 1; }
   .platformScorecard .metricsGrid,.redditAccountMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .platformComparisonSet[data-layout="cards"] .topPostLink{grid-template-columns:84px minmax(0,1fr)}
   .platformComparisonSet[data-layout="cards"] .topPostMedia,
