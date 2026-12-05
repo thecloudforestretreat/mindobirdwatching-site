@@ -6,7 +6,13 @@ const {chromium}=require('playwright');
 (async()=>{
   const root=path.resolve(__dirname,'..');
   const browser=await chromium.launch({headless:true,...(process.env.CHROME_EXECUTABLE?{executablePath:process.env.CHROME_EXECUTABLE}:{})});
-  const page=await browser.newPage();
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await page.addInitScript(()=>localStorage.setItem('mbwCrmRecords',JSON.stringify([
+    {inquiry_id:'INQ-DEMO-001',guest_id:'G-DEMO',full_name:'Demo Fixture',status:'new'}
+  ])));
+  let liveAvailable=false;
+  let revision='2026-12-05T15:26:24.453Z';
+  page.setDefaultTimeout(8000);
   const actions=[];
   const updates=[];
   const errors=[];
@@ -20,14 +26,17 @@ const {chromium}=require('playwright');
     if(url.pathname==='/webhook/mbw-crm-admin-api'){
       const payload=JSON.parse(new URLSearchParams(request.postData()).get('payload'));
       actions.push(payload.action);
+      if(payload.action==='list_inquiries'&&!liveAvailable)return route.fulfill({status:503,json:{ok:false}});
       if(payload.action==='list_inquiries')return route.fulfill({json:{ok:true,records:[{
         inquiry_id:'INQ-REFERENCE-QA',guest_id:'G-REFERENCE-QA',full_name:'Robert QA',first_name:'Robert',last_name:'QA',
-        status:'new',source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
+        updated_at:revision,attribution_quality:'partial',utm_source:'unknown',status:'new',source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
         tour_type:'Other',service_type:'Custom',guest_count:'1',email:'robert@example.test'
       }]}});
       if(payload.action==='lookup_reference')return route.fulfill({json:{ok:false,error:'contact_intent_not_found'}});
       if(payload.action==='update_inquiry'){
         assert.equal(payload.record.contact_intent_id,'ci_missing_reference_qa');
+        assert.equal(payload.record.attribution_quality,'partial');
+        assert.equal(payload.record.utm_source,'unknown');
         updates.push(payload.record);
         return route.fulfill({json:{ok:true,record:payload.record}});
       }
@@ -40,24 +49,30 @@ const {chromium}=require('playwright');
   });
 
   await page.goto('http://localhost/guest-crm/?inquiry_id=INQ-REFERENCE-QA');
-  try{await page.waitForFunction(()=>document.querySelector('#fullNameInput')?.value==='Robert QA',null,{timeout:10000});}
-  catch(error){throw new Error(`${error.message}\nRequests: ${requests.join(', ')}\nActions: ${actions.join(', ')}\nPage errors: ${errors.join(', ')}`);}
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('API returned 503'));
+  assert.equal(await page.getByText('Demo Fixture',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mbwCrmRecords')),'[]');
+  assert.equal(updates.length,0);
+
+  liveAvailable=true;
+  await page.locator('#refreshBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#fullNameInput')?.value==='Robert QA');
   await page.locator('[data-view="intake"]').click();
+  await page.locator('#assignedToInput').selectOption('JPG');
+  await page.locator('#saveBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Guest and service details saved')).catch(async error=>{
+    throw new Error(`${error.message} · actions ${actions.join(',')} · ${await page.locator('#toast').textContent()} · ${await page.locator('#crmSaveRecovery').textContent()}`);
+  });
+  assert.equal(updates.length,1);
+  assert.equal(updates[0].assigned_to,'JPG');
+  assert.equal(actions.filter(action=>action==='lookup_reference'||action==='link_reference').length,0);
+
+  revision='2026-12-05T16:26:24.453Z';
   await page.locator('#recordStatusInput').selectOption('planning');
   await page.locator('#saveBtn').click();
-  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Guest saved successfully'));
-
-  assert.equal(updates[0].status,'planning');
-  const spamSave=page.waitForResponse(response=>response.url().includes('/webhook/mbw-crm-admin-api')&&response.request().postData()?.includes('update_inquiry'));
-  await page.locator('#detailMarkSpamBtn').click();
-  await spamSave;
-  await page.waitForFunction(()=>document.querySelector('#recordStatusInput')?.value==='spam'&&document.querySelector('#toast')?.textContent.includes('Guest saved successfully'));
-
-  assert.equal(actions.filter(action=>action==='lookup_reference').length,2);
-  assert.equal(actions.filter(action=>action==='update_inquiry').length,2);
-  assert.equal(updates[1].status,'spam');
-  assert.equal(updates[1].followup_date,'');
+  await page.getByText(/This inquiry changed since you opened it/).waitFor();
+  assert.equal(updates.length,1);
   assert.equal(errors.length,0,errors.join('\n'));
-  console.log('Existing CRM record saved with missing attribution reference preserved');
+  console.log('Mobile CRM strips cached demo records, saves Juan without changing attribution, and blocks a real revision conflict.');
   await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});
