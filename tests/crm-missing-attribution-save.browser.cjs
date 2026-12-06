@@ -32,12 +32,13 @@ const {chromium}=require('playwright');
         updated_at:revision,attribution_quality:'partial',utm_source:'unknown',status:'new',source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
         tour_type:'Other',service_type:'Custom',guest_count:'1',email:'robert@example.test'
       }]}});
-      if(payload.action==='lookup_reference')return route.fulfill({json:{ok:false,error:'contact_intent_not_found'}});
+      if(payload.action==='lookup_reference')return route.fulfill({json:{ok:false,error:'reference_ineligible'}});
       if(payload.action==='update_inquiry'){
         assert.equal(payload.record.contact_intent_id,'ci_missing_reference_qa');
         assert.equal(payload.record.attribution_quality,'partial');
         assert.equal(payload.record.utm_source,'unknown');
         updates.push(payload.record);
+        revision=payload.record.updated_at;
         return route.fulfill({json:{ok:true,record:payload.record}});
       }
       return route.fulfill({json:{ok:true,records:[]}});
@@ -67,11 +68,19 @@ const {chromium}=require('playwright');
   assert.equal(updates[0].assigned_to,'JPG');
   assert.equal(actions.filter(action=>action==='lookup_reference'||action==='link_reference').length,0);
 
-  revision='2026-12-05T16:26:24.453Z';
+  await page.locator('#referenceIdInput').fill('ci_ineligible_fixture');
+  await page.locator('#recordStatusInput').selectOption('contacted');
+  await page.locator('#saveBtn').click();
+  await page.getByText(/new reference was ineligible.*saved attribution was retained/i).first().waitFor({state:'attached'});
+  assert.equal(updates.length,2);
+  assert.equal(updates[1].status,'contacted');
+  assert.equal(await page.locator('#referenceIdInput').inputValue(),'ci_missing_reference_qa');
+
+  revision='2099-12-05T16:26:24.453Z';
   await page.locator('#recordStatusInput').selectOption('planning');
   await page.locator('#saveBtn').click();
   await page.getByText(/This inquiry changed since you opened it/).waitFor();
-  assert.equal(updates.length,1);
+  assert.equal(updates.length,2);
   assert.equal(errors.length,0,errors.join('\n'));
   console.log('Mobile CRM strips cached demo records, saves Juan without changing attribution, and blocks a real revision conflict.');
   await browser.close();

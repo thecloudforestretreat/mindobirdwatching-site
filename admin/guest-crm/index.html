@@ -1573,11 +1573,16 @@
       function referenceStatus(text){const node=document.getElementById("referenceStatus");if(node)node.textContent=text;}
       function missingManualWhatsappReference(){return clean(els.sourceInput?.value)==="manual_whatsapp"&&!clean(els.referenceIdInput?.value);}
       function updateReferenceReminder(){if(missingManualWhatsappReference())referenceStatus("No Reference ID: this WhatsApp inquiry will be saved without attribution.");else if(!clean(els.referenceIdInput?.value))referenceStatus("Optional. Existing attribution is preserved.");}
+      function isSavedReference(value){
+        const id=referenceId(value);
+        return els.modeInput.value==="update"&&Boolean(id)&&id===referenceId(getSelected()?.contact_intent_id);
+      }
       async function resolveReference(){
         const raw=clean(els.referenceIdInput.value);
         if(!raw){referenceMatch=null;updateReferenceReminder();return null;}
         const id=referenceId(raw);
         if(!id){referenceStatus("Paste one ci_... ID, Reference / Referencia, or a message containing exactly one reference.");throw new Error("Invalid Reference ID");}
+        if(isSavedReference(raw)){referenceStatus("Saved reference retained.");return null;}
         if(referenceMatch&&referenceMatch.contact_intent_id===id)return referenceMatch;
         const generation=++referenceGeneration;referenceStatus("Checking reference…");
         try{const result=await api("lookup_reference",{contact_intent_id:id});
@@ -1773,26 +1778,20 @@
             return;
           }
           let attribution=null,attributionWarning="";
-          const enteredId=referenceId(els.referenceIdInput&&els.referenceIdInput.value);
-          const savedId=referenceId(getSelected()?.contact_intent_id);
-          // Ordinary edits preserve the attribution snapshot already saved with the inquiry.
-          try{if(isCreate||enteredId!==savedId) attribution=await resolveReference();}
+          try{attribution=await resolveReference();}
           catch(error){
-            if(!missingReferenceError(error))throw error;
-            const enteredReference=referenceId(els.referenceIdInput&&els.referenceIdInput.value);
-            const savedReference=referenceId((getSelected()||{}).contact_intent_id);
-            const preserveHistorical=!isCreate&&enteredReference&&enteredReference===savedReference;
-            if(!preserveHistorical){
-              delete payload.record.contact_intent_id;
-              delete payload.inquiry_row.contact_intent_id;
-              if(els.referenceIdInput)els.referenceIdInput.value="";
+            const ineligible=/\breference_ineligible\b/i.test(String(error.message||""));
+            if(!ineligible&&!missingReferenceError(error))throw error;
+            const existingId=isCreate?"":clean(getSelected()?.contact_intent_id);
+            for(const row of [payload.record,payload.inquiry_row]){
+              if(existingId)row.contact_intent_id=existingId;
+              else delete row.contact_intent_id;
             }
-            attributionWarning=preserveHistorical
-              ?"Existing attribution was kept. No action needed for this save."
-              :"Saved without website attribution because the reference was not found.";
-            referenceStatus(preserveHistorical
-              ?"Existing attribution preserved without relinking. The latest lookup did not find the saved reference."
-              :"Reference was not found. Saving this record without website attribution.");
+            els.referenceIdInput.value=existingId;
+            attributionWarning=ineligible
+              ? (existingId?"The new reference was ineligible. The saved attribution was retained.":"The reference was ineligible for attribution and was skipped.")
+              : (existingId?"The new reference was not found. The saved attribution was retained.":"Saved without website attribution because the reference was not found.");
+            referenceStatus(attributionWarning);
           }
           if(attribution){Object.assign(payload.record,attribution);Object.assign(payload.inquiry_row,attribution);}
           const referenceOwner=findReferenceOwner(payload.record);
