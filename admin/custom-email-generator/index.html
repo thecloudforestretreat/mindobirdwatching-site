@@ -633,6 +633,16 @@
             <input id="showHeroInput" type="checkbox" checked />
             <span><strong>Show hero image</strong><span>Use for fuller, more visual replies.</span></span>
           </label>
+          <div class="field">
+            <label for="heroChoiceInput">Hero image</label>
+            <select id="heroChoiceInput">
+              <option value="auto">Automatic</option>
+              <option value="birding">Birding</option>
+              <option value="bear">Spectacled bear</option>
+              <option value="brand">Brand default</option>
+              <option value="none">No hero</option>
+            </select>
+          </div>
           <label class="optionRow" for="compactCardsInput">
             <input id="compactCardsInput" type="checkbox" />
             <span><strong>Compact cards</strong><span>Shorter email with smaller sections.</span></span>
@@ -789,14 +799,14 @@ experiences waiting for you in Mindo.</textarea>
         [
           "emailTitlePresetInput", "emailTitleInput", "guestNameInput", "guestCountInput", "datesInput", "datesPickerInput", "languageInput", "heroEyebrowInput",
           "emailWhatsappNumberInput",
-          "introInput", "directAnswerInput", "nextStepsInput", "showHeroInput", "compactCardsInput", "videoWeekInput", "videoFields", "videoUrlInput", "videoTitleInput", "videoIntroInput", "videoPreview",
+          "introInput", "directAnswerInput", "nextStepsInput", "showHeroInput", "heroChoiceInput", "compactCardsInput", "videoWeekInput", "videoFields", "videoUrlInput", "videoTitleInput", "videoIntroInput", "videoPreview",
           "selectedSummary", "blockGroups", "emailPreview", "htmlOutput", "copyHtmlBtn", "downloadHtmlBtn",
           "copyRenderedBtn", "toggleHtmlBtn", "resetBtn", "resetOrderBtn", "toast"
         ].forEach(id => els[id] = document.getElementById(id));
       }
 
       function bindEvents(){
-        ["emailTitleInput", "guestNameInput", "guestCountInput", "datesInput", "heroEyebrowInput", "introInput", "directAnswerInput", "nextStepsInput", "showHeroInput", "compactCardsInput", "videoUrlInput", "videoTitleInput", "videoIntroInput"].forEach(id => {
+        ["emailTitleInput", "guestNameInput", "guestCountInput", "datesInput", "heroEyebrowInput", "introInput", "directAnswerInput", "nextStepsInput", "showHeroInput", "heroChoiceInput", "compactCardsInput", "videoUrlInput", "videoTitleInput", "videoIntroInput"].forEach(id => {
           els[id].addEventListener("input", updateEmail);
           els[id].addEventListener("change", updateEmail);
         });
@@ -807,9 +817,27 @@ experiences waiting for you in Mindo.</textarea>
           else { els.emailTitleInput.value = ""; els.emailTitleInput.focus(); }
           updateEmail();
         });
+        let previousLanguage = getLanguage();
+        els.languageInput.addEventListener("focus", () => { previousLanguage = getLanguage(); });
         els.languageInput.addEventListener("change", () => {
-          applyLanguageDefaults();
-          applyVideoLanguageDefaults();
+          const prior = EMAIL_I18N[previousLanguage].defaults;
+          const next = EMAIL_I18N[getLanguage()].defaults;
+          const title = clean(els.emailTitleInput.value);
+          const standard = els.emailTitlePresetInput.selectedIndex;
+          configureTitleOptions(standard >= 0 && standard < titleOptions().length ? titleOptions()[standard] : title);
+          for (const [id,key] of [["heroEyebrowInput","headerLabel"],["introInput","intro"],["nextStepsInput","nextSteps"]]) {
+            if(els[id].value === prior[key]) els[id].value = next[key];
+          }
+          if(state.crmOpening && els.directAnswerInput.value === state.crmOpening[previousLanguage]) {
+            els.directAnswerInput.value = state.crmOpening[getLanguage()];
+          }
+          const oldVideoTitle = previousLanguage === "es" ? "Video de la semana" : "Video of the Week";
+          if(els.videoTitleInput.value === oldVideoTitle){
+            const videoIntro = els.videoIntroInput.value;
+            applyVideoLanguageDefaults();
+            if(videoIntro && !/^(Descubre algunas de las aves y|Get a glimpse of the remarkable birds)/.test(videoIntro)) els.videoIntroInput.value = videoIntro;
+          }
+          previousLanguage = getLanguage();
           renderBlockControls();
           updateEmail();
         });
@@ -899,6 +927,7 @@ experiences waiting for you in Mindo.</textarea>
         const tour = record.tour_type || record.tour_category || record.tour_interest || "";
         const importedItems=crmEmailItems(record);
         const importedBlocks=importedItems.map(emailBlockForCrmItem).filter(Boolean);
+        if(state.restoredDraft) return;
         if(guestName) els.guestNameInput.value = titleCaseName(guestName);
         if(guests){
           const count = String(guests).match(/\d+/);
@@ -910,8 +939,26 @@ experiences waiting for you in Mindo.</textarea>
           els.datesPickerInput.value = isoDate;
           els.datesInput.value = formatDisplayDate(isoDate || date);
         }
-        if(tour) setEmailTitle(tour + " Options");
-        if(importedBlocks.length){
+        const language = clean(record.preferred_language || record.language).toLowerCase();
+        if(!state.restoredDraft && /^(en|es|english|spanish|español)$/.test(language)){
+          els.languageInput.value = /^(es|spanish|español)/.test(language) ? "es" : "en";
+          applyLanguageDefaults();
+          applyVideoLanguageDefaults();
+        }
+        if(!state.restoredDraft && (tour || importedBlocks.length)){
+          const hasBirding = importedBlocks.some(isBirdingEmailBlock) || /bird|aves|aviturismo/i.test(tour);
+          const hasTransport = importedBlocks.includes("transport-quito");
+          setEmailTitle(titleOptions()[hasTransport ? 3 : hasBirding ? 0 : 2]);
+          const pickup = clean(record.pickup_location || record.pickup_address_or_hotel);
+          if(hasTransport) state.crmOpening = {
+            en:pickup ? "I’ve put transportation first based on the pickup details you shared." : "I’ve put transportation first so you can review pickup and return options.",
+            es:pickup ? "Te comparto primero el transporte, teniendo en cuenta el lugar de recogida que nos indicaste." : "Te comparto primero las opciones de transporte para que puedas revisar la recogida y el regreso."
+          };
+          if(state.crmOpening && !clean(els.directAnswerInput.value)) els.directAnswerInput.value = state.crmOpening[getLanguage()];
+        }
+        if(importedBlocks.length && !state.restoredDraft){
+          const imported = new Set(importedBlocks);
+          state.selected = new Set([...state.selected].filter(id=>["included","next-steps","social-links"].includes(id) || imported.has(id)));
           importedBlocks.forEach(id=>state.selected.add(id));
           ["tour-custom-half-day","tour-custom-full-day"].forEach(id=>{
             const matching=importedItems.filter(item=>emailBlockForCrmItem(item)===id);
@@ -921,6 +968,9 @@ experiences waiting for you in Mindo.</textarea>
             if(Number.isFinite(amount)&&amount>0)state.overrides[id]=Object.assign({},state.overrides[id]||{},{price:"US$"+amount.toLocaleString("en-US",{maximumFractionDigits:2})+" total"});
           });
           state.order=smartOrder(getCatalog().blocks.filter(block=>state.selected.has(block.id))).map(block=>block.id);
+          if(state.crmOpening && state.order.includes("transport-quito")){
+            state.order = ["transport-quito", ...state.order.filter(id=>id !== "transport-quito")];
+          }
           saveOrder();
           renderBlockControls();
         }
@@ -1153,7 +1203,8 @@ experiences waiting for you in Mindo.</textarea>
               title: "Transporte de Quito a Mindo",
               description: "Podemos coordinar transporte privado desde Quito o el Aeropuerto de Quito hacia Mindo y de regreso. Por favor compartan los detalles de recogida/dejada y la cantidad de equipaje para coordinar el vehículo adecuado.",
               price: "$99 por trayecto",
-              duration: "Aproximadamente 1.5 horas",
+              privatePrice: "$180 ida y vuelta",
+              duration: "Aproximadamente 2 horas por trayecto",
               primaryCta: "Ver opción Quito"
             },
             "lodging-mindo-glambird": {
@@ -1259,7 +1310,11 @@ experiences waiting for you in Mindo.</textarea>
         ];
         const allowed = new Set(desiredOrder);
         const blocks = desiredOrder.map(id => mergedById.get(id)).filter(Boolean).map(block => {
-          if(["transport-quito", "lodging-recommendations", "lodging-mindo-glambird", "bird-quest"].includes(block.id)) return Object.assign({}, block, {group:"planning"});
+          if(block.id === "transport-quito"){
+            const {price, privatePrice, duration} = fallbackById.get(block.id);
+            return Object.assign({}, block, {group:"planning", price, privatePrice, duration});
+          }
+          if(["lodging-recommendations", "lodging-mindo-glambird", "bird-quest"].includes(block.id)) return Object.assign({}, block, {group:"planning"});
           if(block.id === "included") return Object.assign({}, block, {group:"included"});
           if(block.id === "next-steps") return Object.assign({}, block, {group:"nextSteps"});
           if(block.id === "birding-beyond-lodge") return Object.assign({}, block, {image:"https://mindobirdwatching.com/assets/images/locations/mbw_view_0001.jpg"});
@@ -1277,15 +1332,77 @@ experiences waiting for you in Mindo.</textarea>
         });
       }
 
+      const SPANISH_EMAIL_LINKS = {
+  "https://mindobirdwatching.com/activities/": "https://mindobirdwatching.com/es/actividades/",
+  "https://mindobirdwatching.com/activities/butterfly-tour/": "https://mindobirdwatching.com/es/actividades/tour-de-mariposas/",
+  "https://mindobirdwatching.com/activities/canyoning/": "https://mindobirdwatching.com/es/actividades/canyoning/",
+  "https://mindobirdwatching.com/activities/chocolate-tour/": "https://mindobirdwatching.com/es/actividades/tour-de-chocolate/",
+  "https://mindobirdwatching.com/activities/coffee-tour/": "https://mindobirdwatching.com/es/actividades/tour-de-cafe/",
+  "https://mindobirdwatching.com/activities/frog-concert/": "https://mindobirdwatching.com/es/actividades/concierto-de-ranas/",
+  "https://mindobirdwatching.com/activities/horseback-riding/": "https://mindobirdwatching.com/es/actividades/cabalgata/",
+  "https://mindobirdwatching.com/activities/mountain-biking/": "https://mindobirdwatching.com/es/actividades/ciclismo-de-montana/",
+  "https://mindobirdwatching.com/activities/night-walk/": "https://mindobirdwatching.com/es/actividades/caminata-nocturna/",
+  "https://mindobirdwatching.com/activities/orchid-garden-tour/": "https://mindobirdwatching.com/es/actividades/jardin-de-orquideas/",
+  "https://mindobirdwatching.com/activities/paintball/": "https://mindobirdwatching.com/es/actividades/paintball/",
+  "https://mindobirdwatching.com/activities/private-insect-macro-wildlife-search/": "https://mindobirdwatching.com/es/actividades/busqueda-privada-insectos-macrofauna/",
+  "https://mindobirdwatching.com/activities/quad-tour/": "https://mindobirdwatching.com/es/actividades/tour-en-quad/",
+  "https://mindobirdwatching.com/activities/tubing/": "https://mindobirdwatching.com/es/actividades/tubing/",
+  "https://mindobirdwatching.com/activities/waterfall-tour/": "https://mindobirdwatching.com/es/actividades/tour-de-cascadas/",
+  "https://mindobirdwatching.com/activities/ziplining/": "https://mindobirdwatching.com/es/actividades/canopy/",
+  "https://mindobirdwatching.com/bird-quest/": "https://mindobirdwatching.com/es/reto-de-aves/",
+  "https://mindobirdwatching.com/quito-to-mindo-cloud-forest-day-trip/": "https://mindobirdwatching.com/es/excursion-quito-mindo-bosque-nublado/",
+  "https://mindobirdwatching.com/recommendations/": "https://mindobirdwatching.com/es/recomendaciones/",
+  "https://mindobirdwatching.com/recommendations/mindoglambird/": "https://mindobirdwatching.com/es/recomendaciones/mindoglambird/",
+  "https://mindobirdwatching.com/tours/": "https://mindobirdwatching.com/es/tours/",
+  "https://mindobirdwatching.com/tours/andean-cock-of-the-rock-dawn/": "https://mindobirdwatching.com/es/tours/gallo-de-la-pena-andino-al-amanecer/",
+  "https://mindobirdwatching.com/tours/jewels-morning-forest-birding/": "https://mindobirdwatching.com/es/tours/joyas-del-bosque-matutino/",
+  "https://mindobirdwatching.com/tours/mindo-hummingbird-tour/": "https://mindobirdwatching.com/es/tours/tour-de-colibries-mindo/",
+  "https://mindobirdwatching.com/tours/quest-five-toucans-guide/": "https://mindobirdwatching.com/es/tours/busqueda-cinco-tucanes-y-gallo-de-la-pena/",
+  "https://mindobirdwatching.com/tours/spectacled-bear-tour-ecuador/": "https://mindobirdwatching.com/es/tours/tour-oso-de-anteojos-ecuador/",
+  "https://mindobirdwatching.com/tours/target-bird-tour-builder/": "https://mindobirdwatching.com/es/tours/constructor-tour-aves-objetivo/"
+};
+      const SPANISH_EMAIL_ART = {
+        "tour-jewels":"mbw_tour_promos_HDT_mbw004_es.jpg",
+        "tour-andean":"mbw_tour_promos_HDT_mbw005_es.jpg",
+        "tour-full-day":"mbw_tour_promos_FDT_mbw006_es.jpg",
+        "tour-custom-half-day":"mbw_tour_promos_custom_HDT_es.jpg",
+        "tour-custom-full-day":"mbw_tour_promos_custom_FDT_es.jpg",
+        "night-walk":"mbw_tour_promos_night_walk_wide_es.jpg",
+        "activities-more":"mbw_activities_wide_es.jpg",
+        "activity-flora":"mbw_tour_promos_floral_tour_es.png"
+      };
+      const SPANISH_EMAIL_TITLES = {
+        "tour-bear-half-day":"Tour de medio día extendido para observar al oso de anteojos",
+        "tour-bear-full-day":"Tour de día completo de oso de anteojos, cóndor y fauna andina",
+        "activity-chocolate":"Tour de chocolate",
+        "activity-butterfly":"Visita al mariposario",
+        "activity-waterfall":"Caminata a las cascadas",
+        "activity-canyoning":"Barranquismo",
+        "activity-canopy":"Tirolesa"
+      };
+      function localizedEmailBlock(block){
+        const copy = getTranslation("blocks",block.id) || {};
+        const result = communications.block({...block,...copy},communications.byId(block.id),"es",state.brandId);
+        result.title = SPANISH_EMAIL_TITLES[block.id] || copy.title || result.title;
+        result.image = SPANISH_EMAIL_ART[block.id]
+          ? "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/" + SPANISH_EMAIL_ART[block.id]
+          : copy.image || result.image;
+        // The shared frog-concert card borrowed the Night Walk artwork.
+        if(block.id === "activity-frog-concert" && /night_walk/.test(result.image || "")) result.image = "";
+        result.url = SPANISH_EMAIL_LINKS[result.url] || result.url;
+        return result;
+      }
+
       function getLocalizedCatalog(){
         const catalog = getCatalog();
         const lang = getLanguage();
-        if(lang === "en") return catalog;
+        if(lang === "en") return {...catalog,blocks:catalog.blocks.map(block=>block.id === "activity-frog-concert" && /night_walk/.test(block.image || "")
+          ? {...block,image:""} : block)};
         return Object.assign({}, catalog, {
           groups: (catalog.groups || []).map(group => Object.assign({}, group, {
-            label: getTranslation("groups", group.id, "label") || group.label
+            label: getTranslation("groups", group.id, "label") || ({tours:"Tours",nextSteps:"Próximos pasos",planning:"Planificación"})[group.id] || group.label
           })),
-          blocks: (catalog.blocks || []).map(block=>communications.block(localizeBlock(block),communications.byId(block.id),lang,state.brandId))
+          blocks: (catalog.blocks || []).map(localizedEmailBlock)
         });
       }
 
@@ -1325,11 +1442,6 @@ experiences waiting for you in Mindo.</textarea>
         const standard = titleOptions().includes(value);
         els.emailTitlePresetInput.value = standard ? value : "__custom__";
         els.emailTitleInput.hidden = standard;
-      }
-
-      function localizeBlock(block){
-        const translated = getTranslation("blocks", block.id) || {};
-        return Object.assign({}, block, translated);
       }
 
       function getTranslation(section, id, key){
@@ -1721,8 +1833,9 @@ experiences waiting for you in Mindo.</textarea>
               eyebrow:"Door-to-door transportation",
               title:"Quito to Mindo Transportation",
               description:"We provide safe and secure private door-to-door transportation from Quito or Quito Airport to Mindo and back. Please share your pickup and return locations, preferred timing, and luggage quantity so we can coordinate the right vehicle.",
-              price:"$99 each way / $180 round trip",
-              duration:"About 1.5 hours",
+              price:"$99 each way",
+              privatePrice:"$180 round trip",
+              duration:"Approximately 2 hours each way",
               image:"https://mindobirdwatching.com/assets/images/pages/home/MBW-Assets-homepage-top.jpg",
               url:"https://mindobirdwatching.com/quito-to-mindo-cloud-forest-day-trip/",
               video:"",
@@ -2115,12 +2228,6 @@ experiences waiting for you in Mindo.</textarea>
             title: "Quito to Mindo Day Tour Options",
             blocks: ["transport-quito", "tour-full-day", "included", "night-walk", "activities-more", "next-steps", "social-links"],
             intro: "Thank you for reaching out. We provide safe and secure private door-to-door transportation between Quito and Mindo and can coordinate it with a birdwatching experience. Below you’ll find the recommended tour, transportation details, timing, and optional activities.",
-            overrides: {
-              "transport-quito": {
-                price: "$99 each way",
-                privatePrice: "Round trip: $180"
-              }
-            },
             compact: false,
             hero: true
           },
@@ -2202,6 +2309,7 @@ experiences waiting for you in Mindo.</textarea>
         const videoUrl = clean(els.videoUrlInput.value);
         els.videoPreview.textContent = videoUrl ? (clean(els.videoTitleInput.value) || "Video of the Week") + " — " + videoUrl : "Add a YouTube URL to include this optional section.";
         renderSelectedSummary();
+        persistCommunicationDraft();
       }
 
       function buildEmailHtml(){
@@ -2213,7 +2321,7 @@ experiences waiting for you in Mindo.</textarea>
         const brand = applySiteContact(catalog.brand);
         const includedBlock = catalog.blocks.find(block => block.id === "included" && state.selected.has(block.id));
         const selectedBlocks = orderSelectedBlocks(catalog.blocks.filter(block => state.selected.has(block.id) && block.id !== "included"));
-        const guestName = firstNameOnly(els.guestNameInput.value) || "Guest";
+        const guestName = firstNameOnly(els.guestNameInput.value) || (getLanguage() === "es" ? "" : "there");
         const dates = formatDisplayDate(els.datesPickerInput.value || els.datesInput.value);
         const guestCount = clean(els.guestCountInput.value);
         const title = clean(els.emailTitleInput.value) || titleOptions()[0];
@@ -2235,14 +2343,13 @@ experiences waiting for you in Mindo.</textarea>
           "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0' style='background:#C7DAAC;'><tr><td align='center' style='padding:22px 10px;'>",
           "<table role='presentation' width='640' cellspacing='0' cellpadding='0' border='0' style='width:640px; max-width:640px;'>",
           renderHeader(brand),
-          els.showHeroInput.checked ? renderHero(brand, title, guestName, meta, combinedIntro(directAnswer, intro)) : renderIntroOnly(title, guestName, meta, combinedIntro(directAnswer, intro)),
+          els.showHeroInput.checked && els.heroChoiceInput.value !== "none" ? renderHero({...brand,hero:emailHeroImage(brand,selectedBlocks)}, title, guestName, meta, combinedIntro(directAnswer, intro)) : renderIntroOnly(title, guestName, meta, combinedIntro(directAnswer, intro)),
           renderOrderedBlocks(selectedBlocks, includedBlock),
-          renderRecentSightings(selectedBlocks),
-          hasSelectedType(selectedBlocks, "nextSteps") ? "" : renderNextSteps({ title: "Next Steps", description: nextSteps }),
+          hasSelectedType(selectedBlocks, "nextSteps") ? "" : renderNextSteps({ title: getLanguage() === "es" ? "Próximos pasos" : "Next Steps", description: nextSteps }),
           renderReadyCta(brand, nextSteps),
           renderEcuadorPlanning(),
           renderSignature(brand),
-          renderTravelerNote(),
+          selectedBlocks.some(block=>isBirdingEmailBlock(block.id)) && Number(guestCount) === 1 ? renderTravelerNote() : "",
           renderBrandFooter(brand),
           "</table>",
           "</td></tr></table>",
@@ -2254,12 +2361,27 @@ experiences waiting for you in Mindo.</textarea>
         return [clean(directAnswer), clean(intro)].filter(Boolean).join("\n\n");
       }
 
+      function isBirdingEmailBlock(id){
+        return /^(tour-(andean|jewels|full-day|hummingbird|custom(?:-half-day|-full-day)?|solo)|birding-beyond-lodge)$/.test(id);
+      }
+
+      function emailHeroImage(brand,blocks){
+        let choice = els.heroChoiceInput.value;
+        if(choice === "auto") {
+          choice = blocks.some(block=>/^tour-bear-/.test(block.id)) ? "bear"
+            : blocks.some(block=>isBirdingEmailBlock(block.id)) ? "birding" : "brand";
+        }
+        const base = "https://mindobirdwatching.com/assets/images/email-cards/mbw_itinerary_cards-";
+        return choice === "bear" ? base + "osos.jpeg" : choice === "birding" ? base + "birding.jpeg" : brand.hero;
+      }
+
       function renderRecentSightings(blocks){
         const selected = new Set(blocks.map(block => block.id));
-        const half = selected.has("tour-andean") || selected.has("tour-jewels");
-        const full = selected.has("tour-full-day");
-        const custom = selected.has("tour-custom");
-        if (!half && !full && !custom) return "";
+        if(!blocks.some(block=>isBirdingEmailBlock(block.id))) return "";
+        const half = ["tour-andean","tour-jewels","tour-custom-half-day"].some(id=>selected.has(id));
+        const full = selected.has("tour-full-day") || selected.has("tour-custom-full-day");
+        const custom = blocks.some(block=>isBirdingEmailBlock(block.id) &&
+          !["tour-andean","tour-jewels","tour-custom-half-day","tour-full-day","tour-custom-full-day"].includes(block.id));
         const spanish = getLanguage() === "es";
         const page = spanish ? "/es/birding/avistamientos-recientes-mindo/" : "/birding/recent-bird-sightings-mindo/";
         const duration = !custom && half !== full ? (half ? "half-day" : "full-day") : "";
@@ -2272,9 +2394,11 @@ experiences waiting for you in Mindo.</textarea>
         const text = spanish
           ? "Consulta las listas de aves que nuestros guías registraron en salidas recientes. Después de tu tour de aves, también recibirás tu propia lista."
           : "See what our guides recorded on recent tours. After your birding tour, we’ll email you the checklist from your own outing.";
+        const image = els.compactCardsInput.checked ? "" :
+          "<tr><td><img src='https://mindobirdwatching.com/assets/images/pages/mbw_itinerary_cards_recent_sightings_001.jpeg' width='600' alt='' style='display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:17px 17px 0 0;'></td></tr>";
         return "<tr><td style='padding:0 20px 10px;'>" +
           "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0' style='background:#F6FAF0;border:1px solid #C8DABD;border-radius:18px;'>" +
-          "<tr><td style='padding:18px 20px;'><p style='margin:0 0 12px;font-size:14px;line-height:21px;color:#071923;'>" + esc(text) + "</p>" +
+          image + "<tr><td style='padding:18px 20px;'><p style='margin:0 0 12px;font-size:14px;line-height:21px;color:#071923;'>" + esc(text) + "</p>" +
           "<a href='" + attr(url) + "' style='display:inline-block;background:#0D5925;color:#fff;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:12px 16px;border-radius:12px;'>" +
           esc(label) + "</a></td></tr></table></td></tr>";
       }
@@ -2282,6 +2406,7 @@ experiences waiting for you in Mindo.</textarea>
       function renderOrderedBlocks(blocks, includedBlock){
         const groupLabels = new Map(getLocalizedCatalog().groups.map(group => [group.id, group.label]));
         let previousGroup = "";
+        const lastBirding = blocks.findLastIndex(block=>isBirdingEmailBlock(block.id));
         return blocks.map((block, index) => {
           const showHeading = ["tours", "activities", "planning"].includes(block.group) && block.group !== previousGroup;
           previousGroup = block.group;
@@ -2289,7 +2414,8 @@ experiences waiting for you in Mindo.</textarea>
           const closesTours = block.group === "tours" && (!nextBlock || nextBlock.group !== "tours");
           const followsNightWalk = block.id === "night-walk";
           const contextualIncluded = includedBlock && (closesTours || followsNightWalk) ? renderIncluded(resolveBlock(includedBlock)) : "";
-          return (showHeading ? renderEmailGroupHeading(groupLabels.get(block.group) || block.group) : "") + renderBlock(resolveBlock(block)) + contextualIncluded;
+          return (showHeading ? renderEmailGroupHeading(groupLabels.get(block.group) || block.group) : "") + renderBlock(resolveBlock(block)) + contextualIncluded +
+            (index === lastBirding ? renderRecentSightings(blocks) : "");
         }).join("");
       }
 
@@ -2376,12 +2502,12 @@ experiences waiting for you in Mindo.</textarea>
         return "" +
           "<tr><td style='padding:0 20px 10px;'>" +
           "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0' style='background:#0D5925; border-radius:18px; overflow:hidden; box-shadow:0 18px 55px rgba(7,25,35,.10);'>" +
-          "<tr><td><img src='" + attr(brand.hero) + "' width='600' alt='Mindo cloud forest' style='display:block; width:100%; max-width:600px; height:auto; border:0;'></td></tr>" +
+          "<tr><td><img src='" + attr(brand.hero) + "' width='600' alt='' style='display:block; width:100%; max-width:600px; height:auto; border:0;'></td></tr>" +
           "<tr><td style='padding:24px 26px;'>" +
           "<div style='font-size:11px; line-height:15px; letter-spacing:.08em; text-transform:uppercase; color:#DCEBC8; font-weight:900;'>" + esc(clean(els.heroEyebrowInput.value) || (getLanguage() === "es" ? "Tours privados y grupales en el bosque nublado" : "Private & group cloud forest tours")) + "</div>" +
           (meta ? "<div style='margin-top:6px; font-size:13px; line-height:18px; color:#DCEBC8; font-weight:900;'>" + esc(meta) + "</div>" : "") +
           "<h1 style=\"margin:6px 0 9px; font-family:Georgia, 'Times New Roman', serif; font-size:38px; line-height:42px; color:#ffffff; font-weight:700; letter-spacing:-.02em;\">" + esc(title) + "</h1>" +
-          "<p style='margin:0; font-size:15px; line-height:23px; color:#F4FAEF;'>" + esc(t("greeting")) + " " + esc(guestName) + ",<br><br>" + esc(intro).replace(/\r?\n/g, "<br>") + "</p>" +
+          "<p style='margin:0; font-size:15px; line-height:23px; color:#F4FAEF;'>" + esc(t("greeting")) + (guestName ? " " + esc(guestName) : "") + ",<br><br>" + esc(intro).replace(/\r?\n/g, "<br>") + "</p>" +
           "</td></tr></table></td></tr>";
       }
 
@@ -2393,7 +2519,7 @@ experiences waiting for you in Mindo.</textarea>
           "<div style='font-size:11px; line-height:15px; letter-spacing:.08em; text-transform:uppercase; color:#DCEBC8; font-weight:900;'>" + esc(clean(els.heroEyebrowInput.value) || (getLanguage() === "es" ? "Tours privados y grupales en el bosque nublado" : "Private & group cloud forest tours")) + "</div>" +
           (meta ? "<div style='margin-top:6px; font-size:13px; line-height:18px; color:#DCEBC8; font-weight:900;'>" + esc(meta) + "</div>" : "") +
           "<h1 style=\"margin:6px 0 9px; font-family:Georgia, 'Times New Roman', serif; font-size:34px; line-height:38px; color:#ffffff; font-weight:700; letter-spacing:-.02em;\">" + esc(title) + "</h1>" +
-          "<p style='margin:0; font-size:15px; line-height:23px; color:#F4FAEF;'>" + esc(t("greeting")) + " " + esc(guestName) + ",<br><br>" + esc(intro).replace(/\r?\n/g, "<br>") + "</p>" +
+          "<p style='margin:0; font-size:15px; line-height:23px; color:#F4FAEF;'>" + esc(t("greeting")) + (guestName ? " " + esc(guestName) : "") + ",<br><br>" + esc(intro).replace(/\r?\n/g, "<br>") + "</p>" +
           "</td></tr></table></td></tr>";
       }
 
@@ -2428,6 +2554,37 @@ experiences waiting for you in Mindo.</textarea>
           "</td></tr></table></td></tr></table></td></tr>";
       }
 
+      const WIDE_EMAIL_IMAGES = {
+  "https://mindobirdwatching.com/assets/images/food/mbw_breakfast_001.jpeg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_breakfast_001-9f468fa2.jpeg",
+  "https://mindobirdwatching.com/assets/images/food/mbw_lunch_chicken_001.jpeg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_lunch_chicken_001-aa32961d.jpeg",
+  "https://mindobirdwatching.com/assets/images/locations/mbw_view_0001.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_view_0001-ceee8e4e.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/activities/butterly-tour/mbw_butterflies_0001.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_butterflies_0001-ee93ecbd.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/activities/chocolate-tour/chocolate_tour_horizontal_01.jpg": "https://mindobirdwatching.com/assets/images/email-cards/chocolate_tour_horizontal_01-b5a98d47.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/activities/waterfall-fall-tour/mbw_waterfall_003.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_waterfall_003-c3630b2d.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/home/MBW-Assets-homepage-top.jpg": "https://mindobirdwatching.com/assets/images/email-cards/MBW-Assets-homepage-top-40ecde8e.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/mbw_custom_tour_01.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_custom_tour_01-b622e56c.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/recommendations/dominique/eco_suite/mbw_dom_eco_suite_02.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_dom_eco_suite_02-2eb83a8c.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/hummingbird-tour/mbw-hummingbird-tour-003.jpeg": "https://mindobirdwatching.com/assets/images/email-cards/mbw-hummingbird-tour-003-609fbb60.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/osos/mbw_osos_hero_01.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_osos_hero_01-927c5567.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/osos/mbw_osos_img_03.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_osos_img_03-998f235f.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_activities_wide_en.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_activities_wide_en-85f7fb85.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_activities_wide_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_activities_wide_es-10d7b1d8.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_FDT_mbw006_en.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_FDT_mbw006_en-56d76c74.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_FDT_mbw006_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_FDT_mbw006_es-ba98c9cc.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_HDT_mbw004_en.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_HDT_mbw004_en-789e431b.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_HDT_mbw004_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_HDT_mbw004_es-a943f1b6.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_HDT_mbw005_en.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_HDT_mbw005_en-833296f0.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_HDT_mbw005_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_HDT_mbw005_es-a75626c8.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_custom_FDT_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_custom_FDT_es-4814fc9d.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_custom_HDT_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_custom_HDT_es-523637e8.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_floral_tour_es.png": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_floral_tour_es-a4d23286.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_night_walk_wide_en.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_night_walk_wide_en-18519947.jpeg",
+  "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/mbw_tour_promos_night_walk_wide_es.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tour_promos_night_walk_wide_es-174b436c.jpeg",
+  "https://mindobirdwatching.com/assets/images/quest/mbw_bird_quest_003.jpg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_bird_quest_003-67a0894e.jpeg",
+  "https://mindobirdwatching.com/assets/images/tours/custom/mbw_tous_custom_full_day_tour_001.jpeg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tous_custom_full_day_tour_001-9c4de99e.jpeg",
+  "https://mindobirdwatching.com/assets/images/tours/custom/mbw_tous_custom_half_day_tour_001.jpeg": "https://mindobirdwatching.com/assets/images/email-cards/mbw_tous_custom_half_day_tour_001-c77182de.jpeg",
+  "https://mindobirdwatching.com/recommendations/mindoglambird/mindoglambird_pool_01.jpeg": "https://mindobirdwatching.com/assets/images/email-cards/mindoglambird_pool_01-d945475d.jpeg"
+};
       function renderImageCard(block){
         const priceLines = [block.price, block.privatePrice, block.duration, block.minimum].filter(Boolean);
         const activityCard = block.group === "activities";
@@ -2436,7 +2593,7 @@ experiences waiting for you in Mindo.</textarea>
         return "" +
           "<tr><td style='padding:0 20px 10px;'>" +
           "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0' style='background:#ffffff; border:1px solid rgba(7,25,35,.14); border-radius:18px; overflow:hidden;'>" +
-          (block.image ? "<tr><td><a href='" + attr(block.url || "#") + "' style='text-decoration:none;'><img src='" + attr(block.image) + "' width='600' alt='" + attr(block.title) + "' style='display:block; width:100%; max-width:600px; height:auto; border:0;'></a></td></tr>" : "") +
+          (block.image ? "<tr><td><a href='" + attr(block.url || "#") + "' style='text-decoration:none;'><img src='" + attr(WIDE_EMAIL_IMAGES[block.image] || block.image) + "' width='600' height='338' alt='" + attr(block.title) + "' style='display:block; width:100%; max-width:600px; height:auto; aspect-ratio:16/9; object-fit:cover; border:0;'></a></td></tr>" : "") +
           "<tr><td style='padding:20px 22px;'>" +
           "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0'><tr>" +
           "<td width='" + contentWidth + "' valign='top' style='padding-right:18px;'>" +
