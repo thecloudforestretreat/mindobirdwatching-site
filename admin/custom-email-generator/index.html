@@ -960,6 +960,7 @@ experiences waiting for you in Mindo.</textarea>
           const imported = new Set(importedBlocks);
           state.selected = new Set([...state.selected].filter(id=>["included","next-steps","social-links"].includes(id) || imported.has(id)));
           importedBlocks.forEach(id=>state.selected.add(id));
+          if(importedBlocks.some(isBirdingEmailBlock)) state.selected.add("recent-sightings");
           ["tour-custom-half-day","tour-custom-full-day"].forEach(id=>{
             const matching=importedItems.filter(item=>emailBlockForCrmItem(item)===id);
             if(matching.length!==1)return;
@@ -1295,7 +1296,9 @@ experiences waiting for you in Mindo.</textarea>
       };
 
       function getCatalog(){
-        return communications.emailCatalog(ensureRequiredBlocks(window.MBW_EMAIL_BLOCKS || buildDefaultCatalog()),state.brandId,"en");
+        const catalog = communications.emailCatalog(ensureRequiredBlocks(window.MBW_EMAIL_BLOCKS || buildDefaultCatalog()),state.brandId,"en");
+        catalog.blocks.find(block => block.id === "recent-sightings").group = "tours";
+        return catalog;
       }
 
       function ensureRequiredBlocks(catalog){
@@ -1305,12 +1308,13 @@ experiences waiting for you in Mindo.</textarea>
         const mergedById = new Map(loadedBlocks.map(block => [block.id, Object.assign({}, fallbackById.get(block.id) || {}, block)]));
         fallback.blocks.forEach(block => { if(!mergedById.has(block.id)) mergedById.set(block.id, block); });
         const desiredOrder = [
-          "tour-jewels", "tour-andean", "tour-full-day", "tour-hummingbird", "tour-bear-half-day", "tour-bear-full-day", "tour-custom", "tour-custom-half-day", "tour-custom-full-day", "birding-beyond-lodge",
+          "tour-jewels", "tour-andean", "tour-full-day", "tour-hummingbird", "tour-bear-half-day", "tour-bear-full-day", "tour-custom", "tour-custom-half-day", "tour-custom-full-day", "birding-beyond-lodge", "recent-sightings",
           "night-walk", "activity-waterfall", "activity-butterfly", "activity-chocolate", "activity-frog-concert", "activities-more", "meal-breakfast", "meal-lunch",
           "transport-quito", "lodging-recommendations", "lodging-mindo-glambird", "bird-quest",
           "included", "next-steps", "social-links", "video-week"
         ];
         const allowed = new Set(desiredOrder);
+        mergedById.set("recent-sightings", {id:"recent-sightings", group:"tours", type:"info", title:"Recent Bird Sightings"});
         const blocks = desiredOrder.map(id => mergedById.get(id)).filter(Boolean).map(block => {
           if(block.id === "transport-quito"){
             const {price, privatePrice, duration} = fallbackById.get(block.id);
@@ -1383,6 +1387,7 @@ experiences waiting for you in Mindo.</textarea>
         "activity-canopy":"Tirolesa"
       };
       function localizedEmailBlock(block){
+        if(block.id === "recent-sightings") return {...block,title:"Avistamientos recientes"};
         const copy = getTranslation("blocks",block.id) || {};
         const result = communications.block({...block,...copy},communications.byId(block.id),"es",state.brandId);
         result.title = SPANISH_EMAIL_TITLES[block.id] || copy.title || result.title;
@@ -2114,11 +2119,11 @@ experiences waiting for you in Mindo.</textarea>
         const priceValue = attr((state.overrides[block.id] && state.overrides[block.id].price) || "");
         const privateValue = attr((state.overrides[block.id] && state.overrides[block.id].privatePrice) || "");
         const durationValue = attr((state.overrides[block.id] && state.overrides[block.id].duration) || "");
-        const showOverrides = ["tour", "activity", "feature", "info"].includes(block.type);
+        const showOverrides = block.id !== "recent-sightings" && ["tour", "activity", "feature", "info"].includes(block.type);
 
         card.innerHTML =
           "<div class='toggleHead'>" +
-            "<input type='checkbox' aria-label='Select block'" + checked + ">" +
+            "<input type='checkbox' aria-label='" + attr(block.title) + "'" + checked + ">" +
             "<div class='toggleText'>" +
               "<div class='toggleTitle'></div>" +
               "<div class='toggleMeta'></div>" +
@@ -2255,6 +2260,7 @@ experiences waiting for you in Mindo.</textarea>
         if(!config) return;
         const presetText = (EMAIL_I18N[getLanguage()].presets || {})[preset] || {};
         state.selected = new Set(config.blocks);
+        if(config.blocks.some(isBirdingEmailBlock)) state.selected.add("recent-sightings");
         state.groupOrder = defaultGroupOrder();
         state.order = smartOrder(getCatalog().blocks.filter(block => state.selected.has(block.id))).map(block => block.id);
         state.overrides = Object.assign({}, config.overrides || {});
@@ -2293,6 +2299,10 @@ experiences waiting for you in Mindo.</textarea>
           const valid=new Set(getCatalog().blocks.map(x=>x.id));
           state.selected=new Set((draft.selected||[]).filter(id=>valid.has(id)));
           state.order=(draft.order||[]).filter(id=>valid.has(id));
+          if(!draft.recentSightingsSelectable && [...state.selected].some(isBirdingEmailBlock)){
+            state.selected.add("recent-sightings");
+            insertInRecommendedPosition("recent-sightings");
+          }
           state.overrides=draft.overrides||{};
           if(state.brandId!=='mbw')state.openGroups.add('activities');
         }catch(error){console.warn('Saved email draft could not be restored');}
@@ -2304,7 +2314,7 @@ experiences waiting for you in Mindo.</textarea>
             if(['htmlOutput','communicationBrand'].includes(input.id))return;
             fields[input.id]=input.type==='checkbox'?input.checked:input.value;
           });
-          localStorage.setItem('mbwEmailCommunicationDraftV1',JSON.stringify({contextKey:communicationContextKey(),brandId:state.brandId,billingBrandId:communications.billing.brandId,fields,selected:[...state.selected],order:state.order,overrides:state.overrides}));
+          localStorage.setItem('mbwEmailCommunicationDraftV1',JSON.stringify({contextKey:communicationContextKey(),brandId:state.brandId,billingBrandId:communications.billing.brandId,recentSightingsSelectable:true,fields,selected:[...state.selected],order:state.order,overrides:state.overrides}));
         }catch(error){console.warn('Email draft could not be saved on this browser');}
       }
       function updateEmail(){
@@ -2382,7 +2392,6 @@ experiences waiting for you in Mindo.</textarea>
 
       function renderRecentSightings(blocks){
         const selected = new Set(blocks.map(block => block.id));
-        if(!blocks.some(block=>isBirdingEmailBlock(block.id))) return "";
         const half = ["tour-andean","tour-jewels","tour-custom-half-day"].some(id=>selected.has(id));
         const full = selected.has("tour-full-day") || selected.has("tour-custom-full-day");
         const custom = blocks.some(block=>isBirdingEmailBlock(block.id) &&
@@ -2409,16 +2418,16 @@ experiences waiting for you in Mindo.</textarea>
       function renderOrderedBlocks(blocks, includedBlock){
         const groupLabels = new Map(getLocalizedCatalog().groups.map(group => [group.id, group.label]));
         let previousGroup = "";
-        const lastBirding = blocks.findLastIndex(block=>isBirdingEmailBlock(block.id));
         return blocks.map((block, index) => {
           const showHeading = ["tours", "activities", "planning"].includes(block.group) && block.group !== previousGroup;
           previousGroup = block.group;
-          const nextBlock = blocks[index + 1];
-          const closesTours = block.group === "tours" && (!nextBlock || nextBlock.group !== "tours");
+          const nextBlock = blocks[index + (blocks[index + 1]?.id === "recent-sightings" ? 2 : 1)];
+          const closesTours = block.group === "tours" && block.id !== "recent-sightings" &&
+            (!nextBlock || nextBlock.group !== "tours");
           const followsNightWalk = block.id === "night-walk";
           const contextualIncluded = includedBlock && (closesTours || followsNightWalk) ? renderIncluded(resolveBlock(includedBlock)) : "";
-          return (showHeading ? renderEmailGroupHeading(groupLabels.get(block.group) || block.group) : "") + renderBlock(resolveBlock(block)) + contextualIncluded +
-            (index === lastBirding ? renderRecentSightings(blocks) : "");
+          const card = block.id === "recent-sightings" ? renderRecentSightings(blocks) : renderBlock(resolveBlock(block));
+          return (showHeading ? renderEmailGroupHeading(groupLabels.get(block.group) || block.group) : "") + card + contextualIncluded;
         }).join("");
       }
 
@@ -2448,7 +2457,7 @@ experiences waiting for you in Mindo.</textarea>
 
       function blockPriority(block){
         const canonical = [
-          "tour-jewels", "tour-andean", "tour-full-day", "tour-hummingbird", "tour-bear-half-day", "tour-bear-full-day", "tour-custom", "tour-custom-half-day", "tour-custom-full-day", "birding-beyond-lodge",
+          "tour-jewels", "tour-andean", "tour-full-day", "tour-hummingbird", "tour-bear-half-day", "tour-bear-full-day", "tour-custom", "tour-custom-half-day", "tour-custom-full-day", "birding-beyond-lodge", "recent-sightings",
           "night-walk", "activity-waterfall", "activity-butterfly", "activity-chocolate", "activity-frog-concert", "activities-more", "meal-breakfast", "meal-lunch",
           "transport-quito", "lodging-recommendations", "lodging-mindo-glambird", "bird-quest",
           "included", "next-steps", "social-links", "video-week"
