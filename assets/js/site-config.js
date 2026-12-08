@@ -313,15 +313,33 @@
     return (hasAttributionConsent() && attribution && attribution.getPageUrl && attribution.getPageUrl()) || source.origin + source.pathname;
   }
 
+  // An inquiry reference travels only in the guest's message. No cookies,
+  // visitor profile, analytics request or server write is needed to create it.
+  function prepareInquiryReference(href) {
+    var url = new URL(href, window.location.origin);
+    var message = url.searchParams.get("text") || "";
+    var existing = message.match(/(?:Reference|Referencia):\s*(ci_[A-Za-z0-9_-]{4,120})/i);
+    if (existing) return { url: url.toString(), contact_intent_id: existing[1], reference_kind: "message_only" };
+    var bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    var id = "ci_o_" + Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+    var label = getPageLanguage() === "es" ? "Referencia" : "Reference";
+    url.searchParams.set("text", message + "\n\n" + label + ": " + id);
+    return { url: url.toString(), contact_intent_id: id, reference_kind: "message_only" };
+  }
+
   function prepareAttributedWhatsAppUrl(url, metadata) {
-    if (!hasAttributionConsent()) return Promise.resolve({ url: url, contact_intent_id: null });
+    if (!hasAttributionConsent()) return Promise.resolve(prepareInquiryReference(url));
     return Promise.race([loadAttribution(), timeoutAfter(ATTRIBUTION_WAIT_MS)]).then(function (attribution) {
-      if (!hasAttributionConsent()) return { url: url, contact_intent_id: null };
+      if (!hasAttributionConsent()) return prepareInquiryReference(url);
       var prepared = attribution.prepareContactUrl(url, metadata || {});
       if (!prepared || !prepared.url || !prepared.contact_intent_id) {
         throw new Error("WhatsApp reference could not be created");
       }
       return prepared;
+    }).catch(function (error) {
+      reportAttributionFailure(error, metadata);
+      return prepareInquiryReference(url);
     });
   }
 
@@ -352,7 +370,6 @@
 
       // Own the click so the generic analytics listener cannot record it twice.
       event.stopImmediatePropagation();
-      if (!hasAttributionConsent()) return;
       event.preventDefault();
 
       var href = anchor.getAttribute("href") || "";
@@ -443,6 +460,7 @@
   }
 
   window.MBW_SITE_CONFIG.buildWhatsAppUrl = buildWhatsAppUrl;
+  window.MBW_SITE_CONFIG.prepareInquiryReference = prepareInquiryReference;
   window.MBW_SITE_CONFIG.whatsappPageUrl = whatsappPageUrl;
   window.MBW_SITE_CONFIG.getActiveWhatsAppContact = getActiveWhatsAppContact;
   window.MBW_SITE_CONFIG.whatsappRouting = whatsappRouting;

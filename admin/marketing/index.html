@@ -190,6 +190,17 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
 </div></div></nav></div>
   <main class="shell">
     <section class="hero"><div class="top"><div class="brand"><img src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt="Mindo Bird Watching" /><div><h1>Marketing Performance</h1><p>Review inquiries, bookings, and acquisition for the selected period.</p></div></div><div class="actions"><a class="btn" href="/guest-crm/">Guest CRM</a><button class="primary" id="refreshBtn" type="button">Refresh live data</button></div></div><div class="rangeBar"><div class="rangeControls"><div class="field"><label for="rangeInput">Date range</label><select id="rangeInput"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="month">This month</option><option value="custom">Custom</option><option value="all">All available</option></select></div><div class="field"><label for="marketInput">Market</label><select id="marketInput"><option value="all">All markets</option><option value="us">United States</option><option value="netherlands">Netherlands</option><option value="uk">United Kingdom</option></select></div><div class="field"><label for="startInput">Start</label><input id="startInput" type="date" /></div><div class="field"><label for="endInput">End</label><input id="endInput" type="date" /></div></div><p class="statusText" id="statusText" role="status" aria-live="polite">Loading live marketing data…</p></div></section>
+    <details class="panel reportDisclosure"><summary>Build a campaign or partner link</summary>
+      <p>Use these links on ads, newsletters, or partner sites. Do not add campaign tags to links between pages on this website.</p>
+      <div class="rangeControls">
+        <label class="field">Destination page<input id="campaignDestination" type="url" placeholder="https://mindobirdwatching.com/tours/full-day/"></label>
+        <label class="field">Source<select id="campaignSource"><option value="meta">Meta</option><option value="google">Google</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="newsletter">Newsletter</option><option value="experienceecuador">Experience Ecuador</option><option value="mbw_guide">Guide / partner</option><option value="whatsapp">WhatsApp</option></select></label>
+        <label class="field">Medium<select id="campaignMedium"><option value="paid_social">Paid social</option><option value="cpc">Paid search</option><option value="organic_social">Organic social</option><option value="email">Email</option><option value="partner">Partner</option><option value="referral">Referral</option><option value="qr">QR</option></select></label>
+        <label class="field">Campaign<input id="campaignName" placeholder="december_birding_2026"></label>
+        <label class="field">Content / partner code (optional)<input id="campaignContent" placeholder="full_day_video"></label>
+      </div><button id="buildCampaignLink" type="button">Build link</button>
+      <label class="field">Campaign URL<input id="campaignResult" readonly></label><p id="campaignLinkStatus" role="status"></p>
+    </details>
     <section class="panel periodOverview" aria-label="Results for the selected period">
       <div class="panelHeader"><h2>Performance overview</h2><p class="lead" id="periodScope">Selected dates and market</p></div>
       <dl class="periodMetrics">
@@ -222,7 +233,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       <p class="lead" data-journey-status role="status">Loading website attribution…</p>
       <div data-journey-rows></div>
     </details>
-    <script type="module" src="/assets/js/marketing-progress.mjs?v=20261204-reports"></script>
+    <script type="module" src="/assets/js/marketing-progress.mjs?v=20261208-source-coverage"></script>
     <script type="module" src="/assets/js/website-journey.mjs?v=20261204-reports"></script>
     <div id="loadingState" class="panel state"><strong>Loading marketing data</strong>Reading the current CRM and attribution fields.</div>
     <div id="errorState" class="panel state hidden"><strong>Marketing data could not be loaded</strong><span id="errorMessage"></span><br /><button id="retryBtn" type="button">Try Again</button></div>
@@ -331,6 +342,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       </details>
     </div>
   </main>
+  <script src="/assets/js/inquiry-attribution.js?v=20261208"></script>
   <script>
     (function(){"use strict";
       const API="https://n8n.mindobirdwatching.com/webhook/mbw-crm-admin-api",META_API="https://n8n.mindobirdwatching.com/webhook/mbw-meta-ads-insights",ATTRIBUTION_HEALTH_API="/api/attribution/client-error",FIRST_PARTY_API="/api/attribution/report",ATTRIBUTION_CUTOVER_DATE="2026-11-16",CURRENT_UTM_CAMPAIGN="mbw_us_birding_dec_2026",CURRENT_META_CAMPAIGN_ID="120252528889810201",CURRENT_META_CAMPAIGN_NAME="MBW | US Holiday Birding Inquiries | Dec 2026"; const $=id=>document.getElementById(id); let records=[],metaRows=[],metaPayload={},crmRefreshedAt="",firstPartyData=null,websiteMatchesReady=false,marketingReady=false;
@@ -354,7 +366,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
         const allSpend=marketingReady?metaRows.filter(isCurrentMeta).filter(row=>metaDate(row)>=ATTRIBUTION_CUTOVER_DATE):[];
         const matchesMarket=row=>market==="all"||marketKey(row)===market;
         const leads=allInquiries.filter(matchesMarket).map(row=>({
-          day:createdDate(row), booked:["booked","completed"].includes(status(row)), matched:verifiedWebsiteBooking(row)
+          day:createdDate(row), sourceKnown:Boolean(window.MBWInquiryEvidence.describe(row).source), guestReported:Boolean(window.MBWInquiryEvidence.reported(row).source), booked:["booked","completed"].includes(status(row)), matched:verifiedWebsiteBooking(row)
         })).filter(row=>row.day);
         const spend=allSpend.filter(row=>market==="all"||metaMarket(row)===market)
           .map(row=>({day:metaDate(row),value:sumMeta([row],"spend")}));
@@ -403,7 +415,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       function normalizedCampaign(value){let result=clean(value);try{result=decodeURIComponent(result)}catch(ignore){}return result.toLowerCase().replace(/\s+/g,"_")} function isCurrentCampaign(row){const id=pick(row,"meta_campaign_id");return id?id===CURRENT_META_CAMPAIGN_ID:normalizedCampaign(campaign(row))===normalizedCampaign(CURRENT_UTM_CAMPAIGN)} function isCurrentMeta(row){const id=metaValue(row,"campaign_id","Campaign ID"),name=metaValue(row,"campaign_name","Campaign name");return id?id===CURRENT_META_CAMPAIGN_ID:normalizedCampaign(name)===normalizedCampaign(CURRENT_META_CAMPAIGN_NAME)}
       function truthyFlag(value){return["1","true","yes","y","archived"].includes(clean(value).toLowerCase())} function isArchived(row){return truthyFlag(pick(row,"is_archived","archived"))} function isTestRecord(row){const name=pick(row,"full_name","guest_name",(""+pick(row,"first_name")+" "+pick(row,"last_name")).trim()).toLowerCase(),email=pick(row,"email","guest_email").toLowerCase();return /^INTERNAL QA ONLY\b/i.test(pick(row,"message_questions","notes"))||pick(row,"inquiry_id")==="INQ-20261207134234-5336"||/^test(?:\b|[_ -])/.test(name)||/(^|[+._-])test(?:[+._-]|@)/.test(email)||/\+1111111@/.test(email)} function reportingRecords(){return records.filter(row=>!isArchived(row)&&!isTestRecord(row)&&!["duplicate","spam"].includes(status(row)))}
       function crmGrowth(){const rows=reportingRecords(),today=todayNY(),todayDate=new Date(today+"T12:00:00Z"),yesterdayDate=new Date(todayDate);yesterdayDate.setUTCDate(yesterdayDate.getUTCDate()-1);const yesterday=iso(yesterdayDate),weekStartDate=new Date(todayDate);weekStartDate.setUTCDate(weekStartDate.getUTCDate()-((weekStartDate.getUTCDay()+6)%7));const weekStart=iso(weekStartDate),month=today.slice(0,7),previousMonthDate=new Date(Date.UTC(todayDate.getUTCFullYear(),todayDate.getUTCMonth()-1,1,12)),previousMonth=iso(previousMonthDate).slice(0,7),counts=new Map();rows.forEach(row=>{const key=createdDate(row).slice(0,7);counts.set(key,(counts.get(key)||0)+1)});return{today:rows.filter(row=>createdDate(row)===today).length,yesterday:rows.filter(row=>createdDate(row)===yesterday).length,this_week:rows.filter(row=>{const date=createdDate(row);return date>=weekStart&&date<=today}).length,this_month:counts.get(month)||0,previous_month:counts.get(previousMonth)||0,all_time:rows.length,monthly:[...counts.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([key,inquiries])=>({month:key,inquiries}))}}
-      function hasUsableAttribution(row){return source(row,"last")!=="Unattributed"||campaign(row)!=="Unspecified"} function qualityKind(row){const value=pick(row,"attribution_quality","attribution_status","attribution_quality_status").toLowerCase();if(!hasUsableAttribution(row))return"unavailable";if(value.includes("verified"))return"verified";if(value.includes("partial"))return"partial";return"unavailable"} function attributed(row){return["verified","partial"].includes(qualityKind(row))}
+      function hasUsableAttribution(row){return source(row,"last")!=="Unattributed"||campaign(row)!=="Unspecified"} function qualityKind(row){const value=pick(row,"attribution_quality","attribution_status","attribution_quality_status").toLowerCase();if(!hasUsableAttribution(row))return"unavailable";if(value==="verified"&&pick(row,"contact_intent_id")&&!/^ci_o_/.test(pick(row,"contact_intent_id")))return"verified";if(value.includes("partial"))return"partial";return"unavailable"} function attributed(row){return["verified","partial"].includes(qualityKind(row))}
       function sourceTone(value){const key=clean(value).toLowerCase();if(key.includes("google"))return"google";if(/facebook|instagram|meta|fb/.test(key))return"meta";if(key.includes("tiktok"))return"tiktok";if(key.includes("whatsapp"))return"whatsapp";if(/chatgpt|openai/.test(key))return"openai";if(key.includes("direct"))return"direct";return"unknown"} function sourceBadge(value){return`<span class="sourceBadge sourceBadge--${sourceTone(value)}">${esc(value)}</span>`}
       function money(row){
         const raw=pick(row,"quoted_amount","attributed_revenue","revenue");

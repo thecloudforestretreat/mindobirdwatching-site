@@ -90,6 +90,30 @@ export async function onRequestPost({ request, env }) {
       });
     }
 
+    // Message-only references are supplied by staff after an actual inquiry.
+    // They do not establish a website visit, consent, or marketing source.
+    if (/^ci_o_[a-f0-9]{32}$/.test(contactIntentId)) {
+      const attribution = {
+        contact_intent_id: contactIntentId,
+        attribution_status: "message_only",
+        attribution_quality: "unverified"
+      };
+      if (payload.action === "lookup_reference") {
+        return reply(200, { ok: true, attribution, match_status: "message_only", reference_kind: "message_only" });
+      }
+      await env.MBW_ATTRIBUTION_DB.prepare(`CREATE TABLE IF NOT EXISTS inquiry_references (
+        reference_id TEXT PRIMARY KEY, inquiry_id TEXT NOT NULL, guest_id TEXT,
+        received_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )`).run();
+      await env.MBW_ATTRIBUTION_DB.prepare(`INSERT INTO inquiry_references (reference_id, inquiry_id, guest_id)
+        VALUES (?, ?, ?) ON CONFLICT(reference_id) DO NOTHING`).bind(contactIntentId, inquiryId, guestId).run();
+      const saved = await env.MBW_ATTRIBUTION_DB.prepare("SELECT inquiry_id FROM inquiry_references WHERE reference_id = ?").bind(contactIntentId).first();
+      if (!saved || saved.inquiry_id !== inquiryId) return reply(409, { ok: false, error: "reference_already_linked" });
+      return reply(200, { ok: true, attribution, inquiry_id: inquiryId, contact_intent_id: contactIntentId,
+        match_status: "recorded", reference_kind: "message_only",
+        meta_capi: { skipped: true, reason: "no_marketing_consent_evidence" } });
+    }
+
     const channels = new Set([
       "whatsapp",
       "email_link",
@@ -126,6 +150,9 @@ export async function onRequestPost({ request, env }) {
         if (key !== "contact_intent_id" && key !== "website_visitor_id" && key !== "website_session_id" && key !== "attribution_quality") attribution[key] = String(snapshot[key] || "");
       });
     }
+    const usableSource = [attribution.first_touch_source, attribution.last_touch_source, attribution.utm_source]
+      .some(value => value && !/^(unknown|unavailable|unverified|none|direct|\(not set\))$/i.test(value));
+    attribution.attribution_quality = usableSource && attribution.attribution_status === "captured" ? "verified" : "partial";
     for(const page of [attribution.last_touch_landing_page,attribution.first_touch_landing_page]){
       try{const params=new URL(page).searchParams;["meta_campaign_id","meta_adset_id","meta_ad_id"].forEach(key=>{const value=params.get(key);if(!attribution[key]&&value&&/^\d+$/.test(value))attribution[key]=value;});}catch(_){}
     }
@@ -134,18 +161,7 @@ export async function onRequestPost({ request, env }) {
       ? requestedChannel
       : (channels.has(contactIntent.channel) ? contactIntent.channel : "other");
 
-    const qualities = new Set([
-      "verified",
-      "partial",
-      "unverified",
-      "unavailable",
-    ]);
-    const requestedQuality = cleanString(payload.attribution_quality, 32);
-    const attributionQuality = qualities.has(requestedQuality)
-      ? requestedQuality
-      : (qualities.has(contactIntent.attribution_quality)
-        ? contactIntent.attribution_quality
-        : "unverified");
+    const attributionQuality = attribution.attribution_quality;
 
     const crmContactId = `crm_${inquiryId}`.slice(0, 128);
     const now = new Date().toISOString();

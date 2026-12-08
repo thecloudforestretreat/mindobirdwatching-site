@@ -135,6 +135,10 @@ function updateOpportunities(data) {
     cohort.length
       ? `${booked.length} of ${cohort.length} inquiries are booked or completed.${priorRate ? ` Prior period: ${priorRate}.` : ''} Recent inquiries may still convert.`
       : data.ready ? 'No CRM inquiries in this selection.' : 'CRM data is loading or unavailable.', '#crmPipeline');
+  const known = cohort.filter(row => row.sourceKnown).length;
+  const reported = cohort.filter(row => row.guestReported && !row.sourceKnown).length;
+  addOpportunity(root, 'CRM marketing source coverage', known, cohort.length,
+    data.ready ? `${cohort.length - known} of ${cohort.length} received inquiries have no captured source (${cohort.length ? Math.round((cohort.length-known)/cohort.length*100) : 0}%). ${reported} have a separate guest-reported answer. WhatsApp clicks are contact attempts, not received inquiries.` : 'CRM source coverage is unavailable.', '#crmPipeline');
   const sources = data.sources;
   addOpportunity(root, 'Website source coverage', sources?.known, sources?.total,
     sources?.total
