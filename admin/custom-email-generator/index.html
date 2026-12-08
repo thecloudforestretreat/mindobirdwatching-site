@@ -636,8 +636,8 @@
           <div class="field">
             <label for="heroChoiceInput">Hero image</label>
             <select id="heroChoiceInput">
-              <option value="auto">Automatic</option>
-              <option value="birding">Birding</option>
+              <option value="birding" selected>Birding</option>
+              <option value="auto">Automatic by tour</option>
               <option value="bear">Spectacled bear</option>
               <option value="brand">Brand default</option>
               <option value="none">No hero</option>
@@ -1053,8 +1053,8 @@ experiences waiting for you in Mindo.</textarea>
           blocks: {
             "tour-andean": {
               eyebrow: "Tour de medio día recomendado",
-              title: "Danza del Gallito de las Rocas Andino",
-              description: "Una hermosa opción de madrugada con oportunidad de observar el Gallito de las Rocas Andino, además de aves del bosque, tucanes, tángaras, colibríes y paisajes del bosque nublado.",
+              title: "Danza del Gallo de la Peña",
+              description: "Observe el gallo de la peña al amanecer y continúe con una caminata de aviturismo por el bosque. Incluye transporte desde Mindo, entradas a las reservas y uso de binoculares. No se garantizan avistamientos de fauna.",
               price: "$85 por persona",
               privatePrice: "$105 por persona si es privado/exclusivo",
               duration: "5:00 AM - 10:00 AM",
@@ -1077,8 +1077,8 @@ experiences waiting for you in Mindo.</textarea>
             },
             "tour-full-day": {
               eyebrow: "Mejor opción de día completo",
-              title: "Búsqueda de Cinco Tucanes y el Gallito de las Rocas Andino",
-              description: "Nuestro día de pajareo más completo: observación del Gallito de las Rocas al amanecer, más una ruta extendida en busca de cinco especies de tucanes, tángaras, colibríes y otra fauna del bosque nublado.",
+              title: "Búsqueda de Cinco Tucanes y el Gallo de la Peña",
+              description: "Observación del gallo de la peña al amanecer, seguida de una caminata más extensa por el bosque en busca de cinco especies de tucanes y otras aves del bosque nublado. Incluye transporte desde Mindo, entradas a las reservas y uso de binoculares. No se garantizan avistamientos.",
               price: "$115 por persona",
               privatePrice: "$135 por persona si es privado/exclusivo",
               duration: "5:00 AM - 3:00 PM",
@@ -1104,6 +1104,7 @@ experiences waiting for you in Mindo.</textarea>
               eyebrow: "Tour privado de fauna altoandina",
               title: "Tour Extendido de Medio Día del Oso de Anteojos",
               description: "Experiencia privada matutina enfocada en la búsqueda del oso de anteojos en Antisana o Cayambe-Coca. La ruta depende de la actividad reciente, el clima, el acceso y las condiciones de campo.",
+              note:"Podemos recogerles y dejarles en Mindo o en Quito. Si la recogida es en Mindo y la llegada en Quito, o viceversa, se aplica un cargo adicional.",
               price: "$125 por persona",
               duration: "6:00 AM - 1:00 PM",
               minimum: "Mínimo 2 participantes",
@@ -1115,6 +1116,7 @@ experiences waiting for you in Mindo.</textarea>
               eyebrow: "Día completo de fauna andina",
               title: "Tour de Día Completo del Oso de Anteojos, Cóndor y Fauna Andina",
               description: "Experiencia privada de día completo con búsqueda matutina del oso de anteojos y oportunidades adicionales para observar cóndores andinos, venados, colibríes y otra fauna altoandina.",
+              note:"Podemos recogerles y dejarles en Mindo o en Quito. Si la recogida es en Mindo y la llegada en Quito, o viceversa, se aplica un cargo adicional.",
               price: "$175 por persona",
               duration: "6:00 AM - 6:00 PM",
               minimum: "Mínimo 2 participantes",
@@ -1242,7 +1244,7 @@ experiences waiting for you in Mindo.</textarea>
               description: "Nuestros tours van más allá de los alrededores de un solo lodge. Visitamos reservas, senderos de bosque nublado, comederos y reconocidos sitios de observación en toda la región de Mindo, ofreciendo una mayor variedad de hábitats y mejores oportunidades para encontrar sus aves más representativas.",
               duration: "Múltiples hábitats y localidades",
               url: "https://mindobirdwatching.com/es/tours/",
-              primaryCta: "Explorar nuestros tours"
+              primaryCta: "Ver tours"
             },
             "video-week": {
               eyebrow: "Destacado de la semana",
@@ -1265,12 +1267,12 @@ experiences waiting for you in Mindo.</textarea>
           },
           presets: {
             "half-day": {
-              title: "Opción de Tour de Medio Día: Gallito de las Rocas",
-              intro: "Gracias por escribirnos. Para una mañana privada de pajareo, recomendamos primero el tour del Gallito de las Rocas Andino. Joyas del Bosque Matutino es otra opción más ligera de medio día, y también pueden agregar actividades relajadas en Mindo."
+              title: "Opción de Tour de Medio Día: Gallo de la Peña",
+              intro: "Gracias por escribirnos. Para una mañana privada de pajareo, recomendamos primero el tour del Gallo de la Peña. Joyas del Bosque Matutino es otra opción más ligera de medio día, y también pueden agregar actividades relajadas en Mindo."
             },
             "full-day": {
               title: "Opción de Tour de Día Completo",
-              intro: "Gracias por escribirnos. Para el día de pajareo más completo en Mindo, recomendamos nuestra experiencia de Búsqueda de Cinco Tucanes y el Gallito de las Rocas Andino."
+              intro: "Gracias por escribirnos. Para el día de pajareo más completo en Mindo, recomendamos nuestra experiencia de Búsqueda de Cinco Tucanes y el Gallo de la Peña."
             },
             family: {
               title: "Opciones privadas para familia en Mindo",
@@ -1384,6 +1386,7 @@ experiences waiting for you in Mindo.</textarea>
         const copy = getTranslation("blocks",block.id) || {};
         const result = communications.block({...block,...copy},communications.byId(block.id),"es",state.brandId);
         result.title = SPANISH_EMAIL_TITLES[block.id] || copy.title || result.title;
+        if(block.id === "tour-andean" || block.id === "tour-full-day") result.description = copy.description || result.description;
         result.image = SPANISH_EMAIL_ART[block.id]
           ? "https://mindobirdwatching.com/assets/images/pages/tours/promos/wide/" + SPANISH_EMAIL_ART[block.id]
           : copy.image || result.image;
@@ -1684,6 +1687,7 @@ experiences waiting for you in Mindo.</textarea>
               eyebrow:"Private high-Andean wildlife tour",
               title:"Extended Half-Day Spectacled Bear Tour",
               description:"A private morning wildlife experience focused on searching for spectacled bears in Antisana or Cayambe-Coca. Route choice depends on recent activity, weather, access, and field conditions.",
+              note:"We can pick you up and drop you off in either Mindo or Quito. Pickup in Mindo and drop-off in Quito, or vice versa, is available for an additional fee.",
               price:"$125 per person",
               duration:"6:00 AM - 1:00 PM",
               minimum:"Minimum 2 participants",
@@ -1700,6 +1704,7 @@ experiences waiting for you in Mindo.</textarea>
               eyebrow:"Complete Andean wildlife day",
               title:"Full-Day Spectacled Bear, Condor and Andean Wildlife Tour",
               description:"A full-day private experience with a morning spectacled bear search and broader opportunities for Andean Condors, deer, hummingbirds, and other high-Andean wildlife.",
+              note:"We can pick you up and drop you off in either Mindo or Quito. Pickup in Mindo and drop-off in Quito, or vice versa, is available for an additional fee.",
               price:"$175 per person",
               duration:"6:00 AM - 6:00 PM",
               minimum:"Minimum 2 participants",
@@ -2390,17 +2395,15 @@ experiences waiting for you in Mindo.</textarea>
         });
         if (duration) params.set("duration", duration);
         const url = "https://mindobirdwatching.com" + page + "?" + params + "#tour-recaps";
-        const label = spanish ? "Ver avistamientos recientes" : "View recent sightings";
-        const text = spanish
-          ? "Consulta las listas de aves que nuestros guías registraron en salidas recientes. Después de tu tour de aves, también recibirás tu propia lista."
-          : "See what our guides recorded on recent tours. After your birding tour, we’ll email you the checklist from your own outing.";
-        const image = els.compactCardsInput.checked ? "" :
-          "<tr><td><img src='https://mindobirdwatching.com/assets/images/pages/mbw_itinerary_cards_recent_sightings_001.jpeg' width='600' alt='' style='display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:17px 17px 0 0;'></td></tr>";
-        return "<tr><td style='padding:0 20px 10px;'>" +
-          "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' border='0' style='background:#F6FAF0;border:1px solid #C8DABD;border-radius:18px;'>" +
-          image + "<tr><td style='padding:18px 20px;'><p style='margin:0 0 12px;font-size:14px;line-height:21px;color:#071923;'>" + esc(text) + "</p>" +
-          "<a href='" + attr(url) + "' style='display:inline-block;background:#0D5925;color:#fff;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:12px 16px;border-radius:12px;'>" +
-          esc(label) + "</a></td></tr></table></td></tr>";
+        return renderBlock({
+          title: spanish ? "Avistamientos recientes" : "Recent Bird Sightings",
+          description: spanish
+            ? "Consulta las listas de aves que nuestros guías registraron en salidas recientes. Después de tu tour de aves, también recibirás tu propia lista."
+            : "See what our guides recorded on recent tours. After your birding tour, we’ll email you the checklist from your own outing.",
+          image: "https://mindobirdwatching.com/assets/images/pages/mbw_itinerary_cards_recent_sightings_001.jpeg",
+          url,
+          primaryCta: spanish ? "Ver avistamientos" : "View sightings"
+        });
       }
 
       function renderOrderedBlocks(blocks, includedBlock){
