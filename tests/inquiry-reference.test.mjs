@@ -62,3 +62,9 @@ test('failed receipt reports a save failure, without query or message contents',
  const h=config('accepted');h.window.MBWAttribution.prepareContactUrl=()=>({url:href,contact_intent_id:'ci_failed12345',saved:Promise.resolve(false)});
  await h.api.prepareAttributedWhatsAppUrl(href);const payload=JSON.parse(await h.network[0][1].text());assert.equal(payload.error_type,'reference_save_failure');assert.equal(payload.page_url,'https://mindobirdwatching.com/tours/full-day/');assert.equal(payload.contact_intent_id,undefined);
 });
+for(const mode of ['saved','failed','timeout'])test(`floating widget without config checks receipt: ${mode}`,async()=>{
+ const source=read('assets/js/site.js'),start=source.indexOf('    function prepareAttributedWhatsAppLink('),end=source.indexOf('    function reportAttributionFailure(',start);const timers=[];
+ const window={__mbwConsentStatus:'accepted',setTimeout:f=>timers.push(f),MBWAttribution:{prepareContactUrl:()=>({url:href,contact_intent_id:'ci_testreceipt',saved:mode==='timeout'?new Promise(()=>{}):Promise.resolve(mode==='saved')})}};
+ const c={window,Promise};vm.runInNewContext(source.slice(start,end),c);const pending=c.prepareAttributedWhatsAppLink(href);if(mode==='timeout')timers.forEach(f=>f());
+ if(mode==='saved')assert.equal((await pending).url,href);else await assert.rejects(pending);
+});
