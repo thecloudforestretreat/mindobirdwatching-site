@@ -264,6 +264,8 @@
             <div class="field">
               <label for="heroImage">Hero image</label>
               <select id="heroImage">
+                <option value="auto">Automatic by tour</option>
+                <option value="birding">Birding</option>
                 <option value="cock-of-the-rock">Andean Cock-of-the-Rock</option>
                 <option value="hummingbird">Hummingbird Tour</option>
                 <option value="spectacled-bear">Spectacled Bear</option>
@@ -480,10 +482,29 @@
       let communicationBrandId='mbw';
       const HERO_IMAGES = Object.freeze({
         'cock-of-the-rock':'https://mindobirdwatching.com/assets/images/pages/tours/andean_cock_of_the_rock_dawn/mbw_tours_acotr_dawn_01.jpg',
-        'spectacled-bear':'https://mindobirdwatching.com/assets/images/tours/mbw-tour-spectacled-bear-001.jpeg',
+        'birding':'https://admin.mindobirdwatching.com/assets/images/generators/mbw_itinerary_cards-birding.jpeg',
+        'spectacled-bear':'https://admin.mindobirdwatching.com/assets/images/generators/mbw_itinerary_cards-osos.jpeg',
         'hummingbird':'https://mindobirdwatching.com/assets/images/tours/mbw-tour-hummingbirds-001.jpeg'
       });
       const DEFAULT_HERO_IMAGE = 'cock-of-the-rock';
+      function itineraryHeroChoice(data){
+        if(data.heroImageMode === 'auto') return 'auto';
+        return Object.hasOwn(HERO_IMAGES,data.heroImage) ? data.heroImage : 'auto';
+      }
+      function automaticItineraryHero(items){
+        let birding = false;
+        for(const item of items){
+          const product = item.productPreset || '';
+          const title = product + ' ' + (item.name || '');
+          if(/\bOSO\d+\b|spectacled bear|andean bear|oso de anteojos|oso andino/i.test(title)) return 'spectacled-bear';
+          if(item.type === 'Birdwatching' || /birdwatching|birding|observaci[oó]n de aves/i.test(title)) birding = true;
+        }
+        return birding ? 'birding' : DEFAULT_HERO_IMAGE;
+      }
+      function heroImageAlt(value,language){
+        if(value === 'spectacled-bear') return language === 'es' ? 'Oso de anteojos' : 'Spectacled bear';
+        return language === 'es' ? 'Aves del bosque nublado de Mindo' : 'Birds of the Mindo cloud forest';
+      }
       function heroImageUrl(value){ return HERO_IMAGES[value] || HERO_IMAGES[DEFAULT_HERO_IMAGE]; }
       const DEPOSIT_LINK_API = 'https://mbw-shop-api.thecloudforestretreat.workers.dev/deposits/link';
       const ZELLE_INVOICE_URL = 'https://admin.mindobirdwatching.com/zelle-invoice-generator/';
@@ -1453,7 +1474,8 @@
           tripTitle:cleanTripTitle,
           emailSubject:cleanTripTitle,
           language:$('language').value || 'en',
-          heroImage:HERO_IMAGES[$('heroImage').value] ? $('heroImage').value : DEFAULT_HERO_IMAGE,
+          heroImageMode:$('heroImage').value,
+          heroImage:$('heroImage').value === 'auto' ? automaticItineraryHero(state.items) : $('heroImage').value,
           startDate:$('startDate').value,
           endDate:$('endDate').value,
           guestCount:Number($('guestCount').value || 1),
@@ -1572,7 +1594,7 @@
             <div><div class="brandName">Mindo Bird Watching</div><div class="brandTagline">${escapeHtml(c.brandTagline)}</div></div>
           </header>
           <section class="guestHeroCard">
-            <img class="guestHeroImage" src="${heroImageUrl(data.heroImage)}" alt="Mindo cloud forest birdwatching tour" />
+            <img class="guestHeroImage" src="${heroImageUrl(data.heroImage)}" alt="${escapeHtml(heroImageAlt(data.heroImage,data.language))}" />
             <div class="heroCopy">
               <div class="heroEyebrow">${escapeHtml(stageCopy.eyebrow)}</div>
               <div class="heroMeta">${escapeHtml(dateRange)} | ${escapeHtml(data.guestCount || 1)} ${escapeHtml(c.guests)}</div>
@@ -1626,7 +1648,7 @@
 
         rows.push(row(
           `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#0D5925;border-radius:18px;overflow:hidden;">
-            ${data.showImages ? `<tr><td><img src="${heroImageUrl(data.heroImage)}" width="600" alt="Mindo cloud forest birdwatching tour" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>` : ''}
+            ${data.showImages ? `<tr><td><img src="${heroImageUrl(data.heroImage)}" width="600" alt="${escapeHtml(heroImageAlt(data.heroImage,data.language))}" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>` : ''}
             <tr><td style="padding:24px 26px;">
               <div style="font-size:11px;line-height:15px;letter-spacing:.08em;text-transform:uppercase;color:#DCEBC8;font-weight:900;">${escapeHtml(stageCopy.eyebrow)}</div>
               <div style="margin-top:6px;font-size:13px;line-height:18px;color:#DCEBC8;font-weight:900;">${escapeHtml(dateRange)} | ${escapeHtml(data.guestCount || 1)} ${escapeHtml(c.guests)}</div>
@@ -1809,7 +1831,7 @@
             if($(key) && data[key] !== undefined) $(key).value = data[key];
           });
           $('tripTitle').value=stripGuestNameFromTitle($('tripTitle').value,$('guestName').value,COPY[$('language').value === 'es' ? 'es' : 'en'].defaultTitle);
-          $('heroImage').value = HERO_IMAGES[data.heroImage] ? data.heroImage : DEFAULT_HERO_IMAGE;
+          $('heroImage').value = itineraryHeroChoice(data);
           if(!ITINERARY_STAGES.includes($('itineraryStage').value)) $('itineraryStage').value = data.paidInFull ? 'paid_in_full' : data.depositPaid ? 'deposit_received' : 'preliminary';
           $('showDeposit').checked = canOfferDeposit($('itineraryStage').value);
           $('depositAmount').value = Number(data.depositAmount) === 500 ? '500' : '100';
@@ -1917,7 +1939,7 @@
         $('guestEmail').value = draft.guestEmail || matchingCrmRecord?.email || matchingCrmRecord?.guest_email || '';
         $('tripTitle').value = stripGuestNameFromTitle(draft.tripTitle,$('guestName').value,draft.language === 'es' ? COPY.es.defaultTitle : COPY.en.defaultTitle);
         $('language').value = draft.language === 'es' ? 'es' : 'en';
-        $('heroImage').value = HERO_IMAGES[draft.heroImage] ? draft.heroImage : DEFAULT_HERO_IMAGE;
+        $('heroImage').value = itineraryHeroChoice(draft);
         $('startDate').value = draft.startDate || '';
         $('endDate').value = draft.endDate || draft.startDate || '';
         $('guestCount').value = Number(draft.guestCount || 1);
@@ -2286,7 +2308,7 @@
         $('guestEmail').value='';
         $('language').value='en';
         $('itineraryStage').value='preliminary';
-        $('heroImage').value=DEFAULT_HERO_IMAGE;
+        $('heroImage').value='auto';
         $('tripTitle').value=COPY.en.defaultTitle;
         $('startDate').value='';
         $('endDate').value='';

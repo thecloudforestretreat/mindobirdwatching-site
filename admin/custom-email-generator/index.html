@@ -728,7 +728,6 @@ experiences waiting for you in Mindo.</textarea>
           state.brandId=id;
           if(els.heroEyebrowInput.value===previous.tagline.en||els.heroEyebrowInput.value===previous.tagline.es) els.heroEyebrowInput.value=communications.brand(id).tagline[getLanguage()];
           if(id!=='mbw') state.openGroups.add('activities');
-          state.order=normalizeGroupedOrder(state.order);
           renderBlockControls();updateEmail();
         });
         configureTitleOptions("Birdwatching Options");
@@ -749,7 +748,7 @@ experiences waiting for you in Mindo.</textarea>
             });
             const savedOrder = loadSavedOrder();
             state.groupOrder = loadSavedGroupOrder();
-            state.order = normalizeGroupedOrder(mergeSavedOrder(savedOrder, smartOrder(catalog.blocks.filter(block => state.selected.has(block.id))).map(block => block.id)));
+            state.order = mergeSavedOrder(savedOrder, smartOrder(catalog.blocks.filter(block => state.selected.has(block.id))).map(block => block.id));
             restoreCommunicationDraft();
             renderBlockControls();
             bindEvents();
@@ -1377,6 +1376,7 @@ experiences waiting for you in Mindo.</textarea>
           localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(state.order));
           localStorage.setItem(GROUP_ORDER_STORAGE_KEY, JSON.stringify(state.groupOrder));
         } catch(e) {}
+        persistCommunicationDraft();
       }
 
       function defaultGroupOrder(){
@@ -1425,16 +1425,12 @@ experiences waiting for you in Mindo.</textarea>
       }
 
       function moveSection(id, direction){
-        const index = state.order.indexOf(id);
-        const catalogById = new Map(getCatalog().blocks.map(block => [block.id, block]));
-        const group = catalogById.get(id) && catalogById.get(id).group;
-        if(index < 0 || !group) return;
-        let next = index + direction;
-        while(next >= 0 && next < state.order.length && (!catalogById.get(state.order[next]) || catalogById.get(state.order[next]).group !== group)) next += direction;
-        if(next < 0 || next >= state.order.length) return;
-        const copy = state.order.slice();
-        [copy[index], copy[next]] = [copy[next], copy[index]];
-        state.order = copy;
+        const blocks = orderSelectedBlocks(getCatalog().blocks.filter(block => state.selected.has(block.id) && block.id !== "included"));
+        const index = blocks.findIndex(block => block.id === id);
+        const neighbor = blocks[index + direction];
+        if(index < 0 || !neighbor) return;
+        [blocks[index],blocks[index + direction]] = [neighbor,blocks[index]];
+        state.order = blocks.map(block=>block.id);
         saveOrder();
         renderSelectedSummary();
         updateEmail();
@@ -1451,6 +1447,7 @@ experiences waiting for you in Mindo.</textarea>
         const copy = state.groupOrder.slice();
         [copy[from], copy[to]] = [copy[to], copy[from]];
         state.groupOrder = copy;
+        state.order = normalizeGroupedOrder(state.order);
         saveOrder();
         renderSelectedSummary();
         updateEmail();
@@ -1942,7 +1939,8 @@ experiences waiting for you in Mindo.</textarea>
         const activeGroups = activeGroupIds();
         const groups = [];
         ordered.forEach(block => {
-          let group = groups.find(entry => entry.id === block.group);
+          let group = groups.at(-1);
+          if(group?.id !== block.group) group = null;
           if(!group){ group = {id:block.group, blocks:[]}; groups.push(group); }
           group.blocks.push(block);
         });
@@ -1962,7 +1960,7 @@ experiences waiting for you in Mindo.</textarea>
           groupUp.addEventListener("click", () => moveGroup(group.id, -1));
           groupDown.addEventListener("click", () => moveGroup(group.id, 1));
           section.appendChild(heading);
-          group.blocks.forEach((block, groupIndex) => {
+          group.blocks.forEach(block => {
           const index = globalIndex++;
           const item = document.createElement("div");
           const label = localized.get(block.id) || block;
@@ -1971,8 +1969,8 @@ experiences waiting for you in Mindo.</textarea>
           item.querySelector(".summaryItemLabel").textContent = label.title;
           const up = item.querySelector("[data-move='up']");
           const down = item.querySelector("[data-move='down']");
-          up.disabled = groupIndex === 0;
-          down.disabled = groupIndex === group.blocks.length - 1;
+          up.disabled = index === 0;
+          down.disabled = index === ordered.length - 1;
           up.addEventListener("click", () => moveSection(block.id, -1));
           down.addEventListener("click", () => moveSection(block.id, 1));
           section.appendChild(item);
@@ -2314,10 +2312,7 @@ experiences waiting for you in Mindo.</textarea>
       function orderSelectedBlocks(blocks){
         const byId = new Map(blocks.map(block => [block.id, block]));
         const itemPosition = new Map(state.order.map((id, index) => [id, index]));
-        const groupPosition = new Map(state.groupOrder.map((id, index) => [id, index]));
         return blocks.slice().sort((a, b) => {
-          const groupDifference = (groupPosition.get(a.group) ?? 999) - (groupPosition.get(b.group) ?? 999);
-          if(groupDifference) return groupDifference;
           return (itemPosition.get(a.id) ?? blockPriority(a)) - (itemPosition.get(b.id) ?? blockPriority(b));
         }).filter(block => byId.has(block.id));
       }
