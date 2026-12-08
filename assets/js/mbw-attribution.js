@@ -1,5 +1,5 @@
 /* Mindo Bird Watching — first-party attribution collector
- * Version: 1.6.0
+ * Version: 1.6.1
  * Stores anonymous visitor/session attribution and sends it to Cloudflare D1.
  */
 (function () {
@@ -8,7 +8,7 @@
   if (window.MBWAttribution && window.MBWAttribution.version) return;
   if (window.top !== window.self) return;
 
-  var VERSION = "1.6.0";
+  var VERSION = "1.6.1";
   var ENDPOINT = "/api/attribution/session";
   var CONTACT_ENDPOINT = "/api/attribution/contact-intent";
   var STORAGE_KEY = "mbw_attribution_v1";
@@ -155,6 +155,7 @@
       }
       if (key === "utm_medium" && !/^(ai_referral|organic|social|paid_social|paid_search|cpc|ppc|email|referral|qr|partner|organic_social|affiliate|sms)$/i.test(value)) return;
       if (/^utm_(campaign|content|term)$/.test(key) && !values.utm_source) return;
+      if (key === "utm_medium") value = value.toLowerCase();
       values[key] = value;
     });
     return values;
@@ -188,7 +189,7 @@
     if (!document.referrer) return null;
     try {
       var referrer = new URL(document.referrer);
-      if (referrer.origin === window.location.origin) return null;
+      if (referrer.origin === window.location.origin || /^(?:www\.)?mindobirdwatching\.com$/i.test(referrer.hostname)) return null;
       return referrer.origin.slice(0, 2048);
     } catch (error) {
       return null;
@@ -206,7 +207,7 @@
   }
 
   function isInternalReferrer() {
-    try { return new URL(document.referrer).origin === window.location.origin; }
+    try { var ref = new URL(document.referrer); return ref.origin === window.location.origin || /^(?:www\.)?mindobirdwatching\.com$/i.test(ref.hostname); }
     catch (error) { return false; }
   }
 
@@ -223,10 +224,13 @@
       source = "meta";
       medium = params.meta_ad_id || params.meta_campaign_id ? "paid_social" : "social";
     } else if (!source && host) {
+      // Explicit Google domain list: https://www.google.com/supported_domains (2026-12-08).
+      // Match domain boundaries; never accept arbitrary google.* or lookalike suffixes.
       var domains = {
         ai_referral: { chatgpt: ["chatgpt.com", "chat.openai.com"], perplexity: ["perplexity.ai"], claude: ["claude.ai"], gemini: ["gemini.google.com"], copilot: ["copilot.microsoft.com"] },
-        organic: { google: ["google.com", "google.ca", "google.co.uk", "google.com.ec", "google.es"], bing: ["bing.com"], yahoo: ["yahoo.com"], duckduckgo: ["duckduckgo.com"], ecosia: ["ecosia.org"] },
-        social: { facebook: ["facebook.com"], instagram: ["instagram.com"], x: ["x.com", "twitter.com", "t.co"], linkedin: ["linkedin.com"], tiktok: ["tiktok.com"], youtube: ["youtube.com"], reddit: ["reddit.com"], pinterest: ["pinterest.com"] }
+        organic: { google: ["google.com", "google.ad", "google.ae", "google.com.af", "google.com.ag", "google.al", "google.am", "google.co.ao", "google.com.ar", "google.as", "google.at", "google.com.au", "google.az", "google.ba", "google.com.bd", "google.be", "google.bf", "google.bg", "google.com.bh", "google.bi", "google.bj", "google.com.bn", "google.com.bo", "google.com.br", "google.bs", "google.bt", "google.co.bw", "google.by", "google.com.bz", "google.ca", "google.cd", "google.cf", "google.cg", "google.ch", "google.ci", "google.co.ck", "google.cl", "google.cm", "google.cn", "google.com.co", "google.co.cr", "google.com.cu", "google.cv", "google.com.cy", "google.cz", "google.de", "google.dj", "google.dk", "google.dm", "google.com.do", "google.dz", "google.com.ec", "google.ee", "google.com.eg", "google.es", "google.com.et", "google.fi", "google.com.fj", "google.fm", "google.fr", "google.ga", "google.ge", "google.gg", "google.com.gh", "google.com.gi", "google.gl", "google.gm", "google.gr", "google.com.gt", "google.gy", "google.com.hk", "google.hn", "google.hr", "google.ht", "google.hu", "google.co.id", "google.ie", "google.co.il", "google.im", "google.co.in", "google.iq", "google.is", "google.it", "google.je", "google.com.jm", "google.jo", "google.co.jp", "google.co.ke", "google.com.kh", "google.ki", "google.kg", "google.co.kr", "google.com.kw", "google.kz", "google.la", "google.com.lb", "google.li", "google.lk", "google.co.ls", "google.lt", "google.lu", "google.lv", "google.com.ly", "google.co.ma", "google.md", "google.me", "google.mg", "google.mk", "google.ml", "google.com.mm", "google.mn", "google.com.mt", "google.mu", "google.mv", "google.mw", "google.com.mx", "google.com.my", "google.co.mz", "google.com.na", "google.com.ng", "google.com.ni", "google.ne", "google.nl", "google.no", "google.com.np", "google.nr", "google.nu", "google.co.nz", "google.com.om", "google.com.pa", "google.com.pe", "google.com.pg", "google.com.ph", "google.com.pk", "google.pl", "google.pn", "google.com.pr", "google.ps", "google.pt", "google.com.py", "google.com.qa", "google.ro", "google.ru", "google.rw", "google.com.sa", "google.com.sb", "google.sc", "google.se", "google.com.sg", "google.sh", "google.si", "google.sk", "google.com.sl", "google.sn", "google.so", "google.sm", "google.sr", "google.st", "google.com.sv", "google.td", "google.tg", "google.co.th", "google.com.tj", "google.tl", "google.tm", "google.tn", "google.to", "google.com.tr", "google.tt", "google.com.tw", "google.co.tz", "google.com.ua", "google.co.ug", "google.co.uk", "google.com.uy", "google.co.uz", "google.com.vc", "google.co.ve", "google.co.vi", "google.com.vn", "google.vu", "google.ws", "google.rs", "google.co.za", "google.co.zm", "google.co.zw", "google.cat"], bing: ["bing.com"], yahoo: ["yahoo.com"], duckduckgo: ["duckduckgo.com"], ecosia: ["ecosia.org"] },
+        referral: { tripadvisor: ["tripadvisor.com"], viator: ["viator.com"], experienceecuador: ["experienceecuador.com"] },
+        social: { whatsapp: ["whatsapp.com"], facebook: ["facebook.com"], instagram: ["instagram.com"], x: ["x.com", "twitter.com", "t.co"], linkedin: ["linkedin.com"], tiktok: ["tiktok.com"], youtube: ["youtube.com"], reddit: ["reddit.com"], pinterest: ["pinterest.com"] }
       };
       Object.keys(domains).some(function (group) {
         return Object.keys(domains[group]).some(function (label) {
