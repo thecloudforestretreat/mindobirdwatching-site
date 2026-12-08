@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../admin/guest-crm/index.html',import.meta.url),'utf8');
 const code=html.slice(html.indexOf('      let referenceMatch=null'),html.indexOf('      document.addEventListener("focusout",event=>{if(event.target.id==="referenceIdInput")'));
 function harness(raw){
- const calls=[],status={textContent:''},els={referenceIdInput:{value:raw},sourceInput:{value:'manual_whatsapp'}};
+ const calls=[],status={textContent:''},els={modeInput:{value:'create'},referenceIdInput:{value:raw},sourceInput:{value:'manual_whatsapp'}};
  const c={els,clean:v=>String(v||'').trim(),getSelected:()=>null,document:{getElementById:()=>status},api:async(action,payload)=>{calls.push({action,...payload});return{ok:true,attribution:{contact_intent_id:payload.contact_intent_id,last_touch_source:'google'}};}};
  vm.createContext(c);vm.runInContext(code+';globalThis.testReference={referenceId,resolveReference};',c);return{...c.testReference,calls,els,status};
 }

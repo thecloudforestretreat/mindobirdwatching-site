@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { webcrypto } from "node:crypto";
 
 const root = new URL("../", import.meta.url);
 const siteConfigSource = fs.readFileSync(new URL("assets/js/site-config.js", root), "utf8");
@@ -50,6 +51,7 @@ async function testBrowserFailOpen() {
   };
 
   const window = {
+    crypto: webcrypto,
     __mbwConsentStatus: "accepted",
     MBW_SITE_CONFIG: {},
     location: { href: "https://mindobirdwatching.com/tours/?utm_source=meta" },
@@ -100,7 +102,7 @@ async function testBrowserFailOpen() {
 
   assert.equal(event.prevented, true, "WhatsApp click should be held briefly");
   assert.equal(event.stopped, true, "other click handlers should not race the protected click");
-  assert.equal(pendingWindow.destination, originalHref, "failed attribution must fail open to WhatsApp");
+  assert.match(new URL(pendingWindow.destination).searchParams.get("text"), /Hello\n\nReference: ci_o_[a-f0-9]{32}/, "failed attribution still opens WhatsApp with a message-only reference");
   assert.equal(beaconPayloads.length, 1, "failure should be reported once");
   assert.equal(beaconPayloads[0].url, "/api/attribution/client-error");
   assert.equal(typeof window.alert, "undefined", "fail-open must not depend on a blocking alert");

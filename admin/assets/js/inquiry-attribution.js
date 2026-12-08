@@ -1,0 +1,39 @@
+/* Guest statements are separate from captured marketing evidence. */
+(function(root){
+'use strict';
+const clean=v=>String(v||'').trim();
+const usable=v=>Boolean(clean(v))&&!/^(unknown|unavailable|unverified|none|n\/a|\(not set\))$/i.test(clean(v));
+const marker=/^\[MBW_SOURCE_EVIDENCE\] (.+)$/gm;
+function reported(r){const entries=[...clean(r?.internal_notes).matchAll(marker)];try{return JSON.parse(entries.at(-1)?.[1]||'{}');}catch{return {};}}
+function saveEvidence(notes,source,page,previous){
+ source=clean(source).slice(0,160);page=clean(page);
+ if(page){try{const u=new URL(page);if(u.protocol==='https:'&&/^(www\.)?mindobirdwatching\.com$/.test(u.hostname))page=u.origin+u.pathname;}catch{}}
+ const remaining=clean(notes).replace(marker,'').trim();if(!source&&!page)return remaining;
+ const data={source,page,evidence:'guest_reported'};
+ return [remaining,'[MBW_SOURCE_EVIDENCE] '+JSON.stringify(data)].filter(Boolean).join('\n');
+}
+function describe(r){
+ r=r||{};const source=[r.last_touch_source,r.utm_source,r.first_touch_source].find(usable)||'',guest=reported(r),id=clean(r.contact_intent_id),messageOnly=/^ci_o_[a-f0-9]{32}$/.test(id);
+ const referrer=[r.first_touch_referrer,r.last_touch_referrer].find(usable),campaign=[r.utm_campaign,r.last_touch_campaign,r.gclid,r.fbclid].find(usable);
+ const verified=Boolean(source)&&clean(r.attribution_quality).toLowerCase()==='verified'&&Boolean(id)&&!messageOnly;
+ return {source,guest,messageOnly,verified,evidence:source?(verified?'Captured source · matched reference':'Captured source · partial evidence'):guest.source?'Guest-reported source · not verified':'Marketing source unknown',
+ explanation:source?'Captured source data is shown below; guest-reported answers are kept separately.':messageOnly?'This message-only reference identifies the inquiry. It does not identify a visitor or establish marketing attribution.':id&&!referrer&&!campaign?'Reference received, but no external referrer or campaign signal was captured. The original source cannot be determined from this record.':id?'Reference received, but the available evidence does not identify a marketing source.':'No website reference is linked. Record the page and the guest’s answer if available; do not assume Direct.'};
+}
+root.MBWInquiryEvidence={usable,reported,saveEvidence,describe};
+})(window);
+(function(){
+ function buildCampaignLink(page,source,medium,campaign,content){
+  const u=new URL(page);if(u.protocol!=='https:'||!/^(www\.)?mindobirdwatching\.com$/.test(u.hostname))throw Error('Use a Mindo Bird Watching HTTPS page.');
+  for(const [k,v] of Object.entries({utm_source:source,utm_medium:medium,utm_campaign:campaign,utm_content:content})){
+   if(!v&&k==='utm_content'){u.searchParams.delete(k);continue;}
+   if(!/^[a-z0-9_.-]{1,128}$/.test(v))throw Error('Use lowercase letters, numbers, underscores or hyphens for campaign values.');u.searchParams.set(k,v);
+  }
+  ['gtm_debug','mbw_qa','gclid','fbclid','gbraid','wbraid','utm_term','meta_ad_id','meta_adset_id','meta_campaign_id'].forEach(k=>u.searchParams.delete(k));
+  return u.toString();
+ }
+ window.MBWInquiryEvidence.buildCampaignLink=buildCampaignLink;
+ document.addEventListener('DOMContentLoaded',()=>{
+  const button=document.getElementById('buildCampaignLink');if(!button)return;
+  button.addEventListener('click',()=>{const get=id=>document.getElementById(id),status=get('campaignLinkStatus');try{get('campaignResult').value=buildCampaignLink(get('campaignDestination').value,get('campaignSource').value,get('campaignMedium').value,get('campaignName').value,get('campaignContent').value);status.textContent='Ready to copy. Source capture still depends on available signals and consent.';}catch(e){get('campaignResult').value='';status.textContent=e.message;}});
+ });
+})();

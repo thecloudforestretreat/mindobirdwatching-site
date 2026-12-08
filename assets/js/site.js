@@ -1280,11 +1280,6 @@
         window.location.href = destination;
       }
 
-      if (window.__mbwConsentStatus !== "accepted") {
-        openDestination(link);
-        return;
-      }
-
       prepareAttributedWhatsAppLink(link, label, location).then(function (prepared) {
         var destination = prepared && prepared.url ? prepared.url : link;
         if (window.__mbwConsentStatus === "accepted") {
