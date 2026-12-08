@@ -148,6 +148,7 @@
         <details><summary>Details</summary><p id="crmSaveRecoveryDetails"></p></details>
         <p id="crmSaveRecoverySaved" role="status"></p>
         <button id="crmSaveRecoveryRead" type="button">View saved version</button>
+        <button id="crmSaveRecoveryLoad" type="button" hidden>Load saved version</button>
         <button id="crmSaveRecoveryDismiss" type="button">Dismiss</button>
       </section>
       <div class="grid">
@@ -1700,7 +1701,7 @@
       function canPreserveUnavailableReference(error){
         return els.modeInput.value==="update"&&/contact_intent_not_found/i.test(clean(error&&error.message));
       }
-      function showSaveRecovery(record,message,detail,tone="caution"){
+      function showSaveRecovery(record,message,detail,tone="caution",allowReload=false){
         const notice=document.getElementById("crmSaveRecovery");
         notice.dataset.tone=tone;
         const inquiryId=clean(record?.inquiry_id);
@@ -1710,6 +1711,9 @@
         document.getElementById("crmSaveRecoveryTitle").textContent=tone==="error"?"Save error":"Save caution";
         const saved=document.getElementById("crmSaveRecoverySaved");
         const read=document.getElementById("crmSaveRecoveryRead");
+        const load=document.getElementById("crmSaveRecoveryLoad");
+        load.hidden=true;
+        load.onclick=null;
         document.getElementById("crmSaveRecoveryMessage").textContent=subject+" — "+message;
         document.getElementById("crmSaveRecoveryDetails").textContent=detail;
         saved.textContent="";
@@ -1717,6 +1721,8 @@
         read.disabled=false;
         const checkSaved=async()=>{
           read.disabled=true;
+          load.hidden=true;
+          load.onclick=null;
           saved.textContent="Checking the saved inquiry…";
           try{
             const rows=extractRecords(await api("list_inquiries",{filters:{inquiry_id:inquiryId},verification_only:true}))
@@ -1727,6 +1733,23 @@
               return;
             }
             const row=rows[0];
+            if(allowReload&&state.selectedId===inquiryId&&els.modeInput.value==="update"){
+              load.hidden=false;
+              load.onclick=()=>{
+                if(recordSaveInFlight||state.selectedId!==inquiryId||els.modeInput.value!=="update") return;
+                if(!window.confirm("Load the saved inquiry? This replaces the unsaved edits in this form. Copy any edits you want to keep before continuing.")) return;
+                recordSaveGeneration+=1;
+                const live=normalizeCrmRecord(row);
+                const index=state.records.findIndex(record=>record.inquiry_id===inquiryId);
+                if(index>=0) state.records[index]=live;
+                else state.records.push(live);
+                fillForm(live);
+                saveLocalRecords();
+                notice.hidden=true;
+                render();
+                showToast("Saved version loaded. Reapply your edits, then select Save Record.");
+              };
+            }
             saved.textContent=`Saved inquiry ${row.inquiry_id} · Status: ${row.status||"—"} · Priority: ${row.priority||"—"} · Archived: ${row.is_archived||"—"} · Tour: ${row.tour_type||"—"} · Product: ${row.product_selected||"—"} · Updated: ${row.updated_at||"—"}`;
           }catch{
             if(read.onclick===checkSaved) saved.textContent="The saved inquiry could not be loaded.";
@@ -1829,7 +1852,10 @@
                 return false;
               }
               if(revision(current.updated_at)!==revision(baseline.updatedAt)||isArchivedStatus(current)!==baseline.archived){
-                showSaveRecovery(payload.record,"This inquiry changed since you opened it. Your draft is still open. View the saved version before deciding what to keep.","The CRM stopped before sending your update.");
+                const differences=[];
+                if(revision(current.updated_at)!==revision(baseline.updatedAt)) differences.push("last-updated time");
+                if(isArchivedStatus(current)!==baseline.archived) differences.push("archive status");
+                showSaveRecovery(payload.record,"The saved inquiry is different from the version in your editor. Copy the edits you want to keep, then view and load the saved version.","Your update was not sent. The pre-save check found a different "+differences.join(" and ")+".","caution",true);
                 return false;
               }
               payload.expected_updated_at=baseline.updatedAt??"";
@@ -1862,7 +1888,7 @@
           return true;
         }catch(e){
           if(e.message==="inquiry_revision_conflict"){
-            showSaveRecovery(payload.record,"This inquiry changed while you were editing. Your draft is still open. View the saved version before deciding what to keep.","The CRM rejected the update before writing it.");
+            showSaveRecovery(payload.record,"The inquiry changed while the CRM was saving. Copy the edits you want to keep, then view and load the saved version.","The CRM rejected the update before writing it.","caution",true);
           }else if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
             showSaveRecovery(payload.record,"We couldn’t confirm this save. Compare with the saved version before trying again. You can still search for other guests.",e.message);
           }else showToast(e.message,"error");

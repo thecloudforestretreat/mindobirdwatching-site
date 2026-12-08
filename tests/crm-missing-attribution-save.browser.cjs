@@ -11,6 +11,7 @@ const {chromium}=require('playwright');
     {inquiry_id:'INQ-DEMO-001',guest_id:'G-DEMO',full_name:'Demo Fixture',status:'new'}
   ])));
   let liveAvailable=false;
+  let savedStatus='new';
   let revision='2026-12-05T15:26:24.453Z';
   page.setDefaultTimeout(8000);
   const actions=[];
@@ -29,7 +30,7 @@ const {chromium}=require('playwright');
       if(payload.action==='list_inquiries'&&!liveAvailable)return route.fulfill({status:503,json:{ok:false}});
       if(payload.action==='list_inquiries')return route.fulfill({json:{ok:true,records:[{
         inquiry_id:'INQ-REFERENCE-QA',guest_id:'G-REFERENCE-QA',full_name:'Robert QA',first_name:'Robert',last_name:'QA',
-        updated_at:revision,attribution_quality:'partial',utm_source:'unknown',status:'new',source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
+        updated_at:revision,attribution_quality:'partial',utm_source:'unknown',status:savedStatus,source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
         tour_type:'Other',service_type:'Custom',guest_count:'1',email:'robert@example.test'
       }]}});
       if(payload.action==='lookup_reference')return route.fulfill({json:{ok:false,error:'reference_ineligible'}});
@@ -38,7 +39,9 @@ const {chromium}=require('playwright');
         assert.equal(payload.record.attribution_quality,'partial');
         assert.equal(payload.record.utm_source,'unknown');
         updates.push(payload.record);
+        assert.equal(payload.expected_updated_at,revision);
         revision=payload.record.updated_at;
+        savedStatus=payload.record.status;
         return route.fulfill({json:{ok:true,record:payload.record}});
       }
       return route.fulfill({json:{ok:true,records:[]}});
@@ -79,9 +82,24 @@ const {chromium}=require('playwright');
   revision='2099-12-05T16:26:24.453Z';
   await page.locator('#recordStatusInput').selectOption('planning');
   await page.locator('#saveBtn').click();
-  await page.getByText(/This inquiry changed since you opened it/).waitFor();
+  await page.getByText(/The saved inquiry is different from the version in your editor/).waitFor();
   assert.equal(updates.length,2);
+  await page.getByRole('button',{name:'View saved version'}).click();
+  const reload=page.getByRole('button',{name:'Load saved version'});
+  await reload.waitFor();
+  page.once('dialog',dialog=>dialog.dismiss());
+  await reload.click();
+  assert.equal(await page.locator('#recordStatusInput').inputValue(),'planning');
+  page.once('dialog',dialog=>dialog.accept());
+  await reload.click();
+  assert.equal(await page.locator('#recordStatusInput').inputValue(),'contacted');
+  assert.equal(updates.length,2);
+  await page.locator('#recordStatusInput').selectOption('planning');
+  await page.locator('#saveBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Guest and service details saved'));
+  assert.equal(updates.length,3);
+  assert.equal(updates[2].status,'planning');
   assert.equal(errors.length,0,errors.join('\n'));
-  console.log('Mobile CRM strips cached demo records, saves Juan without changing attribution, and blocks a real revision conflict.');
+  console.log('Mobile CRM strips cached demo records, saves Juan without changing attribution, and recovers from a revision conflict before saving again.');
   await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});
