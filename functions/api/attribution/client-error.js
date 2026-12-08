@@ -195,6 +195,7 @@ export async function onRequestPost(context) {
       "script_load_failure",
       "initialization_failure",
       "reference_generation_failure",
+      "reference_save_failure",
       "attribution_unavailable",
     ]);
     const errorType = cleanString(payload.error_type, 64);

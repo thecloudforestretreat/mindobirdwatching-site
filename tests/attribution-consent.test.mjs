@@ -43,7 +43,7 @@ function loadAttribution({ choice, savedChoice, storedAttribution, landingUrl, r
     },
     fetch(path, options) {
       calls.push({ path, method: options.method, body: JSON.parse(options.body) });
-      return window.respond(path);
+      return Promise.resolve(window.respond(path));
     },
     respond: async () => Response.json({ ok: true }),
   };
@@ -157,4 +157,51 @@ test("known AI, search and social referrers use canonical labels; unknown stays 
   }
   const { calls } = loadAttribution({ savedChoice: "accepted", landingUrl: "https://mindobirdwatching.com/" });
   assert.equal(calls[0].body.session.first_touch.source, "unknown");
+});
+
+for (const [name, response] of [
+ ['HTTP 500',()=>Response.json({ok:false},{status:500})],
+ ['HTTP 403',()=>Response.json({ok:false},{status:403})],
+ ['negative receipt',()=>Response.json({ok:false})],
+ ['wrong reference',()=>Response.json({ok:true,contact_intent_id:'ci_other12345'})],
+ ['invalid JSON',()=>new Response('<html>failure</html>')],
+ ['network rejection',()=>Promise.reject(Error('offline'))],
+]) test(`contact save does not claim success: ${name}`,async()=>{
+ const h=loadAttribution({choice:'accepted'});h.window.respond=response;
+ assert.notEqual(await h.attribution.prepareContactUrl(whatsapp).saved,true);
+});
+test('contact save requires an exact positive server receipt',async()=>{
+ const h=loadAttribution({choice:'accepted'});h.window.respond=()=>Response.json({ok:true,contact_intent_id:h.calls.at(-1).body.contact_intent_id});
+ const a=h.attribution.prepareContactUrl(whatsapp),b=h.attribution.prepareContactUrl(whatsapp);
+ assert.equal(await a.saved,true);assert.equal(await b.saved,true);assert.notEqual(a.contact_intent_id,b.contact_intent_id);
+});
+test('session race retries once using the same reference and frozen snapshot',async()=>{
+ const h=loadAttribution({choice:'accepted',landingUrl:'https://mindobirdwatching.com/?utm_source=meta&utm_medium=paid_social'});let attempts=0;
+ h.window.respond=path=>path===contactEndpoint?(++attempts===1?Response.json({}, {status:409}):Response.json({ok:true,contact_intent_id:h.calls.at(-1).body.contact_intent_id})):Response.json({ok:true});
+ assert.equal(await h.attribution.prepareContactUrl(whatsapp).saved,true);
+ const sends=h.calls.filter(c=>c.path===contactEndpoint);assert.equal(sends.length,2);assert.deepEqual(sends[0].body,sends[1].body);
+});
+test('persistent session conflicts stop after one retry',async()=>{
+ const h=loadAttribution({choice:'accepted'});h.window.respond=path=>Response.json({}, {status:path===contactEndpoint?409:200});
+ assert.notEqual(await h.attribution.prepareContactUrl(whatsapp).saved,true);assert.equal(h.calls.filter(c=>c.path===contactEndpoint).length,2);
+});
+test('consent withdrawal invalidates an in-flight successful receipt',async()=>{
+ const h=loadAttribution({choice:'accepted'});let finish;h.window.respond=path=>path===contactEndpoint?new Promise(r=>finish=r):Response.json({ok:true});
+ const p=h.attribution.prepareContactUrl(whatsapp);h.choose('rejected');finish(Response.json({ok:true,contact_intent_id:p.contact_intent_id}));assert.equal(await p.saved,false);
+});
+test('known source with unknown medium is partial, not captured',()=>{
+ const h=loadAttribution({choice:'accepted',landingUrl:'https://mindobirdwatching.com/?utm_source=meta'});
+ assert.equal(h.calls[0].body.session.attribution_status,'partial');
+ h.attribution.prepareContactUrl(whatsapp);assert.equal(h.calls.at(-1).body.attribution_quality,'partial');
+});
+
+for(const failure of [false,true])test(`real collector and WhatsApp handler integrate with ${failure?'failed':'successful'} persistence`,async()=>{
+ const h=loadAttribution({choice:'accepted',landingUrl:'https://mindobirdwatching.com/?utm_source=meta&utm_medium=paid_social'});
+ const {webcrypto}=await import('node:crypto');h.window.crypto=webcrypto;h.window.setTimeout=()=>0;
+ h.document.readyState='loading';h.document.body={getAttribute:()=> 'en'};h.document.documentElement.getAttribute=()=> 'en';h.document.querySelector=()=>null;h.document.querySelectorAll=()=>[];
+ h.window.respond=()=>Response.json({ok:!failure,contact_intent_id:h.calls.at(-1).body.contact_intent_id},{status:failure?503:200});
+ vm.runInNewContext(readFileSync(new URL('../assets/js/site-config.js',import.meta.url),'utf8'),{window:h.window,document:h.document,URL,Promise,Blob,Uint8Array});
+ const r=await h.window.MBW_SITE_CONFIG.prepareAttributedWhatsAppUrl(whatsapp);
+ if(failure)assert.match(r.contact_intent_id,/^ci_o_/);else {assert.ok(!r.contact_intent_id.startsWith('ci_o_'));assert.equal(r.contact_intent_id,h.calls.at(-1).body.contact_intent_id);}
+ assert.ok(new URL(r.url).searchParams.get('text').includes(r.contact_intent_id));
 });
