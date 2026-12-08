@@ -247,7 +247,7 @@
   }
 
   var script = document.createElement("script");
-  script.src = "/assets/js/mbw-attribution.js?v=20261208-sources";
+  script.src = "/assets/js/mbw-attribution.js?v=20261208-delivery";
   script.async = true;
   script.setAttribute("data-mbw-attribution", "true");
   window.MBWAttributionReady = new Promise(function (resolve, reject) {
@@ -1253,9 +1253,16 @@
         label: label || "WhatsApp smart CTA",
         location: location || "floating_whatsapp"
       });
-      return prepared && prepared.url && prepared.contact_intent_id
-        ? Promise.resolve(prepared)
-        : Promise.reject(new Error("WhatsApp reference could not be created"));
+      if (!prepared || !prepared.url || !prepared.contact_intent_id || !prepared.saved) {
+        return Promise.reject(new Error("WhatsApp reference save confirmation unavailable"));
+      }
+      return Promise.race([
+        Promise.resolve(prepared.saved).then(function (saved) {
+          if (!saved || window.__mbwConsentStatus !== "accepted" || (window.navigator && window.navigator.globalPrivacyControl)) throw new Error("WhatsApp reference was not saved");
+          return prepared;
+        }),
+        new Promise(function (_, reject) { window.setTimeout(function () { reject(new Error("MBW attribution timed out")); }, 1800); })
+      ]);
     }
 
     function reportAttributionFailure(error, label, location) {

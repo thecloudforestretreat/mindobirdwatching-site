@@ -1,5 +1,5 @@
 /* Mindo Bird Watching — first-party attribution collector
- * Version: 1.6.1
+ * Version: 1.6.2
  * Stores anonymous visitor/session attribution and sends it to Cloudflare D1.
  */
 (function () {
@@ -8,7 +8,7 @@
   if (window.MBWAttribution && window.MBWAttribution.version) return;
   if (window.top !== window.self) return;
 
-  var VERSION = "1.6.1";
+  var VERSION = "1.6.2";
   var ENDPOINT = "/api/attribution/session";
   var CONTACT_ENDPOINT = "/api/attribution/contact-intent";
   var STORAGE_KEY = "mbw_attribution_v1";
@@ -349,7 +349,7 @@
     var touch = state.last_touch || {};
     if (touch.source === "unknown") return "unavailable";
     if (touch.source === "direct") return "direct";
-    if (touch.source && touch.medium) return "captured";
+    if (touch.source && touch.medium && touch.medium !== "unknown") return "captured";
     if (touch.source || touch.medium) return "partial";
     return "unavailable";
   }
@@ -544,6 +544,11 @@
         });
       }
       return response;
+    }).then(function (response) {
+      if (!response || !response.ok || activeState() !== originState) return false;
+      return response.json().then(function (body) {
+        return activeState() === originState && body.ok === true && body.contact_intent_id === payload.contact_intent_id;
+      });
     }).catch(function (error) {
       if (window.console && typeof window.console.warn === "function") {
         window.console.warn("MBW contact intent was not saved", error);
@@ -828,7 +833,8 @@
       if (existingId) {
         return {
           url: anchor.getAttribute("href") || String(href || ""),
-          contact_intent_id: existingId
+          contact_intent_id: existingId,
+          saved: Promise.resolve(false)
         };
       }
 
@@ -838,10 +844,11 @@
         : addReferenceToEmail(anchor, contactIntentId);
       if (!details) return { url: String(href || ""), contact_intent_id: null };
 
-      sendContactIntent(contactPayload(anchor, channel, contactIntentId, details));
+      var saved = sendContactIntent(contactPayload(anchor, channel, contactIntentId, details));
       return {
         url: anchor.getAttribute("href") || String(href || ""),
-        contact_intent_id: contactIntentId
+        contact_intent_id: contactIntentId,
+        saved: saved
       };
     }
   };

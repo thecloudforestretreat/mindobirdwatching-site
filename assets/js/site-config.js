@@ -18,7 +18,7 @@
 
   window.MBW_SITE_CONFIG = window.MBW_SITE_CONFIG || {};
 
-  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261208-sources";
+  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261208-delivery";
   var ATTRIBUTION_FAILURE_ENDPOINT = "/api/attribution/client-error";
   var ATTRIBUTION_WAIT_MS = 1800;
 
@@ -86,6 +86,7 @@
     if (message.indexOf("timed out") !== -1) return "timeout";
     if (message.indexOf("could not be loaded") !== -1) return "script_load_failure";
     if (message.indexOf("did not initialize") !== -1) return "initialization_failure";
+    if (message.indexOf("reference") !== -1 && (message.indexOf("save") !== -1 || message.indexOf("saved") !== -1)) return "reference_save_failure";
     if (message.indexOf("reference") !== -1) return "reference_generation_failure";
     return "attribution_unavailable";
   }
@@ -315,11 +316,12 @@
 
   // An inquiry reference travels only in the guest's message. No cookies,
   // visitor profile, analytics request or server write is needed to create it.
-  function prepareInquiryReference(href) {
+  function prepareInquiryReference(href, replaceExisting) {
     var url = new URL(href, window.location.origin);
     var message = url.searchParams.get("text") || "";
     var existing = message.match(/(?:Reference|Referencia):\s*(ci_[A-Za-z0-9_-]{4,120})/i);
-    if (existing) return { url: url.toString(), contact_intent_id: existing[1], reference_kind: "message_only" };
+    if (existing && !replaceExisting) return { url: url.toString(), contact_intent_id: existing[1], reference_kind: "message_only" };
+    if (replaceExisting) message = message.replace(/(?:Reference|Referencia):\s*ci_[A-Za-z0-9_-]{4,120}/gi, "").trim();
     var bytes = new Uint8Array(16);
     window.crypto.getRandomValues(bytes);
     var id = "ci_o_" + Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
@@ -329,17 +331,26 @@
   }
 
   function prepareAttributedWhatsAppUrl(url, metadata) {
-    if (!hasAttributionConsent()) return Promise.resolve(prepareInquiryReference(url));
-    return Promise.race([loadAttribution(), timeoutAfter(ATTRIBUTION_WAIT_MS)]).then(function (attribution) {
-      if (!hasAttributionConsent()) return prepareInquiryReference(url);
+    if (!hasAttributionConsent()) return Promise.resolve().then(function () { return prepareInquiryReference(url); });
+    var expired = false;
+    var preparation = loadAttribution().then(function (attribution) {
+      if (expired) throw new Error("MBW attribution timed out");
+      if (!hasAttributionConsent()) return prepareInquiryReference(url, true);
       var prepared = attribution.prepareContactUrl(url, metadata || {});
-      if (!prepared || !prepared.url || !prepared.contact_intent_id) {
-        throw new Error("WhatsApp reference could not be created");
+      if (!prepared || !prepared.url || !prepared.contact_intent_id || !prepared.saved || typeof prepared.saved.then !== "function") {
+        throw new Error("WhatsApp reference save confirmation unavailable");
       }
-      return prepared;
-    }).catch(function (error) {
+      return prepared.saved.then(function (saved) {
+        if (!hasAttributionConsent()) return prepareInquiryReference(url, true);
+        if (saved !== true) throw new Error("WhatsApp reference was not saved");
+        return prepared;
+      });
+    });
+    // One deadline covers script loading, session-race retry and the save receipt.
+    return Promise.race([preparation, timeoutAfter(ATTRIBUTION_WAIT_MS)]).catch(function (error) {
+      expired = true;
       reportAttributionFailure(error, metadata);
-      return prepareInquiryReference(url);
+      return prepareInquiryReference(url, true);
     });
   }
 
