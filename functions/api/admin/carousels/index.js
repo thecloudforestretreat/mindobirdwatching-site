@@ -1,4 +1,5 @@
 const ADMIN_ORIGIN="https://admin.mindobirdwatching.com";
+const REVIEW_ID=/^[A-Za-z0-9_-]{5,110}$/;
 const ACTIONS=new Set(["create_carousel","update_carousel","update_carousel_images","approve_carousel","regenerate_carousel","retry_carousel"]);
 const EDITABLE=new Set(["carousel_title","caption","instagram_hashtags","facebook_caption","facebook_hashtags","reddit_title","reddit_caption","reddit_hashtags","scheduled_date","scheduled_time","post_to_instagram","post_to_facebook"]);
 function h(request){const o=request.headers.get("origin")||"";return{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":o===ADMIN_ORIGIN?o:ADMIN_ORIGIN,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type",vary:"Origin"}}
@@ -8,7 +9,22 @@ function futureEastern(dateValue,timeValue){const parts=new Intl.DateTimeFormat(
 export function alignCarouselSchedule(dateValue,timeValue){if(!date(dateValue)||!time(timeValue))return{date:dateValue,time:timeValue};let[hour,minute]=timeValue.split(":").map(Number),dayOffset=0;if(minute>10){hour+=1;if(hour===24){hour=0;dayOffset=1}}let alignedDate=dateValue;if(dayOffset){const next=new Date(dateValue+"T12:00:00Z");next.setUTCDate(next.getUTCDate()+dayOffset);alignedDate=next.toISOString().slice(0,10)}return{date:alignedDate,time:String(hour).padStart(2,"0")+":10"}}
 const LOCAL_MEDIA=/^https:\/\/n8n\.mindobirdwatching\.com\/media-delivery\/v1\/[a-f0-9]{32}\/original\.(?:jpg|png|webp)$/;
 function cloudinaryDelivery(url,fit,gravity="auto"){if(LOCAL_MEDIA.test(url))return url.replace(/original\.(?:jpg|png|webp)$/,fit+"-"+gravity+".jpg");const safeGravity=["auto","center","north","south","east","west"].includes(gravity)?gravity:"auto";return url.replace("/upload/","/upload/"+(fit==="fill"?`c_fill,g_${safeGravity}`:"c_pad,b_rgb:f7f4e8")+",h_1350,w_1080,q_auto,f_auto/")}
-async function workflow(request,env,payload){if(!env.N8N_ADMIN_CAROUSELS_WEBHOOK_URL)return{error:out(request,{ok:false,message:"N8N_ADMIN_CAROUSELS_WEBHOOK_URL is not configured."},503)};try{const r=await fetch(env.N8N_ADMIN_CAROUSELS_WEBHOOK_URL,{method:"POST",headers:{"content-type":"application/json","x-mbw-request-id":payload.request_id},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)}),t=await r.text();if(!r.ok)throw new Error("Carousel workflow returned "+r.status+": "+t.slice(0,200));return{data:JSON.parse(t||"{}")}}catch(e){console.error("Carousel workflow failed",{action:payload.action,message:e.message});return{error:out(request,{ok:false,message:"The Carousel workflow is temporarily unavailable."},502)}}}
+async function workflow(request,env,payload){
+  if(!env.N8N_ADMIN_CAROUSELS_WEBHOOK_URL)return{error:out(request,{ok:false,message:"N8N_ADMIN_CAROUSELS_WEBHOOK_URL is not configured."},503)};
+  const headers={"content-type":"application/json","x-mbw-request-id":payload.request_id};
+  if(payload.action==="list_guest_reviews"||payload.carousel?.guest_review_id){
+    if(!env.MBW_GUEST_REVIEW_TOKEN)return{error:out(request,{ok:false,message:"The Guest Notes tracker is temporarily unavailable."},503)};
+    headers["x-mbw-guest-review-token"]=env.MBW_GUEST_REVIEW_TOKEN;
+  }
+  try{
+    const response=await fetch(env.N8N_ADMIN_CAROUSELS_WEBHOOK_URL,{method:"POST",headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)});
+    if(!response.ok)throw new Error("Carousel workflow returned "+response.status);
+    return {data:await response.json()};
+  }catch(error){
+    console.error("Carousel workflow failed",{action:payload.action,message:error.message});
+    return {error:out(request,{ok:false,message:"The Carousel workflow is temporarily unavailable."},502)};
+  }
+}
 async function upload(request,env,form){
   // Only the authenticated admin origin can reach the private upload bridge.
   if(new URL(request.url).origin!==ADMIN_ORIGIN)return out(request,{ok:false,message:"Use the signed-in Carousel Studio to upload images."},403);
@@ -33,6 +49,13 @@ async function upload(request,env,form){
   return out(request,{ok:true,images});
 }
 export async function onRequestGet({request,env}){const p=new URL(request.url).searchParams,request_id="carousel_list_"+crypto.randomUUID(),r=await workflow(request,env,{action:"list_carousels",request_id,limit:Math.min(250,Math.max(1,Number(p.get("limit"))||150)),query:clean(p.get("query"),160)});if(r.error)return r.error;const d=r.data,rows=Array.isArray(d)?d:Array.isArray(d.carousels)?d.carousels:[];return out(request,{ok:true,count:rows.length,carousels:rows,request_id})}
+export async function guestReviewChoices({request,env}){
+  if(new URL(request.url).origin!==ADMIN_ORIGIN)return out(request,{ok:false,message:"Open the signed-in Carousel Studio to choose a review."},403);
+  const result=await workflow(request,env,{action:"list_guest_reviews",request_id:"carousel_reviews_"+crypto.randomUUID()});
+  if(result.error)return result.error;
+  if(!Array.isArray(result.data?.reviews))return out(request,{ok:false,message:"The Guest Notes tracker is temporarily unavailable."},503);
+  return out(request,{ok:true,reviews:result.data.reviews,tracker_url:result.data.tracker_url});
+}
 export async function onRequestPost({request,env}){
   const type=request.headers.get("content-type")||"";
   if(type.includes("multipart/form-data")){
@@ -63,12 +86,19 @@ export async function onRequestPost({request,env}){
   if(action==="create_carousel"){
     const c=input.carousel||{},normalized=normalizeImages(c.images);
     if(normalized.error)return normalized.error;
-    if(!clean(c.featured_birds,300))return out(request,{ok:false,message:"Carousel subject is required."},400);
+    const reviewId=clean(c.guest_review_id);
+    if(reviewId&&(new URL(request.url).origin!==ADMIN_ORIGIN||!REVIEW_ID.test(reviewId)))return out(request,{ok:false,message:"Select a review in the signed-in Carousel Studio."},400);
+    if(reviewId&&normalized.images.length!==3)return out(request,{ok:false,message:"A Guest Review needs exactly three images."},400);
+    if(!reviewId&&!clean(c.featured_birds,300))return out(request,{ok:false,message:"Carousel subject is required."},400);
     if(!date(clean(c.scheduled_date,10))||!time(clean(c.scheduled_time,5)))return out(request,{ok:false,message:"A valid date and time are required."},400);
     const schedule=alignCarouselSchedule(clean(c.scheduled_date,10),clean(c.scheduled_time,5));
     if(!futureEastern(schedule.date,schedule.time))return out(request,{ok:false,message:"Choose a future Eastern date and time."},400);
     if(!bool(c.post_to_instagram)&&!bool(c.post_to_facebook))return out(request,{ok:false,message:"Select Instagram or Facebook."},400);
     payload={...payload,mode:input.mode==="auto"?"auto":"review",timezone:"America/New_York",carousel:{carousel_id:"CAR-"+crypto.randomUUID(),submitted_at:new Date().toISOString(),source:"admin_carousel_studio",carousel_description:clean(c.carousel_description,1600),featured_birds:clean(c.featured_birds,300),scientific_name:clean(c.scientific_name,180),location:clean(c.location,120)||"Mindo, Ecuador",scheduled_date:schedule.date,scheduled_time:schedule.time,post_to_instagram:bool(c.post_to_instagram),post_to_facebook:bool(c.post_to_facebook),images:normalized.images}};
+    if(reviewId){
+      payload.mode="review";
+      payload.carousel.guest_review_id=reviewId;
+    }
   }else{
     const carousel_id=clean(input.carousel_id,100);
     if(!/^[A-Za-z0-9_-]{3,100}$/.test(carousel_id))return out(request,{ok:false,message:"A valid carousel_id is required."},400);

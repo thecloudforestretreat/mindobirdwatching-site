@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=5" />
   <link rel="stylesheet" href="/assets/css/reels-studio-v8.css" />
-  <link rel="stylesheet" href="/assets/css/carousel-studio-v10.css?v=2" />
+  <link rel="stylesheet" href="/assets/css/carousel-studio-v10.css?v=guest-review-1" />
 </head>
 <body data-admin-layout="media" data-admin-page="media">
   <div data-admin-nav data-admin-page="media"></div>
@@ -30,16 +30,24 @@
     <header class="modalHeader"><div><p class="eyebrow">Visual intake</p><h2 id="composerTitle">Add carousel</h2></div><button class="iconButton" type="button" data-close-composer aria-label="Close">×</button></header>
     <form id="carouselForm" enctype="multipart/form-data">
       <section class="quickIntake">
-        <label><span>Carousel subject</span><input id="birdName" maxlength="160" aria-describedby="subjectCount" placeholder="Rufous Motmot, recent night walks, or trip to Antisana" required /></label>
-        <small id="subjectCount" class="fieldHint">0 / 160 characters · subject only, not the finished caption</small>
-        <p><strong>That’s all the copy input needed.</strong> Enter a bird, a recent trip, a tour, an encounter, or any other clear subject. Your Mac mini will choose the appropriate writing style and create the complete platform copy. Nothing publishes until you review and approve it.</p>
+        <label class="carouselKind"><span>Carousel type</span><select id="carouselKind"><option value="standard">Standard carousel</option><option value="guest_review">Guest Review</option></select></label>
+        <div id="carouselSubject">
+          <label><span>Carousel subject</span><input id="birdName" maxlength="160" aria-describedby="subjectCount" placeholder="Rufous Motmot, recent night walks, or trip to Antisana" required /></label>
+          <small id="subjectCount" class="fieldHint"></small>
+          <p>Enter a bird, tour, or other subject to generate platform copy.</p>
+        </div>
+        <div id="guestReviewPicker" hidden>
+          <label><span id="guestReviewLabel">Guest review</span><select id="guestReviewId" disabled aria-labelledby="guestReviewLabel" aria-describedby="guestReviewHint"><option value="">Choose a review</option></select></label>
+          <small id="guestReviewHint" class="fieldHint" role="status"></small>
+          <a id="guestTrackerLink" target="_blank" rel="noopener" hidden>Open Guest Notes tracker</a>
+        </div>
         <div class="intakeSchedule">
           <label><span>Scheduled date</span><input id="scheduledDate" type="date" required /></label>
           <label><span>Eastern time</span><input id="scheduledTime" type="time" value="07:10" step="3600" required /></label>
-          <small>New carousels start tomorrow at 7:10 AM ET. Publishing runs hourly at :10; other times move forward to the next :10 pass.</small>
+          <small id="carouselScheduleHint">Publishing runs hourly at :10 ET. Other times move forward to the next :10 pass.</small>
         </div>
       </section>
-      <section class="uploadPanel"><div><strong>Slides</strong><p>Upload 2–10 JPG, PNG, or WebP files. Every published slide is normalized to 1080 × 1350 (4:5).</p></div><label class="uploadButton"><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />Choose images</label></section>
+      <section class="uploadPanel"><div><strong>Slides</strong><p id="carouselSlideHint">Upload 2–10 JPG, PNG, or WebP files. Every published slide is normalized to 1080 × 1350 (4:5).</p></div><label class="uploadButton"><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />Choose images</label></section>
       <div class="dimensionNote" id="dimensionNote">Photographs default to centered fill. Text graphics default to fit with padding so nothing is cropped.</div>
       <section class="previewTools" aria-label="Instagram preview guides">
         <div><strong>Instagram 4:5 preview</strong><span>Every frame below represents the final 1080 × 1350 canvas. Drag the grip to reorder; the first slide is your cover.</span></div>
@@ -52,5 +60,5 @@
   </section></div>
   <div class="drawerBackdrop" id="reviewBackdrop" hidden><aside class="reviewDrawer" role="dialog" aria-modal="true" aria-labelledby="reviewTitle"><header class="modalHeader"><div><p class="eyebrow">Copy and publishing details</p><h2 id="reviewTitle">Review carousel</h2></div><button class="iconButton" type="button" data-close-review>×</button></header><div class="reviewContent" id="reviewContent"></div><footer class="drawerFooter" id="reviewActions"></footer></aside></div>
   <input id="replaceImageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden />
-  <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script><script defer src="/assets/js/carousel-studio.js?v=18"></script>
+  <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script><script defer src="/assets/js/carousel-studio.js?v=guest-review-1"></script>
 </body></html>
