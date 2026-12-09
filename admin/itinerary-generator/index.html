@@ -234,7 +234,7 @@
                 <option value="deposit_received">Deposit Received</option>
                 <option value="paid_in_full">Paid in Full</option>
               </select>
-              <p id="itineraryStageHint" class="stageHint">Proposal language only. Payment buttons are hidden until the itinerary is approved.</p>
+              <p id="itineraryStageHint" class="stageHint">Use this stage to share a proposal. Add a deposit link if the guest can book from the proposal.</p>
             </div>
           </div>
 
@@ -358,7 +358,7 @@
             </div>
             <div class="field">
               <label for="pricingNote">Pricing note</label>
-              <textarea id="pricingNote">The prices shown reflect the tour and rate arrangement already discussed. Final service details are summarized below.</textarea>
+              <textarea id="pricingNote">The prices shown reflect the tour and rates we’re proposing.</textarea>
             </div>
             <div class="field">
               <label for="adjustmentReason">Adjustment note (internal)</label>
@@ -367,7 +367,7 @@
             </div>
             <div class="field">
               <label for="closingText">Closing message</label>
-              <textarea id="closingText">Let me know if you have any questions or would like any changes. If everything looks good, you can secure the tour with the $100 deposit below.</textarea>
+              <textarea id="closingText">Let me know if you have any questions or would like any changes.</textarea>
             </div>
             <input id="showDeposit" type="checkbox" hidden />
             <div id="paymentReceivedFields" class="paymentReceivedFields" hidden>
@@ -644,55 +644,63 @@
       };
 
       const PRODUCT_LABELS_ES = {
-        "MBW002 - Cloud Forest Icons Tour": "MBW002 - Cloud Forest Icons Tour",
+        "MBW002 - Cloud Forest Icons Tour": "MBW002 - Tour íconos del bosque nublado",
         "MBW004 - Jewels of the Morning Forest": "MBW004 - Joyas del Bosque Nublado",
-        "MBW005 - Dance of the Andean Cock-of-the-Rock": "MBW005 - Danza del Gallo de Pena",
-        "MBW006 - Quest for Five Toucans & the Andean Cock-of-the-Rock": "MBW006 - En Busca de Cinco Tucanes y el Gallo de Pena",
+        "MBW005 - Dance of the Andean Cock-of-the-Rock": "MBW005 - Danza del Gallo de la Peña",
+        "MBW006 - Quest for Five Toucans & the Andean Cock-of-the-Rock": "MBW006 - Búsqueda de Cinco Tucanes y el Gallo de la Peña",
         "MBW007 - Custom Half Day": "MBW007 - Tour Personalizado de Medio Día",
         "MBW008 - Custom Full Day": "MBW008 - Tour Personalizado de Día Entero",
         "MBW009 - Flora Excursion": "MBW009 - Excursión Botánica",
         "MBW010 - Solo Birdwatching Experience": "MBW010 - Experiencia Individual de Avistamiento de Aves",
-        "MBW011 - Chocolate Tour": "MBW011 - Chocolate Tour",
-        "MBW012 - Coffee Tour": "MBW012 - Coffee Tour",
-        "MBW013 - Waterfall Hike": "MBW013 - Waterfall Hike",
-        "MBW014 - Canopy/Ziplining": "MBW014 - Canopy/Ziplining",
-        "MBW015 - Butterfly Garden": "MBW015 - Butterfly Garden",
+        "MBW011 - Chocolate Tour": "MBW011 - Tour de chocolate",
+        "MBW012 - Coffee Tour": "MBW012 - Tour de café",
+        "MBW013 - Waterfall Hike": "MBW013 - Caminata a las cascadas",
+        "MBW014 - Canopy/Ziplining": "MBW014 - Tirolesa",
+        "MBW015 - Butterfly Garden": "MBW015 - Visita al mariposario",
         "MBW019 - Hummingbird Tour": "MBW019 - Tour de Colibríes en Mindo",
-        "MBW016 - Night Walk": "MBW016 - Night Walk",
-        "TRANS01 - Quito -> Mindo": "TRANS01 - Quito -> Mindo",
-        "TRANS02 - Mindo -> Quito": "TRANS02 - Mindo -> Quito",
-        "TRANS03 - Quito -> Mindo -> Quito": "TRANS03 - Quito -> Mindo -> Quito",
-        "TRANS04 - Airport Pick Up": "TRANS04 - Airport Pick Up",
-        "TRANS05 - Custom": "TRANS05 - Custom",
-        "TRANS06 - Quito -> Mindo -> Quito": "TRANS06 - Quito -> Mindo -> Quito",
-        "DEP001 - Reservation Deposit": "DEP001 - Reservation Deposit",
+        "MBW016 - Night Walk": "MBW016 - Caminata nocturna",
+        "TRANS01 - Quito -> Mindo": "TRANS01 - Transporte de Quito a Mindo",
+        "TRANS02 - Mindo -> Quito": "TRANS02 - Transporte de Mindo a Quito",
+        "TRANS03 - Quito -> Mindo -> Quito": "TRANS03 - Transporte de ida y vuelta entre Quito y Mindo",
+        "TRANS04 - Airport Pick Up": "TRANS04 - Recogida en el aeropuerto",
+        "TRANS05 - Custom": "TRANS05 - Transporte personalizado",
+        "TRANS06 - Quito -> Mindo -> Quito": "TRANS06 - Transporte de ida y vuelta entre Quito y Mindo",
+        "DEP001 - Reservation Deposit": "DEP001 - Depósito de reserva",
         "ACT002 - Waterfalls": "ACT002 - Tarabita / Cascadas",
         "ACT003 - Nambillo Waterfall": "ACT003 - Cascada de Nambillo",
         "ACT004 - Quad Tour": "ACT004 - Tour en Cuadrones",
-        "ACT009 - Orchid Garden Tour": "ACT009 - Tour Jardin de Orquideas",
+        "ACT009 - Orchid Garden Tour": "ACT009 - Visita al jardín de orquídeas",
         "ACT010 - Frog Concert": "ACT010 - Concierto de Ranas",
-        "ACT011 - Mindo River Tubing": "ACT011 - Tubing en el Rio Mindo",
-        "ACT013 - Canyoning": "ACT013 - Canyoning",
+        "ACT011 - Mindo River Tubing": "ACT011 - Tubing en el río Mindo",
+        "ACT013 - Canyoning": "ACT013 - Barranquismo",
         "ACT015 - Paintball": "ACT015 - Paintball",
         "ACT016 - Horseback Riding": "ACT016 - Paseo a Caballo",
         "ACT017 - Mountain Biking": "ACT017 - Ciclismo",
         "ACT018 - Double Extreme Swing": "ACT018 - Columpio Extremo Doble",
         "ACT019 - Extreme Bike – Sky Bike": "ACT019 - Bicicleta Extrema - Sky Bike",
         "ACT020 - Sky Ride": "ACT020 - Sky Ride",
-        "ACT021 - Private Insect & Macro Wildlife Search": "ACT021 - Busqueda Privada de Insectos y Macrofauna",
+        "ACT021 - Private Insect & Macro Wildlife Search": "ACT021 - Búsqueda privada de insectos y macrofauna",
         "OSO001 - Extended Half-Day Spectacled Bear Tour": "OSO001 - Tour Extendido de Medio Día del Oso de Anteojos",
         "OSO002 - Full-Day Spectacled Bear, Condor and Andean Wildlife Tour": "OSO002 - Tour de Día Completo del Oso de Anteojos, Cóndor y Fauna Andina",
-        "ACCOM01 - Accommodation Booking": "ACCOM01 - Accommodation Booking",
+        "ACCOM01 - Accommodation Booking": "ACCOM01 - Reserva de alojamiento",
         "MEAL001 - Breakfast": "MEAL001 - Desayuno",
         "MEAL002 - Lunch": "MEAL002 - Almuerzo",
 };
 
       const SERVICE_TYPE_LABELS = {
         en:{'Transportation':'Transportation','Full-Day Tour':'Full-Day Tour','Half-Day Tour':'Half-Day Tour','Birdwatching Tour':'Birdwatching Tour','Night Walk':'Night Walk','Spectacled Bear Tour':'Spectacled Bear Tour','Activity':'Activity','Accommodation':'Accommodation','Meal':'Meal','Free Time':'Free Time','Pickup':'Pickup','Drop-off':'Drop-off','Custom':'Custom'},
-        es:{'Transportation':'Transporte','Full-Day Tour':'Tour de día completo','Half-Day Tour':'Tour de medio día','Birdwatching Tour':'Tour de observación de aves','Night Walk':'Caminata nocturna','Spectacled Bear Tour':'Tour del oso de anteojos','Activity':'Actividad','Accommodation':'Alojamiento','Meal':'Comida','Free Time':'Tiempo libre','Pickup':'Recogida','Drop-off':'Regreso','Custom':'Personalizado'}
+        es:{'Birdwatching':'Observación de aves','Wildlife':'Observación de fauna','Specialty Wildlife':'Observación especializada de fauna','Transportation':'Transporte','Full-Day Tour':'Tour de día completo','Half-Day Tour':'Tour de medio día','Birdwatching Tour':'Tour de observación de aves','Night Walk':'Caminata nocturna','Spectacled Bear Tour':'Tour del oso de anteojos','Activity':'Actividad','Accommodation':'Alojamiento','Meal':'Comida','Free Time':'Tiempo libre','Pickup':'Recogida','Drop-off':'Regreso','Custom':'Personalizado'}
       };
       const SAMPLE_TRANSLATIONS = {
         enToEs:{
+          'Optional breakfast add-on charged per person. Availability and dietary needs must be confirmed in advance.':'Desayuno opcional con precio por persona. Confirme con anticipación la disponibilidad y cualquier necesidad alimentaria.',
+          'Optional lunch add-on charged per person. Availability and dietary needs must be confirmed in advance.':'Almuerzo opcional con precio por persona. Confirme con anticipación la disponibilidad y cualquier necesidad alimentaria.',
+          'Add-on':'Servicio adicional',
+          'Full Day':'Día completo',
+          'Half Day':'Medio día',
+          'Flexible':'Horario flexible',
+          'Evening':'Por la noche',
+          '3 Hours':'3 horas',
           'Secure door-to-door transportation':'Transporte seguro puerta a puerta',
           'Round trip':'Ida y vuelta',
           'Pickup and drop-off locations to be confirmed.':'Los lugares de recogida y regreso están por confirmar.',
@@ -707,6 +715,9 @@
           'Guided nighttime cloud forest walk to listen for frogs and look for insects, possible snakes, phosphorescent wood, sleeping birds, and other nocturnal wildlife.':'Caminata guiada nocturna por el bosque nublado para escuchar ranas y buscar insectos, posibles serpientes, madera fosforescente, aves dormidas y otra fauna nocturna.'
         },
         esToEn:{
+          'Desayuno opcional con precio por persona. Confirme con anticipación la disponibilidad y cualquier necesidad alimentaria.':'Optional breakfast add-on charged per person. Availability and dietary needs must be confirmed in advance.',
+          'Almuerzo opcional con precio por persona. Confirme con anticipación la disponibilidad y cualquier necesidad alimentaria.':'Optional lunch add-on charged per person. Availability and dietary needs must be confirmed in advance.',
+          'Servicio adicional':'Add-on',
           'Transporte seguro puerta a puerta':'Secure door-to-door transportation',
           'Ida y vuelta':'Round trip',
           'Los lugares de recogida y regreso están por confirmar.':'Pickup and drop-off locations to be confirmed.',
@@ -724,23 +735,23 @@
 
       const COPY = {
         en: {
-          locale:'en-US', brandTagline:'Private & group cloud forest tours', eyebrow:'Proposed Mindo tour itinerary', guest:'Guest', travelDates:'Travel dates', guests:'Guests', dateTbd:'Date TBD', dateConfirm:'Date to be confirmed', timeTbd:'Time TBD', service:'Service', item:'Itinerary item', pricing:'Pricing Breakdown', adjustment:'Adjustment', total:'Total', depositReceived:'Deposit received', balanceDue:'Balance due', paymentDate:'Date received', paymentMethod:'Payment method', paymentReference:'Reference', nextSteps:'Next Steps', ready:'Ready to Move Forward?', depositText:'Pay the $100 tour deposit to hold your requested date while the final pickup, drop-off, and remaining details are confirmed.', depositPaidTitle:'Deposit Received', depositPaidText:'Your deposit has been received and credited toward this itinerary. The remaining balance is shown below.', payDeposit:'Pay Tour Deposit', payInvoice:'Pay Invoice', invoiceText:'Use the secure invoice link below to complete your payment.', zelleOption:'U.S. travelers may also send the $100 tour deposit through Zelle to', whatsapp:'Message Us on WhatsApp', bookingTerms:'Booking Terms and Conditions', paymentTermsNotice:'By paying, you accept the Booking Terms and Conditions, including the custom-tour cancellation and non-refundable supplier-cost provisions.', regards:'Warm regards,', empty:'Add at least one service to build the itinerary.', defaultOpening:'Please review the proposed itinerary below and let me know whether this matches what we discussed.', defaultPricing:'The prices shown reflect the tour and rate arrangement already discussed. Final service details are summarized below.', defaultClosing:'Let me know if you have any questions or would like any changes. If everything looks good, you can secure the tour with the $100 deposit below.', defaultTitle:'Your Mindo Tour Itinerary', hi:'Hi', here:'Here is the proposed itinerary for', pricingLabel:'Pricing', depositLead:'You can secure the tour with the $100 deposit here:', finalLine:'Let me know if this looks good or if you would like any changes.'
+          locale:'en-US', brandTagline:'Private & group cloud forest tours', eyebrow:'Proposed Mindo tour itinerary', guest:'Guest', travelDates:'Travel dates', guests:'Guests', dateTbd:'Date TBD', dateConfirm:'Date to be confirmed', timeTbd:'Time TBD', service:'Service', item:'Itinerary item', pricing:'Pricing Breakdown', adjustment:'Adjustment', total:'Total', depositReceived:'Deposit received', balanceDue:'Balance due', paymentDate:'Date received', paymentMethod:'Payment method', paymentReference:'Reference', nextSteps:'Next Steps', ready:'Ready to Move Forward?', depositText:'Pay the $100 tour deposit to hold your requested date while the final pickup, drop-off, and remaining details are confirmed.', depositPaidTitle:'Deposit Received', depositPaidText:'Your deposit has been received and credited toward this itinerary. The remaining balance is shown below.', payDeposit:'Pay Tour Deposit', payInvoice:'Pay Invoice', invoiceText:'Use the secure invoice link below to complete your payment.', zelleOption:'U.S. travelers may also send the $100 tour deposit through Zelle to', whatsapp:'Message Us on WhatsApp', bookingTerms:'Booking Terms and Conditions', paymentTermsNotice:'By paying, you accept the Booking Terms and Conditions, including the custom-tour cancellation and non-refundable supplier-cost provisions.', regards:'Warm regards,', empty:'Add at least one service to build the itinerary.', defaultOpening:'Please review the proposed itinerary below and let me know whether this matches what we discussed.', defaultPricing:'The prices shown reflect the tour and rates we’re proposing.', defaultClosing:'Let me know if you have any questions or would like any changes.', defaultTitle:'Your Mindo Tour Itinerary', hi:'Hi', here:'Here is the proposed itinerary for', pricingLabel:'Pricing', depositLead:'You can secure the tour with the $100 deposit here:', finalLine:'Let me know if this looks good or if you would like any changes.'
         },
         es: {
-          locale:'es-EC', brandTagline:'Tours privados y grupales en el bosque nublado', eyebrow:'Itinerario propuesto para su tour en Mindo', guest:'Huésped', travelDates:'Fechas del viaje', guests:'Personas', dateTbd:'Fecha por confirmar', dateConfirm:'Fecha por confirmar', timeTbd:'Hora por confirmar', service:'Servicio', item:'Actividad del itinerario', pricing:'Desglose de precios', adjustment:'Ajuste', total:'Total', depositReceived:'Depósito recibido', balanceDue:'Saldo pendiente', paymentDate:'Fecha de pago', paymentMethod:'Método de pago', paymentReference:'Referencia', nextSteps:'Próximos pasos', ready:'¿Listo para continuar?', depositText:'Pague el depósito de $100 para reservar la fecha solicitada mientras confirmamos los detalles finales de recogida, regreso y demás aspectos del tour.', depositPaidTitle:'Depósito recibido', depositPaidText:'Hemos recibido su depósito y lo hemos aplicado a este itinerario. El saldo pendiente aparece a continuación.', payDeposit:'Pagar depósito del tour', payInvoice:'Pagar factura', invoiceText:'Utilice el enlace seguro de la factura para completar su pago.', zelleOption:'Los viajeros de Estados Unidos también pueden enviar el depósito de $100 por Zelle a', whatsapp:'Escríbanos por WhatsApp', bookingTerms:'Términos y Condiciones de Reserva', paymentTermsNotice:'Al pagar, acepta los Términos y Condiciones de Reserva, incluidas las disposiciones sobre cancelación de tours personalizados y costos no reembolsables de proveedores.', regards:'Saludos cordiales,', empty:'Agregue al menos un servicio para crear el itinerario.', defaultOpening:'Revise el itinerario propuesto a continuación y dígame si coincide con lo que conversamos.', defaultPricing:'Los precios mostrados reflejan el tour y la tarifa que ya conversamos. Los detalles finales de cada servicio se resumen a continuación.', defaultClosing:'Avíseme si tiene alguna pregunta o desea realizar algún cambio. Si todo está bien, puede reservar el tour con el depósito de $100 que aparece a continuación.', defaultTitle:'Su itinerario de tour en Mindo', hi:'Hola', here:'Este es el itinerario propuesto para', pricingLabel:'Precios', depositLead:'Puede reservar el tour con el depósito de $100 aquí:', finalLine:'Avíseme si todo está bien o si desea realizar algún cambio.'
+          locale:'es-EC', brandTagline:'Tours privados y grupales en el bosque nublado', eyebrow:'Itinerario propuesto para su tour en Mindo', guest:'Huésped', travelDates:'Fechas del viaje', guests:'Personas', dateTbd:'Fecha por confirmar', dateConfirm:'Fecha por confirmar', timeTbd:'Hora por confirmar', service:'Servicio', item:'Actividad del itinerario', pricing:'Desglose de precios', adjustment:'Ajuste', total:'Total', depositReceived:'Depósito recibido', balanceDue:'Saldo pendiente', paymentDate:'Fecha de pago', paymentMethod:'Método de pago', paymentReference:'Referencia', nextSteps:'Próximos pasos', ready:'¿Listo para continuar?', depositText:'Pague el depósito de $100 para reservar la fecha solicitada mientras confirmamos los detalles finales de recogida, regreso y demás aspectos del tour.', depositPaidTitle:'Depósito recibido', depositPaidText:'Hemos recibido su depósito y lo hemos aplicado a este itinerario. El saldo pendiente aparece a continuación.', payDeposit:'Pagar depósito del tour', payInvoice:'Pagar factura', invoiceText:'Utilice el enlace seguro de la factura para completar su pago.', zelleOption:'Los viajeros de Estados Unidos también pueden enviar el depósito de $100 por Zelle a', whatsapp:'Escríbanos por WhatsApp', bookingTerms:'Términos y Condiciones de Reserva', paymentTermsNotice:'Al pagar, acepta los Términos y Condiciones de Reserva, incluidas las disposiciones sobre cancelación de tours personalizados y costos no reembolsables de proveedores.', regards:'Saludos cordiales,', empty:'Agregue al menos un servicio para crear el itinerario.', defaultOpening:'Revise el itinerario propuesto a continuación y dígame si coincide con lo que conversamos.', defaultPricing:'Los precios corresponden al tour y a las tarifas que le proponemos.', defaultClosing:'Avíseme si tiene alguna pregunta o desea hacer algún cambio.', defaultTitle:'Su itinerario de tour en Mindo', hi:'Hola', here:'Este es el itinerario propuesto para', pricingLabel:'Precios', depositLead:'Puede reservar el tour con el depósito de $100 aquí:', finalLine:'Avíseme si todo está bien o si desea realizar algún cambio.'
         }
       };
       const ITINERARY_STAGES = ['preliminary','approved_pending','deposit_received','paid_in_full'];
       const STAGE_COPY = {
         en: {
-          preliminary:{title:'Your Mindo Tour Itinerary',eyebrow:'Preliminary Mindo tour itinerary',opening:'Please review the proposed itinerary below and let me know whether this matches what we discussed.',pricing:'The prices shown reflect the tour and rate arrangement currently proposed.',closing:'Let me know if you have any questions or would like any changes.',paymentTitle:'Preliminary Itinerary',paymentText:'This itinerary is provided for review. No payment is requested from this document.',finalLine:'Let me know if this looks good or if you would like any changes.',hint:'Proposal language only. Payment buttons are hidden until the itinerary is approved.'},
-          approved_pending:{title:'Your Approved Mindo Tour Itinerary',eyebrow:'Approved Mindo tour itinerary',opening:'Thank you for approving your Mindo tour itinerary. The services and dates are summarized below.',pricing:'The prices shown reflect the approved tour arrangement.',closing:'Your itinerary is approved. Please complete the requested payment to secure the reservation.',paymentTitle:'Payment Pending',paymentText:'Complete the requested payment to secure your approved itinerary.',finalLine:'Your itinerary is approved. Please complete the requested payment to secure the reservation.',hint:'Approved language with deposit, invoice, and applicable Zelle payment options.'},
+          preliminary:{title:'Your Mindo Tour Itinerary',eyebrow:'Preliminary Mindo tour itinerary',opening:'Please review the proposed itinerary below and let me know whether this matches what we discussed.',pricing:'The prices shown reflect the tour and rates we’re proposing.',closing:'Let me know if you have any questions or would like any changes.',paymentTitle:'Preliminary Itinerary',paymentText:'Please review the itinerary and let us know if you’d like any changes.',finalLine:'Let me know if this looks good or if you would like any changes.',hint:'Use this stage to share a proposal. Add a deposit link if the guest can book from the proposal.'},
+          approved_pending:{title:'Your Approved Mindo Tour Itinerary',eyebrow:'Approved Mindo tour itinerary',opening:'Thank you for approving your Mindo tour itinerary. The services and dates are summarized below.',pricing:'The prices shown reflect the tour and rates you approved.',closing:'Your itinerary is approved. Please complete the requested payment to secure the reservation.',paymentTitle:'Payment Pending',paymentText:'Please complete the requested payment to secure your reservation.',finalLine:'Your itinerary is approved. Please complete the requested payment to secure the reservation.',hint:'Approved language with deposit, invoice, and applicable Zelle payment options.'},
           deposit_received:{title:'Your Confirmed Mindo Tour Itinerary',eyebrow:'Confirmed Mindo tour itinerary',opening:'We received your deposit. The services, dates, and remaining balance are summarized below.',pricing:'DEPOSIT RECEIVED',closing:'We look forward to welcoming you.\nSee you soon!',paymentTitle:'DEPOSIT RECEIVED',paymentText:'Your deposit has been applied to this reservation.\nThe remaining balance is shown below.',finalLine:'Your deposit has been received and your reservation is confirmed. See you soon!',hint:'Confirms receipt of the deposit, hides the deposit button, and keeps the balance-payment option available.'},
           paid_in_full:{title:'Your Mindo Tour Itinerary — Paid in Full',eyebrow:'Confirmed & paid Mindo tour itinerary',opening:'Thank you for choosing Mindo Bird Watching. Your itinerary is confirmed and payment has been received in full.',pricing:'TOUR PAID IN FULL',closing:'Thank you for choosing Mindo Bird Watching. We look forward to welcoming you. See you soon!',paymentTitle:'Payment Confirmed',paymentText:'Your tour has been paid in full. No additional payment is required.',finalLine:'Your tour is confirmed and paid in full. No additional payment is required. Thank you, and see you soon!',hint:'Confirms full payment, shows a $0.00 balance, and removes every payment button.'}
         },
         es: {
-          preliminary:{title:'Su itinerario de tour en Mindo',eyebrow:'Itinerario preliminar para su tour en Mindo',opening:'Revise el itinerario propuesto a continuación y dígame si coincide con lo que conversamos.',pricing:'Los precios mostrados reflejan el tour y la tarifa propuestos actualmente.',closing:'Avíseme si tiene alguna pregunta o desea realizar algún cambio.',paymentTitle:'Itinerario preliminar',paymentText:'Este itinerario se proporciona para su revisión. Este documento no solicita ningún pago.',finalLine:'Avíseme si todo está bien o si desea realizar algún cambio.',hint:'Solo lenguaje de propuesta. Los botones de pago permanecen ocultos hasta aprobar el itinerario.'},
-          approved_pending:{title:'Su itinerario aprobado para Mindo',eyebrow:'Itinerario aprobado para su tour en Mindo',opening:'Gracias por aprobar su itinerario para Mindo. Los servicios y las fechas se resumen a continuación.',pricing:'Los precios mostrados reflejan el tour aprobado.',closing:'Su itinerario está aprobado. Complete el pago solicitado para asegurar la reservación.',paymentTitle:'Pago pendiente',paymentText:'Complete el pago solicitado para asegurar su itinerario aprobado.',finalLine:'Su itinerario está aprobado. Complete el pago solicitado para asegurar la reservación.',hint:'Lenguaje de aprobación con opciones de depósito, factura y Zelle cuando corresponda.'},
+          preliminary:{title:'Su itinerario de tour en Mindo',eyebrow:'Itinerario preliminar para su tour en Mindo',opening:'Revise el itinerario propuesto a continuación y dígame si coincide con lo que conversamos.',pricing:'Los precios corresponden al tour y a las tarifas que le proponemos.',closing:'Avíseme si tiene alguna pregunta o desea realizar algún cambio.',paymentTitle:'Itinerario preliminar',paymentText:'Revise el itinerario y avísenos si desea hacer algún cambio.',finalLine:'Avíseme si todo está bien o si desea realizar algún cambio.',hint:'Use esta etapa para compartir una propuesta. Agregue un enlace de depósito si el huésped puede reservar desde la propuesta.'},
+          approved_pending:{title:'Su itinerario aprobado para Mindo',eyebrow:'Itinerario aprobado para su tour en Mindo',opening:'Gracias por aprobar su itinerario para Mindo. Los servicios y las fechas se resumen a continuación.',pricing:'Los precios corresponden al tour y a las tarifas que usted aprobó.',closing:'Su itinerario está aprobado. Complete el pago solicitado para asegurar la reservación.',paymentTitle:'Pago pendiente',paymentText:'Complete el pago solicitado para confirmar su reserva.',finalLine:'Su itinerario está aprobado. Complete el pago solicitado para asegurar la reservación.',hint:'Lenguaje de aprobación con opciones de depósito, factura y Zelle cuando corresponda.'},
           deposit_received:{title:'Su itinerario confirmado para Mindo',eyebrow:'Itinerario confirmado para su tour en Mindo',opening:'Hemos recibido su depósito. A continuación encontrará los servicios, las fechas y el saldo pendiente.',pricing:'DEPÓSITO RECIBIDO',closing:'Esperamos recibirle pronto.\n¡Nos vemos!',paymentTitle:'DEPÓSITO RECIBIDO',paymentText:'Hemos aplicado su depósito a esta reservación.\nEl saldo pendiente aparece a continuación.',finalLine:'Hemos recibido su depósito y su reservación está confirmada. ¡Nos vemos pronto!',hint:'Confirma el depósito, oculta su botón y mantiene disponible la opción para pagar el saldo.'},
           paid_in_full:{title:'Su itinerario para Mindo — Pagado en su totalidad',eyebrow:'Itinerario confirmado y pagado para Mindo',opening:'Gracias por elegir Mindo Bird Watching. Su itinerario está confirmado y hemos recibido el pago completo.',pricing:'TOUR PAGADO EN SU TOTALIDAD',closing:'Gracias por elegir Mindo Bird Watching. Esperamos recibirle pronto. ¡Nos vemos!',paymentTitle:'Pago confirmado',paymentText:'Su tour está pagado en su totalidad. No se requiere ningún pago adicional.',finalLine:'Su tour está confirmado y pagado en su totalidad. No se requiere ningún pago adicional. Gracias y ¡nos vemos pronto!',hint:'Confirma el pago completo, muestra saldo de $0.00 y elimina todos los botones de pago.'}
         }
@@ -765,6 +776,12 @@
           'Gracias por elegir Mindo Bird Watching. A continuación encontrará su itinerario aprobado. Gracias'
         ],
         pricing: [
+          'The prices shown reflect the tour and rate arrangement already discussed. Final service details are summarized below.',
+          'The prices shown reflect the tour and rate arrangement currently proposed.',
+          'Los precios mostrados reflejan el tour y la tarifa que ya conversamos. Los detalles finales de cada servicio se resumen a continuación.',
+          'Los precios mostrados reflejan el tour y la tarifa propuestos actualmente.',
+          'The prices shown reflect the approved tour arrangement.',
+          'Los precios mostrados reflejan el tour aprobado.',
           COPY.en.defaultPricing,
           COPY.es.defaultPricing,
           ...Object.values(STAGE_COPY.en).map(stage => stage.pricing),
@@ -775,6 +792,8 @@
           'Los tours tienen un precio mínimo equivalente a 2 personas. La disponibilidad y los detalles finales de recogida o regreso se pueden confirmar antes del tour.'
         ],
         closing: [
+          'Let me know if you have any questions or would like any changes. If everything looks good, you can secure the tour with the $100 deposit below.',
+          'Avíseme si tiene alguna pregunta o desea realizar algún cambio. Si todo está bien, puede reservar el tour con el depósito de $100 que aparece a continuación.',
           COPY.en.defaultClosing,
           COPY.es.defaultClosing,
           ...Object.values(STAGE_COPY.en).map(stage => stage.closing),
@@ -813,8 +832,10 @@
       }
       function isKnownDefaultText(kind,value){
         const normalized = kind === 'title' ? stripSubjectDates(value) : String(value || '').trim();
-        const comparable = normalized.replace(/\s+/g,' ');
-        return !normalized || (DEFAULT_TEXT_VARIANTS[kind] || []).some(candidate => String(candidate || '').trim().replace(/\s+/g,' ') === comparable);
+        const compare = text => String(text || '').trim().replace(/\s+/g,' ')
+          .replace(/(?:US\$|USD\s*|\$)\s*(100|500)\b/g,'USD $1');
+        const comparable = compare(normalized);
+        return !normalized || (DEFAULT_TEXT_VARIANTS[kind] || []).some(candidate => compare(candidate) === comparable);
       }
 
       function applyLanguageDefaults(language,{forceKnownDefaults=true}={}){
@@ -834,7 +855,10 @@
         if(forceKnownDefaults && isKnownDefaultText('closing',$('closingText').value)){
           $('closingText').value = next.closing;
         }
-        $('tripTitle').value = stripSubjectDates($('tripTitle').value);
+        const title = stripSubjectDates($('tripTitle').value);
+        const preset = catalogProductPreset(title) || PRODUCT_OPTIONS.find(option =>
+          ['en','es'].some(locale => productDisplayName({productPreset:option},locale) === title));
+        $('tripTitle').value = preset ? productDisplayName({productPreset:preset},lang) : title;
         updateStageControls();
       }
 
@@ -867,11 +891,11 @@
             ? 'Si está de acuerdo con el itinerario propuesto, puede pagar el depósito para continuar con la reserva.'
             : 'If you approve the proposed itinerary, you can pay the deposit to proceed with the booking.';
         }
-        if(itineraryStage(data) !== 'approved_pending') return stageCopyFor(data).paymentText;
+        if(itineraryStage(data) !== 'approved_pending' || !itineraryDepositUrl(data)) return stageCopyFor(data).paymentText;
         const amount = Number(data?.depositAmount) === 500 ? 500 : 100;
         return data?.language === 'es'
-          ? `Complete el depósito de US$${amount} para asegurar su itinerario aprobado.`
-          : `Complete the US$${amount} deposit to secure your approved itinerary.`;
+          ? `Pague el depósito de US$${amount} para confirmar su reserva.`
+          : `Pay the US$${amount} deposit to secure your reservation.`;
       }
       function updateStageControls(){
         if(!$('itineraryStage')) return;
@@ -927,7 +951,9 @@
         const map = language === 'es' ? SAMPLE_TRANSLATIONS.enToEs : SAMPLE_TRANSLATIONS.esToEn;
         return map[text] || text;
       }
+      const reviewedSpanishLabels = Object.fromEntries(Object.entries(PRODUCT_LABELS_ES).filter(([preset,label]) => preset !== label));
       communications.applyItineraryCatalog(PRODUCT_OPTIONS,PRODUCT_DEFAULTS,PRODUCT_PRICING_RULES,PRODUCT_LABELS_ES);
+      Object.assign(PRODUCT_LABELS_ES,reviewedSpanishLabels);
       const communicationBrandSelect=communications.mountSelector(document.querySelector('.appGrid'),communicationBrandId,id=>{
         communicationBrandId=id;renderEditors();updateAll(false);
       });
@@ -959,7 +985,7 @@
           'Concierto de ranas':'ACT010 - Frog Concert',
           'Private Insect & Macro Wildlife Search':'ACT021 - Private Insect & Macro Wildlife Search',
           'ACT021':'ACT021 - Private Insect & Macro Wildlife Search',
-          'Busqueda Privada de Insectos y Macrofauna':'ACT021 - Private Insect & Macro Wildlife Search',
+          'Búsqueda privada de insectos y macrofauna':'ACT021 - Private Insect & Macro Wildlife Search',
           'Extended Half-Day Spectacled Bear Tour':'OSO001 - Extended Half-Day Spectacled Bear Tour',
           'Tour extendido de medio día del oso de anteojos':'OSO001 - Extended Half-Day Spectacled Bear Tour',
           'Full-Day Spectacled Bear, Condor and Andean Wildlife Tour':'OSO002 - Full-Day Spectacled Bear, Condor and Andean Wildlife Tour',
@@ -971,14 +997,27 @@
       }
       function productDisplayName(item, language='en'){
         const preset = inferProductPreset(item);
-        if(preset !== 'Other') return productOptionLabel(preset,language);
-        return itemText(item,'name',language) || translateKnownText(item && item.name,language);
+        const name = preset !== 'Other'
+          ? productOptionLabel(preset,language)
+          : itemText(item,'name',language) || translateKnownText(item && item.name,language);
+        const code = productCodeFromPreset(name);
+        return code ? name.slice(code.length).replace(/^\s*[-–—]\s*/, '').trim() : name;
       }
 
       function itemText(item,key,language='en'){
         if(!item) return '';
         const spanishKey = key + 'Es';
-        return String(language === 'es' ? (item[spanishKey] || item[key] || '') : (item[key] || item[spanishKey] || ''));
+        const value = String(language === 'es' ? (item[spanishKey] || item[key] || '') : (item[key] || item[spanishKey] || ''));
+        if(language === 'es' && /^(pickupLocation|dropoffLocation)$/.test(key) && /^pending$/i.test(value.trim())) return 'Por confirmar';
+        if(key !== 'note') return value;
+        const note = translateKnownText(value,language);
+        if(language !== 'es') return note;
+        return note.split(' · ').map(part => {
+          if(part === 'Primary tour') return 'Tour principal';
+          return part.replace(/^(Pickup|Drop-off):\s*(.*)$/i,(_,label,location) =>
+            (label.toLowerCase() === 'pickup' ? 'Recogida' : 'Llegada') + ': ' +
+            (/^pending$/i.test(location.trim()) ? 'Por confirmar' : location));
+        }).join(' · ');
       }
       function groupMeta(items,language='en'){
         const list = items || [];
@@ -1352,7 +1391,8 @@
             item.pricingModel = rule.model;
             item.minimumGuests = rule.minGuests;
             item.quantity = billingQuantityFor(rule);
-            item.note = defaults.note;
+            item.note = translateKnownText(defaults.note,$('language').value);
+            item.noteEs = '';
           }
           renderEditors();
           updateAll(false);
@@ -1370,7 +1410,8 @@
           updateAll(false);
           return;
         }
-        item[field] = field === 'unitPrice' && value.trim() === '' ? '' : ['quantity','unitPrice'].includes(field) ? Number(value || 0) : value;
+        const targetField = field === 'note' && $('language').value === 'es' ? 'noteEs' : field;
+        item[targetField] = field === 'unitPrice' && value.trim() === '' ? '' : ['quantity','unitPrice'].includes(field) ? Number(value || 0) : value;
         if(field === 'unitPrice'){
           const card = document.querySelector(`.itemEditor[data-id="${CSS.escape(id)}"]`);
           const current = card && card.querySelector('[data-catalog-meta]');
@@ -1382,6 +1423,7 @@
       }
 
       function renderEditors(){
+        const lang = $('language').value;
         const container = $('itemsEditor');
         if(!state.items.length){
           container.innerHTML = '<div class="emptyPreview" style="margin-bottom:10px">No services added yet.</div>';
@@ -1434,12 +1476,12 @@
               </div>
               <div class="field">
                 <label>Duration</label>
-                <select data-field="duration">${['2 Hours','3 Hours','Half Day','Extended Half Day','Full Day','Flexible','Evening','Custom'].map(duration=>`<option value="${duration}" ${item.duration===duration?'selected':''}>${duration}</option>`).join('')}</select>
+                <select data-field="duration">${['2 Hours','3 Hours','Half Day','Extended Half Day','Full Day','Flexible','Evening','Custom'].map(duration=>`<option value="${duration}" ${item.duration===duration?'selected':''}>${escapeHtml(translateKnownText(duration,lang))}</option>`).join('')}</select>
               </div>
             </div>
             <div class="field">
               <label>Description or guest note</label>
-              <textarea data-field="note" placeholder="Pickup location, what is included, or any timing details.">${escapeHtml(item.note)}</textarea>
+              <textarea data-field="note" placeholder="Pickup location, what is included, or any timing details.">${escapeHtml(itemText(item,'note',lang))}</textarea>
             </div>
             ${index === 0 || state.items[index-1]?.date !== item.date ? `<div class="field">
               <label>Overnight lodging or location for this day</label>
@@ -1776,7 +1818,8 @@
         const stageCopy = stageCopyFor(data);
         const stage = itineraryStage(data);
         const sum = totals(data);
-        const lines = [`${c.hi} ${guestFirstName(data.guestName) || (data.language === 'es' ? 'allí' : 'there')},`,'',`${c.here} ${formatShortDate(data.startDate || data.endDate,data.language)}:`,''];
+        const lines = [`${c.hi}${guestFirstName(data.guestName) ? ' ' + guestFirstName(data.guestName) : ''},`,'',`${effectiveOpening(data)}`,''];
+        if(data.startDate || data.endDate) lines.push(`${c.travelDates}: ${formatShortDate(data.startDate || data.endDate,data.language)}`,'');
         groupedItems(data.items.filter(item => item.name || item.type)).forEach(([date,items],groupIndex) => {
           const meta=groupMeta(items,data.language), dayTotal=groupTotal(billableGuestItems(data,items));
           if(groupIndex > 0 || data.items.some(item => item.date && item.date !== data.startDate)) lines.push(`${data.language==='es'?'Día':'Day'} ${groupIndex+1} · ${formatShortDate(date,data.language)}`);
@@ -1991,7 +2034,7 @@
             name:knownProduct || String(raw.name || requestedProduct),
             nameEs:String(raw.nameEs || (knownProduct && PRODUCT_LABELS_ES[knownProduct]) || raw.name || requestedProduct),
             note:raw.note || raw.description || '',
-            noteEs:raw.noteEs || raw.note || raw.description || '',
+            noteEs:raw.noteEs || '',
             dayTitle:raw.dayTitle || '',
             dayTitleEs:raw.dayTitleEs || raw.dayTitle || '',
             dayDetails:raw.dayDetails || '',
@@ -2180,8 +2223,7 @@
           ...item,
           name:item.nameEs ? item.name : (inferProductPreset(item) === 'Other' ? translateKnownText(item.name,language) : inferProductPreset(item)),
           productPreset:inferProductPreset(item),
-          duration:normalizeDurationChoice(item.duration,item.type),
-          note:item.noteEs ? item.note : translateKnownText(item.note,language)
+          duration:normalizeDurationChoice(item.duration,item.type)
         }));
         renderEditors();
         updateAll(false);
