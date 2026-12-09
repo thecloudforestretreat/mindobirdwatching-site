@@ -3,9 +3,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 const read = p => fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const load = async p => import('data:text/javascript;base64,'+Buffer.from(read(p)).toString('base64'));
 const booking = await import('../functions/api/book-tour/index.js');
-const contact = await load('functions/api/contact/index.js');
+const contact = await import('../functions/api/contact/index.js');
 async function submit(handler, fields, verify=true, json=false) {
   const original=globalThis.fetch;let forwarded=null,calls=0;
   globalThis.fetch=async(url,options)=>{calls++;if(String(url).includes('/siteverify'))return Response.json({success:verify});assert.equal(url,'https://upstream.invalid');forwarded=new URLSearchParams(options.body);return Response.json({ok:true});};
@@ -108,4 +107,36 @@ test('activity inquiries preserve canonical activity interest, selected name and
 test('activity plus another birding day is classified as a mixed inquiry without inventing a price',async()=>{
  const r=await submit(booking.onRequestPost,{preferred_tour_type:'Activity',activity_choice:'Chocolate Tour',tour_add_ons:'Additional Birding Day',number_of_guests:'2'});
  assert.equal(r.forwarded.get('interest_category'),'Tour + Activity');const items=JSON.parse(r.forwarded.get('tour_items'));assert.equal(items[0].tour,'Chocolate Tour');assert.equal(items[1].service_type,'Birdwatching');assert.ok(items.every(x=>x.price===''));
+});
+
+test('Book a Tour forwards an operational reference without marketing consent and preserves consented attribution', async()=>{
+ const answer={how_did_you_hear_about_us:'Google'};
+ const tracking={contact_intent_id:'ci_captured_test',website_visitor_id:'visitor-test',utm_source:'google'};
+ const without=await submit(booking.onRequestPost,{...answer,...tracking,consent_status:'rejected'},true,true);
+ const reference=without.forwarded.get('contact_intent_id');
+ assert.match(reference,/^ci_o_[a-f0-9]{32}$/);
+ assert.equal(JSON.parse(without.html).reference,reference);
+ assert.equal(without.forwarded.get('how_did_you_hear_about_us'),'Google');
+ assert.equal(without.forwarded.get('attribution_status'),'message_only');
+ assert.equal(without.forwarded.has('website_visitor_id'),false);
+ assert.equal(without.forwarded.has('utm_source'),false);
+ const withConsent=await submit(booking.onRequestPost,{...answer,...tracking,consent_status:'accepted'},true,true);
+ assert.equal(JSON.parse(withConsent.html).reference,tracking.contact_intent_id);
+ assert.equal(withConsent.forwarded.get('utm_source'),'google');
+ assert.equal(withConsent.forwarded.get('how_did_you_hear_about_us'),'Google');
+ const unavailable=await submit(booking.onRequestPost,{...answer,consent_status:'accepted'},true,true);
+ assert.match(JSON.parse(unavailable.html).reference,/^ci_o_[a-f0-9]{32}$/);
+});
+
+test('Book a Tour CRM mapping retains the guest answer as self-reported evidence',()=>{
+ const router=read('deployment/multi-invoice-ledger/crm-router.gs');
+ const start=router.indexOf('function mapBookTourRow_(');
+ const end=router.indexOf('\n}',start)+2;
+ const context={clean_:value=>String(value??'').trim(),joinPhone_:()=>'',pickupLocationFromTourItems_:()=>'',mapAttributionFields_:row=>({contactIntentId:row.contact_intent_id})};
+ vm.createContext(context);
+ vm.runInContext(router.slice(start,end),context);
+ const row=context.mapBookTourRow_({how_did_you_hear_about_us:'Google',contact_intent_id:'ci_o_test'},172);
+ assert.deepEqual(JSON.parse(row.internalNotes.split('[MBW_SOURCE_EVIDENCE] ')[1]),{source:'Google',page:'',evidence:'guest_reported'});
+ assert.equal(row.contactIntentId,'ci_o_test');
+ assert.equal('utmSource' in row,false);
 });

@@ -7,14 +7,30 @@ import {activityChoices, productForFormChoice} from "../../_shared/activity-choi
 //   OR GAS_BOOK_TOUR_URL (legacy name supported)
 // - CF_SHARED_SECRET
 
+// Use the existing message-only reference format for operational intake.
+export function setBookingReference(body) {
+  const hasConsent = body.get("consent_status") === "accepted";
+  const captured = body.get("contact_intent_id") || "";
+  if (hasConsent && /^ci_(?!o_)[A-Za-z0-9_-]{4,120}$/.test(captured)) return captured;
+
+  for (const key of [...body.keys()]) {
+    if (/^(?:website_(?:visitor|session)_id|first_touch_.*|last_touch_.*|utm_.*|meta_.*|attribution_.*|gclid|gbraid|wbraid|fbclid)$/i.test(key)) body.delete(key);
+  }
+  const reference = "ci_o_" + crypto.randomUUID().replace(/-/g, "");
+  body.set("contact_intent_id",reference);
+  body.set("attribution_status","message_only");
+  body.set("attribution_quality","unverified");
+  return reference;
+}
+
 export async function onRequestPost({ request, env }) {
   const gasUrl = env.GAS_WEB_APP_URL || env.GAS_BOOK_TOUR_URL;
   const turnstileSecret = env.TURNSTILE_SECRET_KEY;
   const sharedSecret = env.CF_SHARED_SECRET;
 
-  function iframeReply(status, message) {
+  function iframeReply(status, message, reference = "") {
     if ((request.headers.get("accept") || "").includes("application/json")) {
-      return Response.json({ status, message: message || "" }, { headers: { "cache-control":"no-store" } });
+      return Response.json({ status, message: message || "", ...(reference ? {reference} : {}) }, { headers: { "cache-control":"no-store" } });
     }
     const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>
@@ -22,7 +38,7 @@ export async function onRequestPost({ request, env }) {
   try{
     parent.postMessage({ type:"mbw-booktour", status:${JSON.stringify(
       status
-    )}, message:${JSON.stringify(message || "")} }, "*");
+    )}, message:${JSON.stringify(message || "")}, reference:${JSON.stringify(reference)} }, "*");
   }catch(e){}
 })();
 </script>
@@ -51,7 +67,7 @@ export async function onRequestPost({ request, env }) {
     // Honeypot
     if ((formData.get("website") || "").toString().trim() !== "") {
       // Silently accept (bot)
-      return iframeReply("ok", "");
+      return iframeReply("ok", "", reference);
     }
 
     // Turnstile token from the browser
@@ -194,6 +210,8 @@ export async function onRequestPost({ request, env }) {
     }
     Object.entries(canonical).forEach(([key, value]) => body.set(key, value));
 
+    const reference = setBookingReference(body);
+
     // This is what your Apps Script checks:
     body.append("cf_secret", sharedSecret);
 
@@ -257,7 +275,7 @@ export async function onRequestPost({ request, env }) {
       return iframeReply("error", (payload && payload.message) ? payload.message : "Booking failed.");
     }
 
-    return iframeReply("ok", "");
+    return iframeReply("ok", "", reference);
   } catch (e) {
     return iframeReply("error", "Server error. Please try again, or email us at mindobirdwatching@gmail.com.");
   }

@@ -1038,7 +1038,12 @@ function mapBookTourRow_(row, rowNumber) {
     pickupLocation: row.pickup_location || pickupLocationFromTourItems_(row.tour_items_json || row.tour_items),
     specialInterests: row.special_interests,
     messageQuestions: row.message_questions,
-    internalNotes: "Imported from raw book_tour row " + rowNumber + ". Existing raw status: " + clean_(row.status),
+    internalNotes: [
+      "Imported from raw book_tour row " + rowNumber + ". Existing raw status: " + clean_(row.status),
+      clean_(row.how_did_you_hear_about_us)
+        ? "[MBW_SOURCE_EVIDENCE] " + JSON.stringify({source:clean_(row.how_did_you_hear_about_us).slice(0,160),page:"",evidence:"guest_reported"})
+        : ""
+    ].filter(Boolean).join("\n"),
     rawStatus: row.status
   }, mapAttributionFields_(row));
 }
