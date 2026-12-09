@@ -369,7 +369,8 @@
               <label for="closingText">Closing message</label>
               <textarea id="closingText">Let me know if you have any questions or would like any changes.</textarea>
             </div>
-            <input id="showDeposit" type="checkbox" hidden />
+            <label class="checkRow"><input id="showDeposit" type="checkbox" /><span>Show a Pay Deposit button.</span></label>
+            <p class="hint" id="nearTourPaymentHint" hidden>Tour starts within seven days. For full payment only, select the invoice button and paste the guest’s invoice link.</p>
             <div id="paymentReceivedFields" class="paymentReceivedFields" hidden>
               <h3 class="panelTitle">Payment Received</h3>
               <div class="two">
@@ -426,7 +427,7 @@
               </select>
               <p class="hint">This address appears in the guest itinerary and transfers to the Zelle invoice.</p>
             </div>
-            <label class="checkRow"><input id="showInvoice" type="checkbox" /><span>Show a Pay Invoice button.</span></label>
+            <label class="checkRow"><input id="showInvoice" type="checkbox" /><span>Show an invoice payment button.</span></label>
             <div class="field"><label for="invoiceLink">Invoice payment URL</label><input id="invoiceLink" type="url" placeholder="https://invoice-payment-link…" /><p class="hint">Paste the unique invoice URL for this guest.</p></div>
             <input id="depositPaid" type="checkbox" hidden />
             <div class="summaryBox">
@@ -877,25 +878,42 @@
       function effectiveClosing(data){
         const closing = String(data?.closingText || '').trim();
         if(!isKnownDefaultText('closing',closing)) return closing;
+        if(itineraryStage(data) === 'approved_pending' && !itineraryDepositUrl(data) && !itineraryInvoiceUrl(data)){
+          return copyFor(data).defaultClosing;
+        }
         return itineraryStage(data) === 'preliminary' ? copyFor(data).defaultClosing : stageCopyFor(data).closing;
       }
       function canOfferDeposit(stage){
         return stage === 'preliminary' || stage === 'approved_pending';
       }
       function itineraryDepositUrl(data){
-        return canOfferDeposit(itineraryStage(data)) ? validDepositUrl(data.depositLink) : '';
+        return canOfferDeposit(itineraryStage(data)) && data.showDeposit !== false ? validDepositUrl(data.depositLink) : '';
+      }
+      function itineraryInvoiceUrl(data){
+        return itineraryStage(data) !== 'paid_in_full' && data.showInvoice ? validHttpsUrl(data.invoiceLink) : '';
+      }
+      function invoiceButtonLabel(data){
+        if(itineraryStage(data) === 'deposit_received') return data.language === 'es' ? 'Pagar saldo pendiente' : 'Pay Remaining Balance';
+        return data.language === 'es' ? 'Pagar el total' : 'Pay in Full';
       }
       function effectivePaymentText(data){
-        if(itineraryStage(data) === 'preliminary'){
-          return data.language === 'es'
-            ? 'Si está de acuerdo con el itinerario propuesto, puede pagar el depósito para continuar con la reserva.'
-            : 'If you approve the proposed itinerary, you can pay the deposit to proceed with the booking.';
-        }
-        if(itineraryStage(data) !== 'approved_pending' || !itineraryDepositUrl(data)) return stageCopyFor(data).paymentText;
+        const stage = itineraryStage(data);
+        if(stage === 'deposit_received' || stage === 'paid_in_full') return stageCopyFor(data).paymentText;
+        const deposit = itineraryDepositUrl(data);
+        const invoice = itineraryInvoiceUrl(data);
+        const es = data.language === 'es';
+        if(deposit && invoice) return es
+          ? 'Para reservar, elija una opción de pago: abonar el depósito o pagar el total.'
+          : 'To book, choose one payment option: pay the deposit or pay in full.';
+        if(invoice) return es
+          ? 'Si desea reservar, use el enlace de la factura para pagar el total.'
+          : 'If you’d like to book, use the invoice link to pay in full.';
+        if(!deposit) return es ? 'Escríbanos para coordinar los próximos pasos.' : 'Contact us to arrange the next steps.';
+        if(stage === 'preliminary') return es
+          ? 'Si está de acuerdo con el itinerario propuesto, puede pagar el depósito para continuar con la reserva.'
+          : 'If you approve the proposed itinerary, you can pay the deposit to proceed with the booking.';
         const amount = Number(data?.depositAmount) === 500 ? 500 : 100;
-        return data?.language === 'es'
-          ? `Pague el depósito de US$${amount} para confirmar su reserva.`
-          : `Pay the US$${amount} deposit to secure your reservation.`;
+        return es ? `Pague el depósito de US$${amount} para confirmar su reserva.` : `Pay the US$${amount} deposit to secure your reservation.`;
       }
       function updateStageControls(){
         if(!$('itineraryStage')) return;
@@ -906,7 +924,10 @@
         const depositAvailable = canOfferDeposit(stage);
         const deposit = stage === 'deposit_received';
         const paid = stage === 'paid_in_full';
-        $('showDeposit').checked = depositAvailable;
+        $('showDeposit').disabled = !depositAvailable;
+        const start = $('startDate').value;
+        const daysToStart = (Date.parse(start) - Date.parse(todayIso())) / 86400000;
+        $('nearTourPaymentHint').hidden = !depositAvailable || !(daysToStart >= 0 && daysToStart <= 7);
         $('depositPaid').checked = deposit || paid;
         $('paymentReceivedFields').hidden = !deposit;
         $('depositLink').disabled = !depositAvailable;
@@ -914,9 +935,8 @@
         $('generateDepositLinkBtn').disabled = !depositAvailable;
         $('generateDepositLinkBtn').textContent = `Create US$${Number($('depositAmount').value) === 500 ? 500 : 100} Payment Button`;
         $('offerZelle').disabled = !approved;
-        $('showInvoice').disabled = paid || stage === 'preliminary';
-        if(paid || stage === 'preliminary') $('showInvoice').checked = false;
-        $('invoiceLink').disabled = paid || stage === 'preliminary';
+        $('showInvoice').disabled = paid;
+        $('invoiceLink').disabled = paid;
         $('zelleEmailField').hidden = !approved || !$('offerZelle').checked;
       }
 
@@ -1294,6 +1314,7 @@
           const result = await response.json().catch(() => ({}));
           if(!response.ok || !validDepositUrl(result.deposit_url)) throw new Error(result.error || 'The secure link could not be generated.');
           $('depositLink').value = validDepositUrl(result.deposit_url);
+          $('showDeposit').checked = true;
           setDepositLinkStatus(`Ready: US$${amount}, USD-only checkout.`);
           updateAll(false);
           saveState();
@@ -1310,11 +1331,19 @@
           button.textContent = `Create US$${amount} Payment Button`;
         }
       }
-      function requireDepositLink(){
-        if(itineraryStage() !== 'approved_pending' || getDepositLink()) return true;
-        toast('Generate the secure USD deposit link before sending the itinerary.');
-        $('generateDepositLinkBtn').focus();
-        return false;
+      function requireSelectedPaymentLinks(){
+        const data = getFormData();
+        if(data.showDeposit && !itineraryDepositUrl(data)){
+          toast('Create the deposit link or uncheck Pay Deposit before sharing.');
+          $('generateDepositLinkBtn').focus();
+          return false;
+        }
+        if(data.showInvoice && !itineraryInvoiceUrl(data)){
+          toast('Enter the guest’s invoice link or uncheck the invoice button before sharing.');
+          $('invoiceLink').focus();
+          return false;
+        }
+        return true;
       }
       function defaultItem(overrides = {}){
         const item = Object.assign({
@@ -1532,15 +1561,15 @@
           depositReceivedDate:selectedStage === 'deposit_received' ? $('depositReceivedDate').value : '',
           depositReceivedMethod:selectedStage === 'deposit_received' ? $('depositReceivedMethod').value : '',
           depositReceivedReference:selectedStage === 'deposit_received' ? $('depositReceivedReference').value.trim() : '',
-          showDeposit:canOfferDeposit(selectedStage),
+          showDeposit:canOfferDeposit(selectedStage) && $('showDeposit').checked,
           depositPaid:['deposit_received','paid_in_full'].includes(selectedStage),
           paidInFull:selectedStage === 'paid_in_full',
           paymentStatus:selectedStage === 'paid_in_full' ? 'paid' : selectedStage === 'deposit_received' ? 'deposit_paid' : selectedStage === 'approved_pending' ? 'payment_pending' : 'unpaid',
           depositAmount:Number($('depositAmount').value || 100) === 500 ? 500 : 100,
           depositLink:validDepositUrl($('depositLink').value),
-          offerZelle:selectedStage === 'approved_pending' && $('offerZelle').checked,
+          offerZelle:selectedStage === 'approved_pending' && $('showDeposit').checked && Number($('depositAmount').value) === 100 && $('offerZelle').checked,
           zelleEmail:$('zelleEmail').value,
-          showInvoice:['approved_pending','deposit_received'].includes(selectedStage) && $('showInvoice').checked,
+          showInvoice:selectedStage !== 'paid_in_full' && $('showInvoice').checked,
           invoiceLink:$('invoiceLink').value.trim(),
           showImages:$('showImages').checked,
           guestPriceView:$('guestPriceView').value === 'daily' ? 'daily' : 'itemized',
@@ -1653,7 +1682,7 @@
           ${pricingLines ? `<section class="pricingCard"><h3>${escapeHtml(c.pricing)}</h3>${pricingLines}${sum.adjustment ? `<div class="priceLine"><span>${escapeHtml(c.adjustment)}</span><strong>${money(sum.adjustment,data.language)}</strong></div>` : ''}<div class="priceLine${sum.received ? '' : ' total'}"><span>${escapeHtml(c.total)}</span><strong>${money(sum.total,data.language)}</strong></div>${sum.received ? `<div class="priceLine"><span>${escapeHtml(c.depositReceived)}</span><strong>-${money(sum.received,data.language)}</strong></div><div class="priceLine total"><span>${escapeHtml(c.balanceDue)}</span><strong>${money(sum.balance,data.language)}</strong></div>` : ''}</section>` : ''}
           ${data.pricingNote && stage !== 'deposit_received' ? `<section class="guestNote${stage === 'paid_in_full' ? ' paidInFullNote' : ''}">${stage === 'paid_in_full' ? `<strong>${escapeHtml(data.pricingNote)}</strong>` : escapeHtml(data.pricingNote)}</section>` : ''}
           <section class="nextStepsCard${stage === 'deposit_received' ? ' confirmedNextSteps' : ''}"><h3>${escapeHtml(stage === 'deposit_received' ? (data.language === 'es' ? 'Reservación confirmada' : 'Reservation confirmed') : c.nextSteps)}</h3><p>${multilineHtml(effectiveClosing(data))}</p></section>
-          ${(stage !== 'preliminary' || itineraryDepositUrl(data)) ? `<section class="depositBox${stage === 'paid_in_full' ? ' paidInFullBox' : ''}${stage === 'deposit_received' ? ' depositReceivedBox' : ''}"><h3>${escapeHtml(stage === 'preliminary' && itineraryDepositUrl(data) ? c.payDeposit : stageCopy.paymentTitle)}</h3><p>${multilineHtml(effectivePaymentText(data))}</p>${stage === 'deposit_received' ? `<div class="paymentReceipt"><div class="paymentReceiptItem"><span>${escapeHtml(c.depositReceived)}</span><strong>${money(sum.received,data.language)}</strong></div><div class="paymentReceiptItem"><span>${escapeHtml(c.balanceDue)}</span><strong>${money(sum.balance,data.language)}</strong></div></div>${paymentDetails(data).length ? `<p class="paymentMeta">${paymentDetails(data).map(escapeHtml).join(' · ')}</p>` : ''}` : ''}${stage === 'paid_in_full' ? `<div class="balancePaid">${escapeHtml(data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00')}</div>` : ''}<div class="ctaButtons">${itineraryDepositUrl(data) ? `<a class="depositBtn" href="${escapeHtml(itineraryDepositUrl(data))}" target="_blank" rel="noopener">${escapeHtml(c.payDeposit)}</a>` : ''}${data.showInvoice && validHttpsUrl(data.invoiceLink) ? `<a class="depositBtn" href="${escapeHtml(validHttpsUrl(data.invoiceLink))}" target="_blank" rel="noopener">${escapeHtml(c.payInvoice)}</a>` : ''}<a class="whatsappGuestBtn" href="${buildGuestWhatsAppUrl(data)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.whatsapp)}</a></div>${(stage === 'approved_pending' || itineraryDepositUrl(data)) ? `<p style="margin:14px auto 0;max-width:500px;font-size:12px;line-height:18px;color:#F4FAEF">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900">${escapeHtml(c.bookingTerms)}</a></p>` : ''}${data.offerZelle && stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:470px;font-size:15px;line-height:22px"><strong>${escapeHtml(c.zelleOption)} ${escapeHtml(data.zelleEmail)}</strong></p>` : ''}</section>` : ''}
+          ${(stage !== 'preliminary' || itineraryDepositUrl(data) || itineraryInvoiceUrl(data)) ? `<section class="depositBox${stage === 'paid_in_full' ? ' paidInFullBox' : ''}${stage === 'deposit_received' ? ' depositReceivedBox' : ''}"><h3>${escapeHtml(stage === 'preliminary' && itineraryDepositUrl(data) ? c.payDeposit : stageCopy.paymentTitle)}</h3><p>${multilineHtml(effectivePaymentText(data))}</p>${stage === 'deposit_received' ? `<div class="paymentReceipt"><div class="paymentReceiptItem"><span>${escapeHtml(c.depositReceived)}</span><strong>${money(sum.received,data.language)}</strong></div><div class="paymentReceiptItem"><span>${escapeHtml(c.balanceDue)}</span><strong>${money(sum.balance,data.language)}</strong></div></div>${paymentDetails(data).length ? `<p class="paymentMeta">${paymentDetails(data).map(escapeHtml).join(' · ')}</p>` : ''}` : ''}${stage === 'paid_in_full' ? `<div class="balancePaid">${escapeHtml(data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00')}</div>` : ''}<div class="ctaButtons">${itineraryDepositUrl(data) ? `<a class="depositBtn" href="${escapeHtml(itineraryDepositUrl(data))}" target="_blank" rel="noopener">${escapeHtml(c.payDeposit)}</a>` : ''}${itineraryInvoiceUrl(data) ? `<a class="depositBtn" href="${escapeHtml(itineraryInvoiceUrl(data))}" target="_blank" rel="noopener">${escapeHtml(invoiceButtonLabel(data))}</a>` : ''}<a class="whatsappGuestBtn" href="${buildGuestWhatsAppUrl(data)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.whatsapp)}</a></div>${(itineraryDepositUrl(data) || itineraryInvoiceUrl(data)) ? `<p style="margin:14px auto 0;max-width:500px;font-size:12px;line-height:18px;color:#F4FAEF">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900">${escapeHtml(c.bookingTerms)}</a></p>` : ''}${data.offerZelle && stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:470px;font-size:15px;line-height:22px"><strong>${escapeHtml(c.zelleOption)} ${escapeHtml(data.zelleEmail)}</strong></p>` : ''}</section>` : ''}
           <section class="signatureCard"><p>${escapeHtml(c.regards)}<br><strong>Mindo Bird Watching</strong></p><div class="socialRow">
             <a href="https://mindobirdwatching.com"><img src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt="Website"></a>
             <a href="https://www.instagram.com/mindobirdwatching/"><img src="https://cdn-icons-png.flaticon.com/512/2111/2111463.png" alt="Instagram"></a>
@@ -1771,7 +1800,7 @@
 
         rows.push(row(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F6FAF0;border:1px solid #b8d3ad;border-radius:18px;"><tr><td align="${stage === 'deposit_received' ? 'center' : 'left'}" style="padding:${stage === 'deposit_received' ? '18px 22px' : '20px 22px'};"><h2 style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:${stage === 'deposit_received' ? '20px' : '24px'};line-height:28px;color:#0D5925;">${escapeHtml(stage === 'deposit_received' ? (data.language === 'es' ? 'Reservación confirmada' : 'Reservation confirmed') : c.nextSteps)}</h2><p style="margin:0;color:#536067;font-size:14px;line-height:22px;">${multilineHtml(effectiveClosing(data))}</p></td></tr></table>`));
 
-        if(stage !== 'preliminary' || itineraryDepositUrl(data)){
+        if(stage !== 'preliminary' || itineraryDepositUrl(data) || itineraryInvoiceUrl(data)){
           rows.push(row(
             `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:${stage === 'paid_in_full' ? '#087335' : '#0D5925'};border-radius:18px;">
               <tr><td align="center" style="padding:22px 20px;">
@@ -1780,9 +1809,9 @@
                 ${stage === 'deposit_received' ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:500px;margin:16px auto 12px;"><tr><td width="50%" valign="top" style="padding:0 4px 0 0;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#ffffff;border-radius:12px;"><tr><td align="center" style="padding:12px 14px;"><span style="display:block;color:#607168;font-size:9px;line-height:13px;letter-spacing:.07em;text-transform:uppercase;font-weight:900;">${escapeHtml(c.depositReceived)}</span><strong style="display:block;margin-top:3px;color:#0D5925;font-size:17px;line-height:21px;">${money(sum.received,data.language)}</strong></td></tr></table></td><td width="50%" valign="top" style="padding:0 0 0 4px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#ffffff;border-radius:12px;"><tr><td align="center" style="padding:12px 14px;"><span style="display:block;color:#607168;font-size:9px;line-height:13px;letter-spacing:.07em;text-transform:uppercase;font-weight:900;">${escapeHtml(c.balanceDue)}</span><strong style="display:block;margin-top:3px;color:#0D5925;font-size:17px;line-height:21px;">${money(sum.balance,data.language)}</strong></td></tr></table></td></tr></table>${paymentDetails(data).length ? `<p style="margin:0 0 14px;font-size:12px;line-height:18px;color:#DCEBC8;text-align:center;">${paymentDetails(data).map(escapeHtml).join(' · ')}</p>` : ''}` : ''}
                 ${communications.billingNote(data.brandId,data.language)?`<p data-billing-brand="mbw" style="margin:0 0 14px;font-size:13px;line-height:19px;color:#ffffff;text-align:center;">${escapeHtml(communications.billingNote(data.brandId,data.language))}</p>`:''}
                 ${stage === 'paid_in_full' ? `<span style="display:inline-block;margin:0 4px 14px;padding:8px 14px;border-radius:999px;background:#ffffff;color:#0D5925;font-size:14px;line-height:18px;font-weight:900;">${escapeHtml(data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00')}</span><br>` : ''}
-                ${itineraryDepositUrl(data) ? `<a href="${escapeHtml(itineraryDepositUrl(data))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payDeposit)}</a>` : ''}${data.showInvoice && validHttpsUrl(data.invoiceLink) ? `<a href="${escapeHtml(validHttpsUrl(data.invoiceLink))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payInvoice)}</a>` : ''}
+                ${itineraryDepositUrl(data) ? `<a href="${escapeHtml(itineraryDepositUrl(data))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(c.payDeposit)}</a>` : ''}${itineraryInvoiceUrl(data) ? `<a href="${escapeHtml(itineraryInvoiceUrl(data))}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#ffffff;color:#0D5925;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:13px 0;border-radius:14px;text-align:center;">${escapeHtml(invoiceButtonLabel(data))}</a>` : ''}
                 <a href="${whatsappUrl}" style="display:inline-block;width:220px;margin:0 4px 8px;background:#2f7443;color:#ffffff;text-decoration:none;font-weight:900;font-size:14px;line-height:18px;padding:12px 0;border-radius:14px;border:1px solid #9fc8aa;text-align:center;">${escapeHtml(c.whatsapp)}</a>
-                ${(stage === 'approved_pending' || itineraryDepositUrl(data)) ? `<p style="margin:14px auto 0;max-width:500px;color:#F4FAEF;font-size:12px;line-height:18px;">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900;">${escapeHtml(c.bookingTerms)}</a></p>` : ''}
+                ${(itineraryDepositUrl(data) || itineraryInvoiceUrl(data)) ? `<p style="margin:14px auto 0;max-width:500px;color:#F4FAEF;font-size:12px;line-height:18px;">${escapeHtml(c.paymentTermsNotice)} <a href="${data.language === 'es' ? 'https://mindobirdwatching.com/es/terminos-y-condiciones/' : 'https://mindobirdwatching.com/terms-conditions/'}" target="_blank" rel="noopener" style="color:#ffffff;font-weight:900;">${escapeHtml(c.bookingTerms)}</a></p>` : ''}
                 ${data.offerZelle && stage === 'approved_pending' ? `<p style="margin:14px auto 0;max-width:470px;color:#ffffff;font-size:15px;line-height:22px;"><strong>${escapeHtml(c.zelleOption)} ${escapeHtml(data.zelleEmail)}</strong></p>` : ''}
               </td></tr>
             </table>`
@@ -1851,11 +1880,11 @@
           if(sum.received) lines.push(`${c.depositReceived}: -${money(sum.received,data.language)}`,`${c.balanceDue}: ${money(sum.balance,data.language)}`);
           lines.push('');
         }
-        if(stage === 'approved_pending' || itineraryDepositUrl(data)) lines.push(effectivePaymentText(data),...[itineraryDepositUrl(data)].filter(Boolean),'');
+        if(stage === 'approved_pending' || itineraryDepositUrl(data) || (stage === 'preliminary' && itineraryInvoiceUrl(data))) lines.push(effectivePaymentText(data),...[itineraryDepositUrl(data)].filter(Boolean),'');
         if(stage === 'deposit_received') lines.push(stageCopy.paymentText,`${c.depositReceived}: ${money(sum.received,data.language)}`,`${c.balanceDue}: ${money(sum.balance,data.language)}`,...paymentDetails(data),'');
         if(stage === 'paid_in_full') lines.push(`*${stageCopy.pricing}*`,stageCopy.paymentText,data.language === 'es' ? 'Saldo pendiente: $0.00' : 'Balance due: $0.00','');
         if(data.offerZelle && stage === 'approved_pending') lines.push(`${c.zelleOption} ${data.zelleEmail}`,'');
-        if(data.showInvoice && validHttpsUrl(data.invoiceLink)) lines.push(c.invoiceText,validHttpsUrl(data.invoiceLink),'');
+        if(itineraryInvoiceUrl(data)) lines.push(invoiceButtonLabel(data),itineraryInvoiceUrl(data),'');
         lines.push(stageCopy.finalLine);
         return lines.join('\n');
       }
@@ -1876,7 +1905,7 @@
           $('tripTitle').value=stripGuestNameFromTitle($('tripTitle').value,$('guestName').value,COPY[$('language').value === 'es' ? 'es' : 'en'].defaultTitle);
           $('heroImage').value = itineraryHeroChoice(data);
           if(!ITINERARY_STAGES.includes($('itineraryStage').value)) $('itineraryStage').value = data.paidInFull ? 'paid_in_full' : data.depositPaid ? 'deposit_received' : 'preliminary';
-          $('showDeposit').checked = canOfferDeposit($('itineraryStage').value);
+          $('showDeposit').checked = data.showDeposit ?? Boolean(validDepositUrl(data.depositLink));
           $('depositAmount').value = Number(data.depositAmount) === 500 ? '500' : '100';
           $('depositLink').value = validDepositUrl(data.depositLink) || '';
           $('offerZelle').checked = data.offerZelle === true;
@@ -1999,7 +2028,7 @@
         $('depositReceivedDate').value = String(draft.depositReceivedDate || draft.deposit_received_date || matchingCrmRecord?.deposit_paid_at || matchingCrmRecord?.date_paid || '').slice(0,10);
         $('depositReceivedMethod').value = draft.depositReceivedMethod || draft.deposit_received_method || matchingCrmRecord?.payment_method || '';
         $('depositReceivedReference').value = draft.depositReceivedReference || draft.deposit_received_reference || matchingCrmRecord?.payment_reference_note || '';
-        $('showDeposit').checked = canOfferDeposit($('itineraryStage').value);
+        $('showDeposit').checked = draft.showDeposit ?? Boolean(validDepositUrl(draft.depositLink));
         $('offerZelle').checked = draft.offerZelle === true;
         $('zelleEmail').value = draft.zelleEmail || 'mindobirdwatching@gmail.com';
         $('zelleEmailField').hidden = !$('offerZelle').checked;
@@ -2225,9 +2254,9 @@
           productPreset:inferProductPreset(item),
           duration:normalizeDurationChoice(item.duration,item.type)
         }));
+        invalidateDepositLink();
         renderEditors();
         updateAll(false);
-        invalidateDepositLink();
       });
       $('startDate').addEventListener('change',() => { applyDateMinimums(); updateAll(false); });
       $('endDate').addEventListener('change',() => { applyDateMinimums(); updateAll(false); });
@@ -2272,7 +2301,7 @@
         return {rows,errors,warnings,total:sum.total,received:sum.received,deposit,balance:Math.max(0,sum.balance-deposit)};
       }
       function reviewBeforeSharing(label, share){
-        if(!requireDepositLink()) return;
+        if(!requireSelectedPaymentLinks()) return;
         const data = getFormData();
         const review = preSendReview(data);
         const dialog = $('sendReview');
@@ -2281,6 +2310,7 @@
         $('sendReviewDetails').innerHTML = `${list(services,'reviewServices')}
           <p><strong>Itinerary total</strong> ${money(review.total)}<br>
           <strong>Deposit button</strong> ${review.deposit ? money(review.deposit) : 'None'}<br>
+          <strong>Invoice button</strong> ${itineraryInvoiceUrl(data) ? escapeHtml(invoiceButtonLabel(data)) : 'None'}<br>
           ${review.received ? `<strong>Payment recorded</strong> ${money(review.received)}<br>` : ''}
           <strong>${review.deposit ? 'Balance after deposit' : 'Remaining balance'}</strong> ${money(review.balance)}</p>
           ${list(review.errors,'reviewErrors')}${list(review.warnings,'reviewWarnings')}`;
@@ -2338,7 +2368,7 @@
         catch(error){ prompt('Copy this WhatsApp message:',message); }
       }));
       $('openWhatsAppBtn').addEventListener('click',() => {
-        if(!requireDepositLink()) return;
+        if(!requireSelectedPaymentLinks()) return;
         const data = getFormData();
         window.open(buildGuestWhatsAppUrl(data),'_blank','noopener');
       });
@@ -2365,7 +2395,7 @@
         $('depositReceivedDate').value='';
         $('depositReceivedMethod').value='';
         $('depositReceivedReference').value='';
-        $('showDeposit').checked=true;
+        $('showDeposit').checked=false;
         $('offerZelle').checked=false;
         $('zelleEmail').value='mindobirdwatching@gmail.com';
         $('zelleEmailField').hidden=true;
@@ -2401,8 +2431,8 @@
       updateAll(false);
       if(getDepositLink()){
         setDepositLinkStatus(`Ready: US$${Number($('depositAmount').value) === 500 ? 500 : 100}, USD-only checkout.`);
-      }else if(itineraryStage() === 'approved_pending'){
-        setDepositLinkStatus('Generate the secure USD link before copying or downloading the itinerary.');
+      }else if($('showDeposit').checked && canOfferDeposit(itineraryStage())){
+        setDepositLinkStatus('Create the secure deposit link before sharing, or uncheck Pay Deposit.');
       }
     })();
   </script>

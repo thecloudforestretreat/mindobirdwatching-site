@@ -74,6 +74,7 @@ test('secure deposit is optional on a proposal and suppressed after payment', ()
   const depositLink = 'https://mbw-shop-api.thecloudforestretreat.workers.dev/deposits/start?token=test';
   for (const itineraryStage of ['preliminary', 'approved_pending']) {
     assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink }), depositLink);
+    assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink, showDeposit:false }), '');
     assert.equal(c.itineraryDepositUrl({ itineraryStage }), '');
     assert.equal(c.itineraryDepositUrl({ itineraryStage, depositLink: 'https://example.com' }), '');
   }
