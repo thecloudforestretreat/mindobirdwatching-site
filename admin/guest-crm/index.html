@@ -1759,6 +1759,12 @@
         document.getElementById("crmSaveRecoveryDismiss").onclick=()=>{notice.hidden=true;};
         notice.hidden=false;
       }
+      const ITINERARY_SAVE_FIELDS = ["itinerary_json","itinerary_updated_at","itinerary_version","itinerary_status"];
+      function canRebaseInquirySave(baseline,current){
+        const ignored = new Set(["updated_at",...ITINERARY_SAVE_FIELDS]);
+        return Object.keys({...baseline,...current}).every(key =>
+          ignored.has(key) || JSON.stringify(baseline[key] ?? "") === JSON.stringify(current[key] ?? ""));
+      }
       async function saveRecord(){
         const suppliedPage=clean(els.inquiryPageInput.value);
         if(suppliedPage){try{const u=new URL(suppliedPage);if(u.protocol!=="https:"||!/^(www\.)?mindobirdwatching\.com$/.test(u.hostname))throw new Error();}catch{showToast("Use a valid Mindo Bird Watching HTTPS page URL.","caution");return false;}}
@@ -1851,14 +1857,18 @@
                 showSaveRecovery(payload.record,rows.length?"Multiple saved rows have this inquiry ID. Your draft is still open.":"This inquiry could not be found in the live CRM. Your draft is still open.","The CRM stopped before sending your update.");
                 return false;
               }
-              if(revision(current.updated_at)!==revision(baseline.updatedAt)||isArchivedStatus(current)!==baseline.archived){
+              const revisionChanged=revision(current.updated_at)!==revision(baseline.updatedAt);
+              const archiveChanged=isArchivedStatus(current)!==baseline.archived;
+              if(revisionChanged&&!archiveChanged&&baseline.record&&canRebaseInquirySave(baseline.record,normalizeCrmRecord(current))){
+                ITINERARY_SAVE_FIELDS.forEach(key=>{payload.record[key]=current[key]??"";});
+              }else if(revisionChanged||archiveChanged){
                 const differences=[];
-                if(revision(current.updated_at)!==revision(baseline.updatedAt)) differences.push("last-updated time");
-                if(isArchivedStatus(current)!==baseline.archived) differences.push("archive status");
+                if(revisionChanged) differences.push("last-updated time");
+                if(archiveChanged) differences.push("archive status");
                 showSaveRecovery(payload.record,"The saved inquiry is different from the version in your editor. Copy the edits you want to keep, then view and load the saved version.","Your update was not sent. The pre-save check found a different "+differences.join(" and ")+".","caution",true);
                 return false;
               }
-              payload.expected_updated_at=baseline.updatedAt??"";
+              payload.expected_updated_at=current.updated_at??"";
               payload.expected_archived=baseline.archived;
             }
             const saved=await saveInquiryWithReadback(payload.action,payload);
@@ -2471,7 +2481,7 @@
       const fillFormWithoutRecordType=fillForm;
       fillForm=function(record){ fillFormWithoutRecordType(record); if(!record)return; els.recordTypeInput.value=normalizeRecordType(record.record_type); els.organizationNameInput.value=record.organization_name||""; els.contactRoleInput.value=record.contact_role||""; els.relationshipStageInput.value=record.relationship_stage||"new"; els.partnerTypeInput.value=record.partner_type||"other"; els.companyWebsiteInput.value=record.company_website||""; els.pricingModelInput.value=record.pricing_model||"retail"; els.rateSheetVersionInput.value=record.rate_sheet_version||""; els.ratesSentAtInput.value=toDateValue(record.rates_sent_at)||""; els.referringPartnerIdInput.value=record.referring_partner_id||""; renderRecordTypeFields(); };
       const fillFormWithoutMeals=fillForm;
-      fillForm=function(record){fillFormWithoutMeals(record);if(record)els.assignedToInput.value=normalizeRep(record.assigned_to);state.primaryMealDraft=record?primaryTourItemFromRecord(record).meal_options||null:null;renderPrimaryMealOptions();state.inquiryEditBaseline=record?{id:clean(record.inquiry_id),updatedAt:record.updated_at,archived:isArchivedStatus(record)}:null;state.tourFormSnapshot=tourFormSnapshot();state.toolHandoffSnapshot=toolHandoffSnapshot();};
+      fillForm=function(record){fillFormWithoutMeals(record);if(record)els.assignedToInput.value=normalizeRep(record.assigned_to);state.primaryMealDraft=record?primaryTourItemFromRecord(record).meal_options||null:null;renderPrimaryMealOptions();state.inquiryEditBaseline=record?{id:clean(record.inquiry_id),updatedAt:record.updated_at,archived:isArchivedStatus(record),record:{...record}}:null;state.tourFormSnapshot=tourFormSnapshot();state.toolHandoffSnapshot=toolHandoffSnapshot();};
       function renderDetail(){ const r=getSelected()||{}; renderTable(els.detailTable,r,["inquiry_id","guest_id","is_archived","archive_reason","full_name","phone_number","email","marketing_brand_id","billing_brand_id","tour_type","guest_count","requested_date","priority","status","quote_status","payment_status","availability_status"]); renderTable(els.actionTable,r,["archived_at","completed_date","invoice_no","date_paid","payment_method","service_type","product_selected","followup_date","last_contacted_at","duration_preference","transportation_needed","pickup_location","grouping_preference","grouping_status","quoted_amount","quote_sent_at","quote_sent_channel","quote_notes","notes","internal_notes","created_at","updated_at"]); }
       function workspaceContextHtml(record,label){ return `<div class="workspaceContext"><div><h2>${esc(record.full_name||"Guest")}</h2><p>${esc(label)} · ${esc(record.inquiry_id||"")} · ${esc(record.phone_number||record.email||"No contact information")}</p></div><span class="contextBadge">${esc(labelStatus(record.status||"new"))}</span></div>`; }
       function renderWorkspaces(){

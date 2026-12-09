@@ -12,6 +12,8 @@ const {chromium}=require('playwright');
   ])));
   let liveAvailable=false;
   let savedStatus='new';
+  let savedItinerary='';
+  let returnFullRow=false;
   let revision='2026-12-05T15:26:24.453Z';
   page.setDefaultTimeout(8000);
   const actions=[];
@@ -28,9 +30,10 @@ const {chromium}=require('playwright');
       const payload=JSON.parse(new URLSearchParams(request.postData()).get('payload'));
       actions.push(payload.action);
       if(payload.action==='list_inquiries'&&!liveAvailable)return route.fulfill({status:503,json:{ok:false}});
+      if(payload.action==='list_inquiries'&&returnFullRow)return route.fulfill({json:{ok:true,records:[{...updates.at(-1),updated_at:revision,itinerary_json:savedItinerary}]}});
       if(payload.action==='list_inquiries')return route.fulfill({json:{ok:true,records:[{
         inquiry_id:'INQ-REFERENCE-QA',guest_id:'G-REFERENCE-QA',full_name:'Robert QA',first_name:'Robert',last_name:'QA',
-        updated_at:revision,attribution_quality:'partial',utm_source:'unknown',status:savedStatus,source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
+        updated_at:revision,itinerary_json:savedItinerary,attribution_quality:'partial',utm_source:'unknown',status:savedStatus,source_type:'site_book_tour',contact_intent_id:'ci_missing_reference_qa',requested_date:'2027-02-09',
         tour_type:'Other',service_type:'Custom',guest_count:'1',email:'robert@example.test'
       }]}});
       if(payload.action==='lookup_reference')return route.fulfill({json:{ok:false,error:'reference_ineligible'}});
@@ -99,6 +102,18 @@ const {chromium}=require('playwright');
   await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Guest and service details saved'));
   assert.equal(updates.length,3);
   assert.equal(updates[2].status,'planning');
+
+  returnFullRow=true;
+  await page.locator('#refreshBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('CRM refreshed'));
+  revision='2099-12-06T16:26:24.453Z';
+  savedItinerary='{"itineraryVersion":2}';
+  await page.locator('#recordStatusInput').selectOption('quoted');
+  await page.locator('#saveBtn').click();
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Guest and service details saved'));
+  assert.equal(updates.length,4);
+  assert.equal(updates[3].status,'quoted');
+  assert.equal(updates[3].itinerary_json,savedItinerary);
   assert.equal(errors.length,0,errors.join('\n'));
   console.log('Mobile CRM strips cached demo records, saves Juan without changing attribution, and recovers from a revision conflict before saving again.');
   await browser.close();
