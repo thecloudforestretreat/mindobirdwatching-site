@@ -130,13 +130,14 @@ test('Book a Tour forwards an operational reference without marketing consent an
 
 test('Book a Tour CRM mapping retains the guest answer as self-reported evidence',()=>{
  const router=read('deployment/multi-invoice-ledger/crm-router.gs');
- const start=router.indexOf('function mapBookTourRow_(');
- const end=router.indexOf('\n}',start)+2;
- const context={clean_:value=>String(value??'').trim(),joinPhone_:()=>'',pickupLocationFromTourItems_:()=>'',mapAttributionFields_:row=>({contactIntentId:row.contact_intent_id})};
+ const source=name=>{const start=router.indexOf('function '+name+'(');return router.slice(start,router.indexOf('\n}',start)+2);};
+ const context={clean_:value=>String(value??'').trim(),joinPhone_:()=>'',pickupLocationFromTourItems_:()=>'',mapAttributionFields_:row=>({contactIntentId:row.contact_intent_id}),routeSubmissionToCrm_:row=>row};
  vm.createContext(context);
- vm.runInContext(router.slice(start,end),context);
- const row=context.mapBookTourRow_({how_did_you_hear_about_us:'Google',contact_intent_id:'ci_o_test'},172);
+ for(const name of ['bookTourSourceNotes_','mapBookTourRow_','routeBookTourSubmission_'])vm.runInContext(source(name),context);
+ for(const map of [context.mapBookTourRow_,context.routeBookTourSubmission_]){
+ const row=map({how_did_you_hear_about_us:'Google',contact_intent_id:'ci_o_test'},172);
  assert.deepEqual(JSON.parse(row.internalNotes.split('[MBW_SOURCE_EVIDENCE] ')[1]),{source:'Google',page:'',evidence:'guest_reported'});
  assert.equal(row.contactIntentId,'ci_o_test');
  assert.equal('utmSource' in row,false);
+ }
 });
