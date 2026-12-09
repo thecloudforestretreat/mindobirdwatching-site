@@ -48,3 +48,34 @@ test('both generator inline scripts parse', () => {
     for (const [,script] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(script);
   }
 });
+
+test('tour meal defaults respect manual choices and restrict lunch to the full-day tour', () => {
+  const state = {selected:new Set(), order:[], mealChoices:{}};
+  const start = email.indexOf('function applyTourMealDefaults()');
+  const end = email.indexOf('function renderBlockToggle(', start);
+  const context = vm.createContext({state, insertInRecommendedPosition(id){
+    if(!state.order.includes(id)) state.order.push(id);
+  }});
+  vm.runInContext(email.slice(start,end), context);
+  for(const [tours, expected] of [
+    [['tour-andean'], ['meal-breakfast']],
+    [['tour-full-day'], ['meal-breakfast','meal-lunch']],
+    [['tour-andean','tour-full-day'], ['meal-breakfast']],
+    [[], []]
+  ]){
+    state.selected = new Set(tours);
+    state.order = [...tours];
+    context.applyTourMealDefaults();
+    assert.deepEqual([...state.selected].filter(id=>id.startsWith('meal-')),expected);
+  }
+  state.mealChoices = {'meal-breakfast':false, 'meal-lunch':true};
+  for(const [tours, expected] of [
+    [['tour-andean','tour-full-day'], ['meal-lunch']],
+    [['tour-andean'], []],
+    [['tour-full-day'], ['meal-lunch']]
+  ]){
+    state.selected = new Set(tours);
+    context.applyTourMealDefaults();
+    assert.deepEqual([...state.selected].filter(id=>id.startsWith('meal-')),expected);
+  }
+});

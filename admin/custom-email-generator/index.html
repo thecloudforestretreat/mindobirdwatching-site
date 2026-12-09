@@ -756,6 +756,7 @@ experiences waiting for you in Mindo.</textarea>
                 state.order.push(block.id);
               }
             });
+            applyTourMealDefaults();
             const savedOrder = loadSavedOrder();
             state.groupOrder = loadSavedGroupOrder();
             state.order = mergeSavedOrder(savedOrder, smartOrder(catalog.blocks.filter(block => state.selected.has(block.id))).map(block => block.id));
@@ -960,6 +961,8 @@ experiences waiting for you in Mindo.</textarea>
           const imported = new Set(importedBlocks);
           state.selected = new Set([...state.selected].filter(id=>["included","next-steps","social-links"].includes(id) || imported.has(id)));
           importedBlocks.forEach(id=>state.selected.add(id));
+          state.mealChoices = Object.fromEntries(importedBlocks.filter(id=>id === "meal-breakfast" || id === "meal-lunch").map(id=>[id,true]));
+          applyTourMealDefaults();
           if(importedBlocks.some(isBirdingEmailBlock)) state.selected.add("recent-sightings");
           ["tour-custom-half-day","tour-custom-full-day"].forEach(id=>{
             const matching=importedItems.filter(item=>emailBlockForCrmItem(item)===id);
@@ -2110,12 +2113,32 @@ experiences waiting for you in Mindo.</textarea>
         });
       }
 
+      function applyTourMealDefaults(){
+        const halfDay = state.selected.has("tour-andean");
+        const fullDay = state.selected.has("tour-full-day");
+        const choices = state.mealChoices || {};
+        const meals = {
+          "meal-breakfast": choices["meal-breakfast"] ?? (halfDay || fullDay),
+          "meal-lunch": fullDay && (choices["meal-lunch"] ?? !halfDay)
+        };
+        for(const [id,selected] of Object.entries(meals)){
+          if(selected){
+            state.selected.add(id);
+            insertInRecommendedPosition(id);
+          }else{
+            state.selected.delete(id);
+            state.order = state.order.filter(blockId => blockId !== id);
+          }
+        }
+      }
+
       function renderBlockToggle(block){
         const card = document.createElement("div");
         card.className = "blockToggle" + (state.selected.has(block.id) ? " active" : "");
         card.dataset.blockId = block.id;
 
         const checked = state.selected.has(block.id) ? " checked" : "";
+        const lunchUnavailable = block.id === "meal-lunch" && !state.selected.has("tour-full-day");
         const priceValue = attr((state.overrides[block.id] && state.overrides[block.id].price) || "");
         const privateValue = attr((state.overrides[block.id] && state.overrides[block.id].privatePrice) || "");
         const durationValue = attr((state.overrides[block.id] && state.overrides[block.id].duration) || "");
@@ -2123,7 +2146,7 @@ experiences waiting for you in Mindo.</textarea>
 
         card.innerHTML =
           "<div class='toggleHead'>" +
-            "<input type='checkbox' aria-label='" + attr(block.title) + "'" + checked + ">" +
+            "<input type='checkbox' aria-label='" + attr(block.title) + "'" + checked + (lunchUnavailable ? " disabled" : "") + ">" +
             "<div class='toggleText'>" +
               "<div class='toggleTitle'></div>" +
               "<div class='toggleMeta'></div>" +
@@ -2140,7 +2163,7 @@ experiences waiting for you in Mindo.</textarea>
             "</div>" : "");
 
         card.querySelector(".toggleTitle").textContent = block.title;
-        card.querySelector(".toggleMeta").textContent = [block.eyebrow, block.price, block.duration].filter(Boolean).join(" | ");
+        card.querySelector(".toggleMeta").textContent = lunchUnavailable ? (getLanguage() === "es" ? "Disponible con el tour de día completo de los cinco tucanes." : "Available with the Five Toucans full-day tour.") : [block.eyebrow, block.price, block.duration].filter(Boolean).join(" | ");
 
         card.querySelector("input[type='checkbox']").addEventListener("change", event => {
           if(event.target.checked){
@@ -2150,6 +2173,10 @@ experiences waiting for you in Mindo.</textarea>
             state.selected.delete(block.id);
             state.order = state.order.filter(id => id !== block.id);
           }
+          if(block.id === "meal-breakfast" || block.id === "meal-lunch"){
+            state.mealChoices = {...state.mealChoices,[block.id]:event.target.checked};
+          }
+          if(["tour-andean","tour-full-day","meal-breakfast","meal-lunch"].includes(block.id)) applyTourMealDefaults();
           saveOrder();
           if(block.id === "video-week"){
             els.videoWeekInput.checked = event.target.checked;
@@ -2180,6 +2207,7 @@ experiences waiting for you in Mindo.</textarea>
 
       function resetGenerator(){
         state.selected.clear();
+        state.mealChoices = {};
         state.order = [];
         state.groupOrder = defaultGroupOrder();
         state.overrides = {};
@@ -2260,6 +2288,8 @@ experiences waiting for you in Mindo.</textarea>
         if(!config) return;
         const presetText = (EMAIL_I18N[getLanguage()].presets || {})[preset] || {};
         state.selected = new Set(config.blocks);
+        state.mealChoices = {};
+        applyTourMealDefaults();
         if(config.blocks.some(isBirdingEmailBlock)) state.selected.add("recent-sightings");
         state.groupOrder = defaultGroupOrder();
         state.order = smartOrder(getCatalog().blocks.filter(block => state.selected.has(block.id))).map(block => block.id);
@@ -2299,6 +2329,9 @@ experiences waiting for you in Mindo.</textarea>
           const valid=new Set(getCatalog().blocks.map(x=>x.id));
           state.selected=new Set((draft.selected||[]).filter(id=>valid.has(id)));
           state.order=(draft.order||[]).filter(id=>valid.has(id));
+          state.mealChoices = draft.mealChoices || Object.fromEntries(
+            ["meal-breakfast","meal-lunch"].filter(id=>state.selected.has(id)).map(id=>[id,true]));
+          applyTourMealDefaults();
           if(!draft.recentSightingsSelectable && [...state.selected].some(isBirdingEmailBlock)){
             state.selected.add("recent-sightings");
             insertInRecommendedPosition("recent-sightings");
@@ -2314,7 +2347,7 @@ experiences waiting for you in Mindo.</textarea>
             if(['htmlOutput','communicationBrand'].includes(input.id))return;
             fields[input.id]=input.type==='checkbox'?input.checked:input.value;
           });
-          localStorage.setItem('mbwEmailCommunicationDraftV1',JSON.stringify({contextKey:communicationContextKey(),brandId:state.brandId,billingBrandId:communications.billing.brandId,recentSightingsSelectable:true,fields,selected:[...state.selected],order:state.order,overrides:state.overrides}));
+          localStorage.setItem('mbwEmailCommunicationDraftV1',JSON.stringify({contextKey:communicationContextKey(),brandId:state.brandId,billingBrandId:communications.billing.brandId,recentSightingsSelectable:true,mealChoices:state.mealChoices||{},fields,selected:[...state.selected],order:state.order,overrides:state.overrides}));
         }catch(error){console.warn('Email draft could not be saved on this browser');}
       }
       function updateEmail(){
