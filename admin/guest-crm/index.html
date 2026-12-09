@@ -321,6 +321,11 @@
             </div>
           </div>
           <div class="view" id="reportsView">
+            <details class="panel" style="margin-bottom:16px">
+              <summary><strong>Quotes and bookings by source</strong></summary>
+              <p class="hint">All dates. Counts are by inquiry. Quotes use recorded quote evidence. Bookings use a confirmed date or booked or completed status. Test inquiries are excluded.</p>
+              <div id="attributionOutcomeReport"></div>
+            </details>
             <div class="reportHeader">
               <div>
                 <h2 class="calendarTitle">Tour Reports</h2>
@@ -598,7 +603,7 @@
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
-  <script src="/assets/js/inquiry-attribution.js?v=20261208"></script>
+  <script src="/assets/js/inquiry-attribution.js?v=20261209-outcomes"></script>
   <script>
     (function(){
       "use strict";
@@ -1959,6 +1964,7 @@
       function extractRecords(result){ if(!result) return []; if(result.body) return extractRecords(result.body); if(Array.isArray(result)) return result.map(item=>item&&item.json?item.json:item); if(Array.isArray(result.records)) return result.records; if(Array.isArray(result.data)) return result.data; if(Array.isArray(result.rows)) return result.rows; if(Array.isArray(result.items)) return result.items; if(result.record) return [result.record]; if(result.inquiry_id||result.guest_id||result.full_name||result.first_name||result.source_row) return [result]; return []; }
       function isDemoInquiry(id){ return /^INQ-DEMO-/i.test(clean(id)); }
       function hasMeaningfulCrmData(row){
+        if(window.MBWInquiryEvidence.isQaBooking(row?.json||row||{})) return false;
         row=row&&row.json?row.json:(row||{});
         const first=pick(row,"first_name","guest_first_name","First Name");
         const last=pick(row,"last_name","guest_last_name","Last Name");
@@ -3467,7 +3473,16 @@
         const inquiryIds=reportInquiryFilters().length?new Set(getFiltered().map(record=>record.inquiry_id)):null;
         return allReportActivities().filter(row=>(!inquiryIds||inquiryIds.has(row.inquiry_id))&&(!bounds.start||row._report_date>=bounds.start)&&(!bounds.end||row._report_date<=bounds.end)&&(type==="all"||row._report_type===type)&&reportStatusMatches(row,status));
       }
+      function renderAttributionOutcomes(){
+        const host=document.getElementById("attributionOutcomeReport");
+        const outcomes=window.MBWInquiryEvidence.outcomesBySource(state.records.filter(isGuestRecord));
+        host.innerHTML=[["Captured marketing source",outcomes.captured],["Guest-reported source",outcomes.guestReported]].map(([title,rows])=>
+          `<h3>${title}</h3><div style="overflow-x:auto"><table class="reportTable"><thead><tr><th>Source</th><th>Inquiries</th><th>Quotes</th><th>Bookings</th></tr></thead><tbody>
+          ${rows.map(row=>`<tr><td>${esc(row.source)}</td><td>${row.inquiries}</td><td>${row.quotes}</td><td>${row.bookings}</td></tr>`).join("")||'<tr><td colspan="4">No inquiries to report.</td></tr>'}
+          </tbody></table></div>`).join("");
+      }
       function renderReports(){
+        if(state.view==="reports") renderAttributionOutcomes();
         if(!els.reportTableBody) return;
         const loading=state.operationsStatus&&state.operationsStatus!=="ready";
         [els.copyReportBtn,els.downloadReportBtn,els.printReportBtn,els.copyGuideReportBtn].forEach(button=>{if(button)button.disabled=Boolean(loading);});

@@ -28,6 +28,7 @@ export async function onRequestGet({ request, env }) {
     const campaign = cleanCampaign(url.searchParams.get("campaign"));
     const start = cleanDate(url.searchParams.get("start"));
     const end = cleanDate(url.searchParams.get("end"));
+    if (campaign?.toLowerCase() === "internal-booking-router-verification") return reply(404,{ok:false,error:"campaign_excluded"});
     if (!campaign || !start || !end || start > end) {
       return reply(400, { ok: false, error: "valid_campaign_start_and_end_required" });
     }

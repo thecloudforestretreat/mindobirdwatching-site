@@ -61,7 +61,8 @@ export async function onRequestGet({ request, env }) {
   const realSessions = `substr(s.session_id, 1, 3) <> 'qa_'
     AND lower(COALESCE(s.utm_content, s.last_touch_content, s.first_touch_content, '')) NOT GLOB 'qa_*'
     AND lower(COALESCE(s.utm_campaign, s.last_touch_campaign, s.first_touch_campaign, '')) NOT GLOB 'qa_*'
-    AND lower(COALESCE(s.utm_source, '')) <> 'qa'`;
+    AND lower(COALESCE(s.utm_source, '')) <> 'qa'
+    AND 'internal-booking-router-verification' NOT IN (lower(COALESCE(s.utm_campaign,'')), lower(COALESCE(s.first_touch_campaign,'')), lower(COALESCE(s.last_touch_campaign,'')))`;
   try {
     const sourceCounts = prefix => db.prepare(`SELECT COALESCE(NULLIF(${prefix}_touch_source, ''), 'unknown') AS source,
       COALESCE(NULLIF(${prefix}_touch_medium, ''), 'unknown') AS medium, COUNT(*) AS count

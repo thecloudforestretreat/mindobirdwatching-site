@@ -19,7 +19,34 @@ function describe(r){
  return {source,guest,messageOnly,verified,evidence:source?(verified?'Captured source · matched reference':'Captured source · partial evidence'):guest.source?'Guest-reported source · not verified':'Marketing source unknown',
  explanation:source?'Captured source data is shown below; guest-reported answers are kept separately.':messageOnly?'This message-only reference identifies the inquiry. It does not identify a visitor or establish marketing attribution.':id&&!referrer&&!campaign?'Reference received, but no external referrer or campaign signal was captured. The original source cannot be determined from this record.':id?'Reference received, but the available evidence does not identify a marketing source.':'No website reference is linked. Record the page and the guest’s answer if available; do not assume Direct.'};
 }
-root.MBWInquiryEvidence={usable,reported,saveEvidence,describe};
+const internalCampaign = 'internal-booking-router-verification';
+function isQaBooking(record){
+ return /^mindobirdwatching\+bookingqa(?:declined|accepted|tracked|campaign)@gmail\.com$/i.test(clean(record.email||record.email_normalized)) ||
+  [record.utm_campaign,record.first_touch_campaign,record.last_touch_campaign].some(value=>clean(value).toLowerCase()===internalCampaign);
+}
+function outcomesBySource(records){
+ const captured=new Map(), guestReported=new Map();
+ const add=(map,source,quoted,booked)=>{
+  const key=source.toLowerCase();
+  const row=map.get(key)||{source,inquiries:0,quotes:0,bookings:0};
+  row.inquiries++;
+  if(quoted)row.quotes++;
+  if(booked)row.bookings++;
+  map.set(key,row);
+ };
+ for(const record of records){
+  const status=clean(record.status).toLowerCase();
+  if(isQaBooking(record)||['spam','duplicate'].includes(status)||/^(yes|true|1)$/i.test(clean(record.is_archived)))continue;
+  const booked=['booked','completed'].includes(status)||Boolean(clean(record.confirmed_date));
+  const quoted=Boolean(clean(record.quote_sent_at))||status==='quoted'||['sent','accepted','declined','rejected'].includes(clean(record.quote_status).toLowerCase());
+  const evidence=describe(record);
+  add(captured,evidence.source||'Unknown',quoted,booked);
+  add(guestReported,clean(evidence.guest.source)||'Not provided',quoted,booked);
+ }
+ const ordered=map=>[...map.values()].sort((a,b)=>b.bookings-a.bookings||b.quotes-a.quotes||b.inquiries-a.inquiries||a.source.localeCompare(b.source));
+ return {captured:ordered(captured),guestReported:ordered(guestReported)};
+}
+root.MBWInquiryEvidence={usable,reported,saveEvidence,describe,isQaBooking,outcomesBySource};
 })(window);
 (function(){
  function buildCampaignLink(page,source,medium,campaign,content){
