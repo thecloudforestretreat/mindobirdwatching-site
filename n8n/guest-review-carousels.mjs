@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const trackerTab = "carousels";
@@ -81,18 +81,24 @@ export function upgradeGateway(original, tracker, token) {
 const request=$input.first().json;
 const body=request.body||{};
 const guest=body.action==='list_guest_reviews'||(body.action==='create_carousel'&&Boolean(body.carousel?.guest_review_id));
-const trusted=request.headers?.['x-mbw-guest-review-token']===${JSON.stringify(token)};
-return [{json:{guest,allowed:!guest||trusted}}];
+return [{json:{guest}}];
 `.trim()});
   const gate = "[GUEST] Guests Only";
   const allowed = "[GUEST] Check Tracker Token";
   const denied = "[GUEST] Respond Unauthorized";
   const verify = field => ({conditions:{options:{caseSensitive:true,leftValue:"",typeValidation:"strict",version:2},conditions:[{id:randomUUID(),leftValue:"={{ $json."+field+" }}",rightValue:"",operator:{type:"boolean",operation:"true",singleValue:true}}],combinator:"and"},options:{}});
-  add(workflow,allowed,"if",2.2,[x+35,y-240],verify("allowed"));
   add(workflow,gate,"if",2.2,[x+190,y-240],verify("guest"));
+  const hash = "[GUEST] Hash Tracker Token";
+  add(workflow,hash,"crypto",1,[x+365,y-240],{
+    action:"hash", type:"SHA256", encoding:"hex", dataPropertyName:"guest_token_hash",
+    value:"={{ $('Admin Carousels Webhook').first().json.headers['x-mbw-guest-review-token'] || '-' }}",
+  });
+  const checkToken=verify("allowed");
+  checkToken.conditions.conditions[0].leftValue="={{ $json.guest_token_hash === '"+createHash("sha256").update(token).digest("hex")+"' }}";
+  add(workflow,allowed,"if",2.2,[x+550,y-240],checkToken);
   add(workflow,denied,"respondToWebhook",1.1,[x+190,y-420],{respondWith:"json",responseBody:"={{ {ok:false,message:'Guest Notes authorization failed.'} }}",options:{responseCode:403}});
-  add(workflow,lookup,"googleSheets",sheet.typeVersion,[x+365,y-240],{...trackerParams(tracker),options:{}},{credentials:structuredClone(sheet.credentials),alwaysOutputData:true});
-  add(workflow,prepare,"code",2,[x+545,y-240],{jsCode:cleanTrackerRows+`
+  add(workflow,lookup,"googleSheets",sheet.typeVersion,[x+735,y-240],{...trackerParams(tracker),options:{}},{credentials:structuredClone(sheet.credentials),alwaysOutputData:true});
+  add(workflow,prepare,"code",2,[x+915,y-240],{jsCode:cleanTrackerRows+`
 const body=$('${webhook}').first().json.body;
 if(body.action==='list_guest_reviews'){
   return [{json:{is_list:true,ok:true,tracker_url:${JSON.stringify("https://docs.google.com/spreadsheets/d/"+tracker+"/edit?gid=20261209#gid=20261209")},reviews:ready.slice(0,150).map(({id,byline,tour})=>({id,byline,tour}))}}];
@@ -101,9 +107,10 @@ const selected=ready.find(row=>row.id===body.carousel.guest_review_id);
 return [{json:{is_list:false,selected_review:selected||null}}];
 `});
   main(workflow,webhook,[route]);
-  main(workflow,route,[allowed]);
-  main(workflow,allowed,[gate],[denied]);
-  main(workflow,gate,[lookup],[sheet.name]);
+  main(workflow,route,[gate]);
+  main(workflow,gate,[hash],[sheet.name]);
+  main(workflow,hash,[allowed]);
+  main(workflow,allowed,[lookup],[denied]);
   main(workflow,lookup,[prepare]);
   main(workflow,prepare,[sheet.name]);
 
