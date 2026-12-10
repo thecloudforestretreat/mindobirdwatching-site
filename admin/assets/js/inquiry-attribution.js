@@ -24,29 +24,44 @@ function isQaBooking(record){
  return /^mindobirdwatching\+bookingqa(?:declined|accepted|tracked|campaign)@gmail\.com$/i.test(clean(record.email||record.email_normalized)) ||
   [record.utm_campaign,record.first_touch_campaign,record.last_touch_campaign].some(value=>clean(value).toLowerCase()===internalCampaign);
 }
-function outcomesBySource(records){
- const captured=new Map(), guestReported=new Map();
- const add=(map,source,quoted,booked)=>{
-  const key=source.toLowerCase();
-  const row=map.get(key)||{source,inquiries:0,quotes:0,bookings:0};
-  row.inquiries++;
-  if(quoted)row.quotes++;
-  if(booked)row.bookings++;
-  map.set(key,row);
- };
+function countOutcomes(records, dimensions){
+ const tables=dimensions.map(()=>new Map()), seen=new Set();
  for(const record of records){
-  const status=clean(record.status).toLowerCase();
-  if(isQaBooking(record)||['spam','duplicate'].includes(status)||/^(yes|true|1)$/i.test(clean(record.is_archived)))continue;
+  const status=clean(record.status).toLowerCase(), id=clean(record.inquiry_id);
+  if(isQaBooking(record)||['spam','duplicate'].includes(status)||/^(yes|true|1)$/i.test(clean(record.is_archived))||(id&&seen.has(id)))continue;
+  if(id)seen.add(id);
   const booked=['booked','completed'].includes(status)||Boolean(clean(record.confirmed_date));
   const quoted=Boolean(clean(record.quote_sent_at))||status==='quoted'||['sent','accepted','declined','rejected'].includes(clean(record.quote_status).toLowerCase());
-  const evidence=describe(record);
-  add(captured,evidence.source||'Unknown',quoted,booked);
-  add(guestReported,clean(evidence.guest.source)||'Not provided',quoted,booked);
+  dimensions.forEach((dimension,index)=>{
+   const source=dimension(record), key=source.toLowerCase(), table=tables[index];
+   const row=table.get(key)||{source,inquiries:0,quotes:0,bookings:0};
+   row.inquiries++;
+   if(quoted)row.quotes++;
+   if(booked)row.bookings++;
+   table.set(key,row);
+  });
  }
- const ordered=map=>[...map.values()].sort((a,b)=>b.bookings-a.bookings||b.quotes-a.quotes||b.inquiries-a.inquiries||a.source.localeCompare(b.source));
- return {captured:ordered(captured),guestReported:ordered(guestReported)};
+ return tables.map(table=>[...table.values()].sort((a,b)=>b.bookings-a.bookings||b.quotes-a.quotes||b.inquiries-a.inquiries||a.source.localeCompare(b.source)));
 }
-root.MBWInquiryEvidence={usable,reported,saveEvidence,describe,isQaBooking,outcomesBySource};
+function outcomesBySource(records){
+ const [captured,guestReported]=countOutcomes(records,[record=>describe(record).source||'Unknown',record=>clean(reported(record).source)||'Not provided']);
+ return {captured,guestReported};
+}
+function websitePage(value){
+ try{
+  const url=new URL(clean(value)), host=url.hostname.replace(/^www\./,'').toLowerCase();
+  if(url.protocol!=='https:'||!['mindobirdwatching.com','mindotours.com','chocoandinotours.com'].includes(host))return '';
+  return host+(url.pathname.replace(/\/+$/,'')||'')+'/';
+ }catch{return '';}
+}
+function outcomesByPage(records){
+ const [landing,contact]=countOutcomes(records,[
+  record=>websitePage(record.first_touch_landing_page)||'Unknown',
+  record=>websitePage(record.source_page)||websitePage(reported(record).page)||'Unknown'
+ ]);
+ return {landing,contact};
+}
+root.MBWInquiryEvidence={usable,reported,saveEvidence,describe,isQaBooking,outcomesBySource,outcomesByPage};
 })(window);
 (function(){
  function buildCampaignLink(page,source,medium,campaign,content){
