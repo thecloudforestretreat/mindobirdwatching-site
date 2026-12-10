@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
+// The live Google Sheets order is significant to deployed Sheets node versions.
+const carouselHeaders = ["carousel_id","image_1_url","image_2_url","image_3_url","image_4_url","image_5_url","image_6_url","image_7_url","image_8_url","image_9_url","carousel_description","slide_notes","featured_birds","activity_name","location","verified_details","input_status","scheduled_date","scheduled_time","status","media_type","post_to_instagram","post_to_facebook","local_brief","copy_review_status","caption_generation_status","caption","instagram_hashtags","facebook_caption","copy_generated_at","ai_model","gemini_input_tokens","gemini_output_tokens","gemini_total_tokens","posting_defaults_applied_at","publishing_lock","instagram_container_id","instagram_published_date","instagram_post_id","facebook_photo_ids","facebook_published_date","facebook_post_id","error_message","telegram_sent_date","image_10_url","images_json","scientific_name","instagram_permalink","facebook_permalink","approval_status","quality_score","submitted_at","source","timezone","admin_mode","_route","carousel_title","facebook_hashtags","reddit_title","reddit_caption","reddit_hashtags"];
+const trackerHeaders = ["Reviewer","Tour","Status","Posted on","Instagram link","Adobe draft","Google review","Review ID","Facebook link"];
 const trackerTab = "carousels";
 const route = "[GUEST] Route Tracker Requests";
 const lookup = "[GUEST] Load Guest Notes Tracker";
@@ -36,6 +39,28 @@ function trackerParams(tracker) {
     documentId:{__rl:true, mode:"id", value:tracker},
     sheetName:{__rl:true, mode:"name", value:trackerTab},
   };
+}
+
+function alignMapper(target, headers) {
+  const columns=target.parameters.columns;
+  const original=new Map(columns.schema.map(field=>[field.id,field]));
+  const missingValues=Object.keys(columns.value||{}).filter(field=>field!=="row_number"&&!headers.includes(field));
+  if(missingValues.length)throw new Error(target.name+" maps unknown Sheet fields: "+missingValues.join(", "));
+  columns.schema=headers.map(id=>original.get(id)||{
+    id,displayName:id,type:"string",canBeUsedToMatch:true,display:true,required:false,
+  });
+  if(original.has("row_number"))columns.schema.push(original.get("row_number"));
+}
+
+export function refreshCarouselSheetMappings(original) {
+  if (!["xP3kSBPPyK2ZxjlL","amJSB6Fws5BQozYM"].includes(original.id)) throw new Error("Expected a live carousel workflow export.");
+  const workflow=structuredClone(original);
+  for(const target of workflow.nodes){
+    if(target.type!=="n8n-nodes-base.googleSheets"||!target.parameters.columns?.schema)continue;
+    if(target.parameters.sheetName?.value==="ai_carousels")alignMapper(target,carouselHeaders);
+    if(target.name===publishTracker)alignMapper(target,trackerHeaders);
+  }
+  return workflow;
 }
 
 const cleanTrackerRows = String.raw`
@@ -161,7 +186,7 @@ if (action === 'list_carousels') {`);
     ...structuredClone(append.parameters),operation:"appendOrUpdate",columns,
   },{credentials:structuredClone(append.credentials)});
   main(workflow,writeGuest,["Build Carousel Success"]);
-  return workflow;
+  return refreshCarouselSheetMappings(workflow);
 }
 
 export function upgradePublisher(original, tracker) {
@@ -195,13 +220,13 @@ return [{json:{
   },{credentials:structuredClone(existingSheet.credentials),retryOnFail:true,maxTries:3,waitBetweenTries:1500,onError:"continueRegularOutput"});
   workflow.connections[attach.name].main[0].push({node:publishData,type:"main",index:0});
   main(workflow,publishData,[publishTracker]);
-  return workflow;
+  return refreshCarouselSheetMappings(workflow);
 }
 
 if (process.argv[1]?.endsWith("/guest-review-carousels.mjs")) {
   const [kind,input,output,tracker,tokenPath] = process.argv.slice(2);
   const original = JSON.parse(readFileSync(input,"utf8"));
-  const result = kind==="gateway"
+  const result = kind==="refresh" ? refreshCarouselSheetMappings(original) : kind==="gateway"
     ? upgradeGateway(original,tracker,readFileSync(tokenPath,"utf8").trim())
     : upgradePublisher(original,tracker);
   writeFileSync(output,JSON.stringify(result,null,2)+"\n",{mode:0o600,flag:"wx"});

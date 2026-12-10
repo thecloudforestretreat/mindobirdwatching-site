@@ -121,7 +121,36 @@
   function platformState(row,label,selected,postId){var stateLabel=!selected?"Not selected":postId?"Published":clean(row.status).toLowerCase()==="publishing"?"Publishing":"Waiting";var tone=postId?"done":!selected?"muted":"working";return '<span class="platformProgress" data-tone="'+tone+'"><strong>'+label+'</strong><small>'+stateLabel+'</small></span>'}
   function publishingProgress(row){if(!state.recoveryActive&&clean(row.status).toLowerCase()!=="publishing"&&!pastDue(row)&&bucket(row)!=="failed")return"";return '<section class="publishingProgress" aria-live="polite"><div><strong>Publishing recovery</strong><span>Only platforms without a saved post ID are eligible.</span></div><div class="platformProgressList">'+platformState(row,"Instagram",truthy(row.post_to_instagram),clean(row.instagram_post_id))+platformState(row,"Facebook",truthy(row.post_to_facebook),clean(row.facebook_post_id))+'</div></section>'}
   function demoRows(){return[{carousel_id:"CAR-DEMO-24",featured_birds:"Rufous Motmot",carousel_title:"Rufous Motmot: A Closer Look",scheduled_date:"10/15/2026",scheduled_time:"7:00 AM",status:"Needs Review",copy_review_status:"PASS",approval_status:"NEEDS_REVIEW",quality_score:85,caption:"Meet the Rufous Motmot through this three-slide visual story from Mindo, Ecuador. Each image offers another way to look closely at the featured bird while keeping the submitted visual details at the center of the story. Swipe through the complete carousel, choose the frame that stands out to you, and save the post for another look. Follow Mindo Bird Watching for more bird-focused visual stories from Ecuador.",instagram_hashtags:"#mindobirdwatching #mindo #ecuador #RufousMotmot #BirdingEcuador",facebook_caption:"A closer look at the Rufous Motmot through three submitted images from Mindo, Ecuador. This carousel keeps the focus on the photographs and educational artwork provided for the post. Browse the complete set, tell us which slide caught your attention, and follow Mindo Bird Watching for more visual stories featuring birds from Ecuador.",facebook_hashtags:"#mindobirdwatching #RufousMotmot #EcuadorBirds",reddit_title:"Rufous Motmot from Mindo, Ecuador — three images",reddit_caption:"Sharing a three-image carousel featuring the Rufous Motmot from Mindo, Ecuador. The set brings the submitted photographs and educational visuals together without adding details that were not supplied with the images. Which slide stands out most to you?",reddit_hashtags:"#RufousMotmot #BirdPhotography #Ecuador",image_1_url:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_fill,g_auto,h_1350,w_1080,q_auto/sample.jpg",image_2_url:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_pad,b_rgb:f7f4e8,h_1350,w_1080,q_auto/sample.jpg",image_3_url:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_pad,b_rgb:f7f4e8,h_1350,w_1080,q_auto/sample.jpg",post_to_instagram:true,post_to_facebook:true}]}
-  async function api(action,payload){var r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({action:action},payload||{}))});var d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.message||"Carousel request failed.");return d}
+  async function api(action,payload){
+    var response,data;
+    try{
+      response=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({action:action},payload||{})),signal:AbortSignal.timeout(50000)});
+      data=await response.json();
+    }catch(error){
+      var signIn=response&&(response.redirected||[401,403].includes(response.status));
+      var message=signIn
+        ?"Your admin session needs to be refreshed. Sign in in another tab to keep your selections here."
+        :"Carousel Studio could not confirm the save"+(response?" (HTTP "+response.status+")":"")+". Your selections are still here.";
+      var requestError=new Error(message);
+      requestError.saveOutcomeUnknown=!signIn;
+      throw requestError;
+    }
+    if(!response.ok||data.ok===false){
+      var requestError=new Error(data.message||"Carousel request failed.");
+      requestError.saveOutcomeUnknown=response.status>=500;
+      throw requestError;
+    }
+    return data;
+  }
+  async function findSavedGuestDraft(reviewId){
+    try{
+      var key="CAR-GUEST-"+reviewId;
+      var response=await fetch(API+"?query="+encodeURIComponent(key)+"&limit=3",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if(!response.ok)return null;
+      var result=await response.json();
+      return (result.carousels||[]).find(function(row){return row.carousel_id===key})||null;
+    }catch(error){return null}
+  }
   async function load(){$("queueStatus").textContent="Loading carousels…";try{if(demo)state.rows=demoRows();else{var r=await fetch(API+"?limit=150",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.message||"Unable to load carousels.");state.rows=(d.carousels||[]).map(guestReviewDraft)}$("queueStatus").textContent="Live queue updated · "+state.rows.length+" carousels";render();if(pendingOpenId){var openId=pendingOpenId;pendingOpenId="";openReview(openId)}}catch(e){$("queueStatus").dataset.tone="error";$("queueStatus").textContent=e.message;state.rows=[];render()}}
   function counts(){var c={review:0,upcoming:0,published:0,failed:0};state.rows.forEach(function(r){c[bucket(r)]++});Object.keys(c).forEach(function(k){var cap=k[0].toUpperCase()+k.slice(1);var el=$("count"+cap);if(el)el.textContent=c[k]});$("countAll").textContent=state.rows.length;$("statReview").textContent=c.review;$("statUpcoming").textContent=c.upcoming;$("statPublished").textContent=c.published;$("statAttention").textContent=c.failed}
   function card(row){var imgs=urls(row),st=status(row),cover=imgs[0]&&clean(imgs[0].delivery_url||imgs[0].url||imgs[0]),c=copyState(row),score=c==="HUMAN_EDITED"?"Human edited":row.quality_score?"Quality "+esc(row.quality_score):c==="PENDING_LOCAL_REVIEW"||!c?"Two-pass review running…":"Not scored";return '<article class="reelCard carouselCard"><div class="carouselCover">'+(cover?'<img src="'+esc(cover)+'" alt="" loading="lazy" />':'')+'<span class="slideStack">'+imgs.length+' slides</span></div><div class="reelBody"><header class="reelHeader"><div><h3>'+esc(row.carousel_title||row.featured_birds||"Copy generating…")+'</h3><span class="reelId">'+esc(row.featured_birds||"")+' · #'+esc(id(row))+'</span></div><span class="statusBadge" data-tone="'+st[1]+'">'+esc(st[0])+'</span></header><div class="reelSummary"><div class="scheduleLine">'+esc([row.scheduled_date,row.scheduled_time].filter(Boolean).join(" · "))+' ET</div><p class="descriptionClamp">'+esc(row.caption||generationMessage(row))+'</p><div class="platformRow"><span class="platformPill">IG</span>'+(truthy(row.post_to_facebook)?'<span class="platformPill">FB</span>':'')+'<span class="platformPill">Reddit copy</span></div></div><footer class="reelFooter"><span class="qualityScore">'+score+'</span><button class="smallButton primary" data-review="'+esc(id(row))+'">Review & copy</button></footer></div></article>'}
@@ -132,8 +161,20 @@
   function syncGuideClasses(root){if(!root)return;root.classList.toggle("showSafeGuide",state.showSafeGuide);root.classList.toggle("showProfileGuide",state.showProfileGuide)}
   function renderSlides(){var editor=$("slideEditor");editor.innerHTML=state.slides.map(function(s,i){var ratio=s.width&&s.height?(s.width/s.height).toFixed(3):"?",warn=s.width<1080||s.height<1350,position={auto:"50% 50%",center:"50% 50%",north:"50% 0%",south:"50% 100%",east:"100% 50%",west:"0% 50%"}[s.gravity]||"50% 50%",role=i===0?"Cover":"Slide "+(i+1);return '<article class="slideItem" data-index="'+i+'"><div class="slidePreview guideCanvas" data-fit="'+s.fit+'" style="--object-position:'+position+'"><img src="'+s.preview+'" alt="'+role+' preview" /><span class="slideRole">'+role+'</span>'+guideMarkup()+(warn?'<span class="slideWarning">Will upscale</span>':'')+'</div><div class="slideControls"><p class="fieldHint">'+esc(s.file.name)+' · '+s.width+'×'+s.height+' · '+ratio+'</p><div class="slideSelects"><label><span>Content type</span><select data-type><option value="photo"'+(s.type==="photo"?" selected":"")+'>Photograph</option><option value="infographic"'+(s.type==="infographic"?" selected":"")+'>Infographic / text</option><option value="xray"'+(s.type==="xray"?" selected":"")+'>X-ray / educational</option><option value="guest"'+(s.type==="guest"?" selected":"")+'>Guest</option><option value="other"'+(s.type==="other"?" selected":"")+'>Other</option></select></label><label><span>4:5 treatment</span><select data-fit><option value="fill"'+(s.fit==="fill"?" selected":"")+'>Fill canvas</option><option value="fit"'+(s.fit==="fit"?" selected":"")+'>Fit with padding</option></select></label>'+(s.fit==="fill"?'<label><span>Crop focus</span><select data-gravity><option value="auto"'+(s.gravity==="auto"?" selected":"")+'>Center (default)</option><option value="center"'+(s.gravity==="center"?" selected":"")+'>Center</option><option value="north"'+(s.gravity==="north"?" selected":"")+'>Top</option><option value="south"'+(s.gravity==="south"?" selected":"")+'>Bottom</option><option value="west"'+(s.gravity==="west"?" selected":"")+'>Left</option><option value="east"'+(s.gravity==="east"?" selected":"")+'>Right</option></select></label>':'')+'</div>'+(s.fit==="fill"&&s.gravity==="auto"?'<p class="cropNote">Default focus uses the center; the review screen shows the exact processed crop.</p>':'')+'<div class="slideControlRow"><button type="button" class="dragHandle" draggable="true" data-drag-handle aria-label="Drag '+role+' to reorder">⋮⋮ Drag</button><button type="button" data-move="-1" aria-label="Move '+role+' left">←</button><button type="button" data-move="1" aria-label="Move '+role+' right">→</button><button type="button" class="removeSlide" data-remove>Remove</button></div></div></article>'}).join("");syncGuideClasses(editor)}
   function move(i,delta){var j=i+delta;if(j<0||j>=state.slides.length)return;var x=state.slides.splice(i,1)[0];state.slides.splice(j,0,x);renderSlides();$("composerStatus").textContent="Slide order updated. "+(state.slides[0]?state.slides[0].file.name+" is now the cover.":"")}
-  async function uploadFiles(files){var list=Array.from(files),images=[];for(var i=0;i<list.length;i++){var fd=new FormData();fd.append("action","upload_images");fd.append("images",list[i],list[i].name);var r;try{r=await fetch(API,{method:"POST",body:fd})}catch(e){throw new Error("Connection interrupted while uploading slide "+(i+1)+" of "+list.length+". Keep this window open; the carousel has not been submitted.")}var d;try{d=await r.json()}catch(e){throw new Error("Slide "+(i+1)+": the upload service returned an unreadable response (HTTP "+r.status+"). The carousel has not been submitted.")}if(!r.ok||d.ok===false)throw new Error("Slide "+(i+1)+" of "+list.length+": "+(d.message||"Image upload failed."));if(!Array.isArray(d.images)||d.images.length!==1)throw new Error("Slide "+(i+1)+": incomplete upload response. The carousel has not been submitted.");images.push(Object.assign({},d.images[0],{order:i+1}))}return images}
-  async function upload(){return uploadFiles(state.slides.map(function(s){return s.file}))}
+  async function uploadFiles(files,progress,cache){
+    var list=Array.from(files),images=[];
+    for(var i=0;i<list.length;i++){
+      if(cache&&cache.has(list[i])){
+        images.push(Object.assign({},cache.get(list[i]),{order:i+1}));
+        continue;
+      }
+      if(progress)progress(i+1,list.length);
+      var fd=new FormData();fd.append("action","upload_images");fd.append("images",list[i],list[i].name);var r;try{r=await fetch(API,{method:"POST",body:fd,signal:AbortSignal.timeout(95000)})}catch(e){throw new Error("Connection interrupted while uploading slide "+(i+1)+" of "+list.length+". Keep this window open; the carousel has not been submitted.")}var d;try{d=await r.json()}catch(e){throw new Error("Slide "+(i+1)+": the upload service returned an unreadable response (HTTP "+r.status+"). The carousel has not been submitted.")}if(!r.ok||d.ok===false)throw new Error("Slide "+(i+1)+" of "+list.length+": "+(d.message||"Image upload failed."));if(!Array.isArray(d.images)||d.images.length!==1)throw new Error("Slide "+(i+1)+": incomplete upload response. The carousel has not been submitted.");if(cache)cache.set(list[i],d.images[0]);
+      images.push(Object.assign({},d.images[0],{order:i+1}));
+    }
+    return images;
+  }
+  var uploadedComposerFiles=new WeakMap();
   async function waitForCopy(key,attempt){await load();var row=state.rows.find(function(r){return id(r)===key});if(row&&!["","PENDING_LOCAL_REVIEW"].includes(copyState(row)))return;if(attempt<24)setTimeout(function(){waitForCopy(key,attempt+1)},5000)}
   async function submit(e){
     e.preventDefault();
@@ -155,12 +196,22 @@
     try{
       statusEl.textContent=guest?"Uploading three slides and creating your review draft…":"Uploading slides and starting local copy generation…";
       var slides=state.slides.slice();
-      var uploaded=demo?slides.map(function(s){return{original_url:s.preview}}):await uploadFiles(slides.map(function(s){return s.file}));
+      var uploaded=demo?slides.map(function(s){return{original_url:s.preview}}):await uploadFiles(slides.map(function(s){return s.file}),function(index,total){
+        statusEl.textContent="Uploading slide "+index+" of "+total+"…";
+      },uploadedComposerFiles);
       var images=uploaded.map(function(img,i){
         var slide=slides[i];
         return {order:i+1,original_url:img.secure_url||img.original_url,fit_mode:slide.fit,crop_gravity:slide.gravity,content_type:slide.type,width:slide.width,height:slide.height,file_name:slide.file.name};
       });
-      var result=demo?null:await api("create_carousel",{mode:"review",timezone:"America/New_York",carousel:{guest_review_id:reviewId,carousel_description:highlight,featured_birds:$("birdName").value,location:"Mindo, Ecuador",scheduled_date:slot.date,scheduled_time:slot.time,post_to_instagram:true,post_to_facebook:true,images:images}});
+      statusEl.textContent=guest?"Saving your Guest Review draft…":"Saving your carousel and starting copy generation…";
+      var result;
+      try{
+        result=demo?null:await api("create_carousel",{mode:"review",timezone:"America/New_York",carousel:{guest_review_id:reviewId,carousel_description:highlight,featured_birds:$("birdName").value,location:"Mindo, Ecuador",scheduled_date:slot.date,scheduled_time:slot.time,post_to_instagram:true,post_to_facebook:true,images:images}});
+      }catch(error){
+        var saved=guest&&error.saveOutcomeUnknown?await findSavedGuestDraft(reviewId):null;
+        if(!saved)throw error;
+        result={carousel:saved};
+      }
       var key=result&&result.carousel&&result.carousel.carousel_id;
       state.slides.forEach(function(slide){URL.revokeObjectURL(slide.preview)});
       state.slides=[];
