@@ -169,7 +169,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
     .opportunity meter::-moz-meter-bar{background:#438153;border-radius:99px}
     @media(max-width:780px){.performanceGrid{grid-template-columns:1fr}.progressTick[data-minor]{visibility:hidden}}
 </style>
-  <link rel="stylesheet" href="/assets/css/marketing-mobile-v1.css?v=20261204-reports" />
+  <link rel="stylesheet" href="/assets/css/marketing-mobile-v1.css?v=20261210-stripe-links" />
 </head>
 <body data-admin-layout="marketing">
   <div data-admin-nav data-admin-page="marketing" data-admin-nav-ready="true"><nav class="adminGlobalNav" aria-label="Admin pages"><div class="adminGlobalNav__inner"><span class="adminGlobalNav__label"><img class="adminGlobalNav__logo" src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt="" /><span>MBW Admin</span></span><div class="adminGlobalNav__links">
@@ -233,8 +233,8 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       <p class="lead" data-journey-status role="status">Loading website attribution…</p>
       <div data-journey-rows></div>
     </details>
-    <script type="module" src="/assets/js/marketing-progress.mjs?v=20261208-source-coverage"></script>
-    <script type="module" src="/assets/js/website-journey.mjs?v=20261204-reports"></script>
+    <script type="module" src="/assets/js/marketing-progress.mjs?v=20261210-stripe-links"></script>
+    <script type="module" src="/assets/js/website-journey.mjs?v=20261210-stripe-links"></script>
     <div id="loadingState" class="panel state"><strong>Loading marketing data</strong>Reading the current CRM and attribution fields.</div>
     <div id="errorState" class="panel state hidden"><strong>Marketing data could not be loaded</strong><span id="errorMessage"></span><br /><button id="retryBtn" type="button">Try Again</button></div>
     <div id="emptyState" class="panel state hidden"><strong>No marketing records</strong>The CRM and Meta feeds returned no records.</div>
@@ -371,7 +371,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
         const allSpend=marketingReady?metaRows.filter(isCurrentMeta).filter(row=>metaDate(row)>=ATTRIBUTION_CUTOVER_DATE):[];
         const matchesMarket=row=>market==="all"||marketKey(row)===market;
         const leads=allInquiries.filter(matchesMarket).map(row=>({
-          day:createdDate(row), sourceKnown:Boolean(window.MBWInquiryEvidence.describe(row).source), guestReported:Boolean(window.MBWInquiryEvidence.reported(row).source), booked:["booked","completed"].includes(status(row)), matched:verifiedWebsiteBooking(row)
+          day:createdDate(row), sourceKnown:Boolean(window.MBWInquiryEvidence.describe(row).source), guestReported:Boolean(window.MBWInquiryEvidence.reported(row).source), booked:["booked","completed"].includes(status(row)), matched:verifiedWebsiteBooking(row), stripeInvoiceLinked:stripeInvoiceLinks.has(pick(row,"inquiry_id")), consentAccepted:stripeInvoiceLinks.get(pick(row,"inquiry_id"))===true
         })).filter(row=>row.day);
         const spend=allSpend.filter(row=>market==="all"||metaMarket(row)===market)
           .map(row=>({day:metaDate(row),value:sumMeta([row],"spend")}));
@@ -432,8 +432,10 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
         return value;
       }
       let confirmedWebsiteInquiries = new Set();
+      let stripeInvoiceLinks = new Map();
       window.addEventListener("mbw:website-journey", event => {
         confirmedWebsiteInquiries = new Set(event.detail.confirmedInquiries);
+        stripeInvoiceLinks = new Map((event.detail.stripeInvoiceLinks || []).map(link => [link.inquiry_id, link.consent_accepted]));
         websiteMatchesReady = event.detail.available;
         websiteSourceSummary = event.detail.sources || null;
         render();

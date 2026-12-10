@@ -149,8 +149,13 @@ function updateOpportunities(data) {
   const gap = data.matchReady && booked.length
     ? `${matches} of ${booked.length} booked CRM inquiries have an exact website match.`
     : data.matchReady ? 'No booked CRM inquiries in this period.' : 'Booking match data is unavailable.';
+  const linked = booked.filter(row => row.stripeInvoiceLinked);
+  const withoutConsent = linked.filter(row => !row.consentAccepted).length;
+  const detail = linked.length
+    ? ` ${linked.length} have an exact Stripe invoice link. ${withoutConsent} of those lack recorded analytics consent.`
+    : '';
   addOpportunity(root, 'Exact booking match coverage', matches, data.matchReady ? booked.length : 0,
-    data.matchReady && matches < booked.length ? `${gap} Check returned Stripe IDs for bookings that started on the website.` : gap);
+    data.matchReady ? gap + detail : gap);
 }
 
 function valuesTable(key, bins, comparison) {

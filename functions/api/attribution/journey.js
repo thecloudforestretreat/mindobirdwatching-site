@@ -68,7 +68,7 @@ export async function onRequestGet({ request, env }) {
       COALESCE(NULLIF(${prefix}_touch_medium, ''), 'unknown') AS medium, COUNT(*) AS count
       FROM sessions s WHERE ${windowFor('s.session_started_at')}${realSessions}
       GROUP BY 1, 2`).bind(...dates);
-    const [first, latest, journey, contacts, outcomes, confirmed, coverage] = await db.batch([
+    const [first, latest, journey, contacts, outcomes, confirmed, linkedStripe, coverage] = await db.batch([
       sourceCounts('first'), sourceCounts('last'),
       db.prepare(`SELECT e.event_name AS name, json_extract(e.event_data, '$.category') AS category,
         json_extract(e.event_data, '$.language') AS language, json_extract(e.event_data, '$.detail') AS detail, COUNT(*) AS count
@@ -93,12 +93,22 @@ export async function onRequestGet({ request, env }) {
         JOIN sessions s ON s.session_id = e.session_id
         WHERE e.event_source = 'crm_provider_outcome' AND e.event_name = 'confirmed_booking'
           AND l.link_status = 'active' AND ${realSessions}`).bind(),
+      db.prepare(`SELECT DISTINCT l.inquiry_id, v.consent_status
+        FROM attribution_links l
+        JOIN crm_contacts c ON c.crm_contact_id = l.crm_contact_id AND c.inquiry_id = l.inquiry_id
+        JOIN contact_intents i ON i.contact_intent_id = c.contact_intent_id
+          AND i.session_id = c.session_id AND i.visitor_id = c.visitor_id
+        JOIN visitors v ON v.visitor_id = c.visitor_id
+        JOIN sessions s ON s.session_id = c.session_id AND s.visitor_id = c.visitor_id
+        WHERE l.link_status = 'active' AND c.match_status = 'matched'
+          AND l.payment_method = 'stripe' AND substr(l.invoice_id,1,3) = 'in_' AND ${realSessions}`).bind(),
       db.prepare(`SELECT MIN(e.occurred_at) AS since FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
         WHERE e.event_source = 'website_journey' AND ${realSessions}`).bind()
     ]);
     return reply({ ok: true, from, to, first: rollupSources(first.results), latest: rollupSources(latest.results),
       journey: journey.results, contacts: contacts.results, outcomes: outcomes.results,
-      journey_since: coverage.results[0]?.since, confirmed_inquiries: confirmed.results.map(row => row.inquiry_id) });
+      journey_since: coverage.results[0]?.since, confirmed_inquiries: confirmed.results.map(row => row.inquiry_id),
+      stripe_invoice_links: linkedStripe.results.map(row => ({ inquiry_id: row.inquiry_id, consent_accepted: row.consent_status === "accepted" })) });
   } catch (error) {
     console.error('Journey summary failed', error);
     return reply({ error: 'journey_report_failed' }, 500);

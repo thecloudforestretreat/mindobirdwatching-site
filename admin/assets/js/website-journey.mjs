@@ -220,6 +220,7 @@ export async function loadWebsiteJourney(selection) {
     window.dispatchEvent(new CustomEvent('mbw:website-journey', {
       detail: {
         confirmedInquiries: data.confirmed_inquiries || [],
+        stripeInvoiceLinks: data.stripe_invoice_links || [],
         available: true,
         sources: { known: count(data.first.filter(row => row.source !== 'unknown')), total: count(data.first) }
       }
