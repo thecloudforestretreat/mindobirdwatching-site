@@ -14,7 +14,8 @@ assert(script.includes("The original preview file is no longer available."), "Re
 assert(page.includes("media-studio-v36.css"), "Media Studio CSS cache key must be current");
 assert(page.includes("media-analytics.js?v=7"), "Media analytics cache key must be current");
 assert(page.includes("media-assurance.js?v=2"), "Shared publishing assurance cache key must be current");
-assert(page.includes("media-studio-v49.js?v=guest-review-2"), "Media Studio JS cache key must be current");
+assert(page.includes("media-studio-v49.js?v=guest-review-star-emoji"), "Media Studio JS cache key must be current");
+assert(page.includes('aria-hidden="true">⭐️</b> Guest Review') && script.includes('item.guestReview?"⭐️"') && script.includes("⭐️ Guest Review"), "Guest Review markers must request color emoji presentation");
 assert(script.includes("function publishingAssurance(row,type)"), "Reels and carousels must use one assurance evaluator");
 assert(script.includes("assurance.partial||assurance.ambiguous||assurance.verification_overdue"), "Partial cross-post results must need attention");
 assert(script.includes("Pre-publication · next 60 minutes"), "Media Studio must show the automatic pre-publication window");
