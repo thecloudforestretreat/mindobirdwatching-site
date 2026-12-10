@@ -83,7 +83,10 @@
     checks.push({key:"schedule",label:"Eastern schedule recorded",ok:validDate(date)&&Boolean(time)});
     checks.push({key:"destinations",label:"At least one automated destination",ok:destinations.length>0});
     if(type==="carousel"){
-      var urls=imageUrls(row);checks.push({key:"media",label:"2–10 unique carousel images",ok:urls.length>=2&&urls.length<=10&&new Set(urls).size===urls.length})
+      var urls=imageUrls(row);checks.push({key:"media",label:"2–10 unique carousel images",ok:urls.length>=2&&urls.length<=10&&new Set(urls).size===urls.length});
+      var isGuestReview=clean(row.source).startsWith("guest_review:");
+      if(!isGuestReview)checks.push({key:"subject",label:"Carousel subject recorded",ok:has(row.featured_birds)});
+      checks.push({key:"input",label:"Carousel input verified",ok:["READY","VERIFIED"].includes(clean(row.input_status).toUpperCase())});
     }else checks.push({key:"media",label:"Playable HTTPS video (MP4, MOV or M4V)",ok:/^https:\/\/.+\.(?:mp4|mov|m4v)(?:[?#].*)?$/i.test(clean(row.video_url))});
     checks.push({key:"copy",label:"Selected-platform copy complete",ok:copyReady(type,row,destinations)});
     checks.push({key:"approval",label:"Approved copy passed review",ok:approvalReady(type,row)});

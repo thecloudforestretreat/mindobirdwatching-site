@@ -69,7 +69,9 @@ return $input.all().map(item => {
   const queued = status === 'queued';
   const inputApproved = ['READY','VERIFIED'].includes(inputStatus);
   const due = queued || (status === 'scheduled' && scheduledTimePassed(r));
-  const valid = has(r.carousel_id) && urls.length >= 2 && urls.length <= 10 && new Set(urls).size === urls.length && has(r.featured_birds) && inputApproved;
+  const isGuestReview = String(r.source || '').trim().startsWith('guest_review:');
+  const subjectReady = isGuestReview || has(r.featured_birds);
+  const valid = has(r.carousel_id) && urls.length >= 2 && urls.length <= 10 && new Set(urls).size === urls.length && subjectReady && inputApproved;
   const copyComplete = has(r.carousel_title) && has(r.caption) && has(r.instagram_hashtags) && has(r.facebook_caption) && has(r.facebook_hashtags) && has(r.reddit_title) && has(r.reddit_caption) && has(r.reddit_hashtags);
   r.media_type = 'CAROUSEL';
   r.post_to_instagram = bool(r.post_to_instagram, true);
@@ -80,7 +82,7 @@ return $input.all().map(item => {
   r._validation_error = !has(r.carousel_id) ? 'Missing carousel_id' :
     (urls.length < 2 || urls.length > 10) ? 'Between two and ten image URLs are required' :
     new Set(urls).size !== urls.length ? 'All carousel image URLs must be unique' :
-    !has(r.featured_birds) ? 'Missing featured_birds' :
+    !subjectReady ? 'Missing featured_birds' :
     !inputApproved ? 'input_status must be READY or VERIFIED' : '';
   return { json: r };
 });`;
