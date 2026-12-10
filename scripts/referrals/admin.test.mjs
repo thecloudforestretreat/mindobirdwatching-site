@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {authorize} from '../../functions/api/ee-referrals/index.js';
+test('public host cannot access guest records',async()=>{assert.equal((await authorize(new Request('https://mindobirdwatching.com/api/ee-referrals'),{})).denied.status,403);});
+test('admin API requires verified Access identity, not a forged role header',async()=>{const auth=await authorize(new Request('https://admin.mindobirdwatching.com/api/ee-referrals',{headers:{'X-User-Role':'owner','CF-Access-Authenticated-User-Email':'qa@example.test'}}),{});assert.equal(auth.denied.status,401);});

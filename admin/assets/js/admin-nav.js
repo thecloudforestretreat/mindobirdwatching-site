@@ -21,6 +21,7 @@
     { id:"media", label:"Media", href:hub+"media/", group:"Growth & Content" },
     { id:"portfolio", label:"Website Growth", href:hub+"portfolio/index.html#overview", group:"Growth & Content", sameTab:true },
     { id:"maps", label:"Markets & Origins", href:hub+"analytics/maps/", group:"Growth & Content" },
+    { id:"ee-referrals", label:"Experience Ecuador Referrals", href:hub+"experience-ecuador/referrals/", group:"Growth & Content" },
     { id:"reports", label:"Reports", href:hub+"reports/", group:"Growth & Content" }
   ];
   var quickIds = ["app", "guest-crm", "whatsapp", "accounting", "reports"];
