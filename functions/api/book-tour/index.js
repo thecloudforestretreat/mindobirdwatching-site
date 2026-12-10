@@ -27,9 +27,10 @@ function bookingFormPage(request, submittedPage) {
   for (const value of [request.headers.get("referer"), submittedPage]) {
     try {
       const url = new URL(value);
-      if (url.protocol !== "https:" || url.hostname.replace(/^www\./, "") !== "mindobirdwatching.com") continue;
+      const host = url.hostname.replace(/^www\./, "");
+      if (url.protocol !== "https:" || !["mindobirdwatching.com", "mindotours.com", "chocoandinotours.com"].includes(host)) continue;
       const path = url.pathname.replace(/\/+$/, "") + "/";
-      if (["/book-tour/", "/es/reservar-tour/", "/mindo-cloud-forest-tours/", "/es/tours-bosque-nublado-mindo/"].includes(path)) return "https://mindobirdwatching.com" + path;
+      if (["/book-tour/", "/es/reservar-tour/", "/mindo-cloud-forest-tours/", "/es/tours-bosque-nublado-mindo/"].includes(path)) return "https://" + host + path;
     } catch (_) { /* The submission can proceed without a page URL. */ }
   }
   return "";

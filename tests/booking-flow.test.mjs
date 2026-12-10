@@ -153,6 +153,8 @@ test('booking preserves the exact form page without attaching URL tracking data'
    source_page:'https://mindobirdwatching.com/mindo-cloud-forest-tours/#form'
  });
  assert.equal(embedded.forwarded.get('source_page'),'https://mindobirdwatching.com/mindo-cloud-forest-tours/');
+ const partner=await submit(booking.onRequestPost,{source_page:'https://chocoandinotours.com/es/reservar-tour/?utm_source=qa'});
+ assert.equal(partner.forwarded.get('source_page'),'https://chocoandinotours.com/es/reservar-tour/');
  const invalid=await submit(booking.onRequestPost,{source_page:'https://example.com/book-tour/'});
  assert.equal(invalid.forwarded.has('source_page'),false);
 });
