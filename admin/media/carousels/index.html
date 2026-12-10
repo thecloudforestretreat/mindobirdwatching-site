@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=5" />
   <link rel="stylesheet" href="/assets/css/reels-studio-v8.css" />
-  <link rel="stylesheet" href="/assets/css/carousel-studio-v10.css?v=guest-review-1" />
+  <link rel="stylesheet" href="/assets/css/carousel-studio-v10.css?v=guest-review-intake-2" />
 </head>
 <body data-admin-layout="media" data-admin-page="media">
   <div data-admin-nav data-admin-page="media"></div>
@@ -37,9 +37,26 @@
           <p>Enter a bird, tour, or other subject to generate platform copy.</p>
         </div>
         <div id="guestReviewPicker" hidden>
-          <label><span id="guestReviewLabel">Guest review</span><select id="guestReviewId" disabled aria-labelledby="guestReviewLabel" aria-describedby="guestReviewHint"><option value="">Choose a review</option></select></label>
+          <label><span>Find a guest review</span><input id="guestReviewSearch" type="search" placeholder="Search by reviewer or tour" autocomplete="off" aria-describedby="guestReviewHint" /></label>
+        </div>
+        <div id="guestReviewDetails" class="guestReviewDetails" hidden>
           <small id="guestReviewHint" class="fieldHint" role="status"></small>
+          <div id="guestReviewResults" class="guestReviewResults" aria-label="Available review drafts"></div>
+          <div id="guestReviewSelection" class="guestReviewSelection" hidden>
+            <strong id="guestReviewSelected"></strong>
+            <button type="button" class="copyButton" id="changeGuestReview">Change review</button>
+          </div>
           <a id="guestTrackerLink" target="_blank" rel="noopener" hidden>Open Guest Notes tracker</a>
+          <div id="guestCopyInputs" hidden>
+            <label><span>Guest’s highlight <small>(optional)</small></span><input id="guestReviewHighlight" maxlength="180" placeholder="Example: We counted 15 toucans across four species." /></label>
+            <small class="fieldHint">Use a detail from the review or carousel. It becomes the caption’s opening line.</small>
+            <details class="guestCopyPreview">
+              <summary>Preview Instagram and Facebook copy</summary>
+              <strong>Instagram</strong><p id="guestInstagramPreview"></p>
+              <strong>Facebook</strong><p id="guestFacebookPreview"></p>
+              <small class="fieldHint">Edit the draft and hashtags before approving it for publication.</small>
+            </details>
+          </div>
         </div>
         <div class="intakeSchedule">
           <label><span>Scheduled date</span><input id="scheduledDate" type="date" required /></label>
@@ -60,5 +77,5 @@
   </section></div>
   <div class="drawerBackdrop" id="reviewBackdrop" hidden><aside class="reviewDrawer" role="dialog" aria-modal="true" aria-labelledby="reviewTitle"><header class="modalHeader"><div><p class="eyebrow">Copy and publishing details</p><h2 id="reviewTitle">Review carousel</h2></div><button class="iconButton" type="button" data-close-review>×</button></header><div class="reviewContent" id="reviewContent"></div><footer class="drawerFooter" id="reviewActions"></footer></aside></div>
   <input id="replaceImageFile" type="file" accept="image/jpeg,image/png,image/webp" hidden />
-  <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script><script defer src="/assets/js/carousel-studio.js?v=guest-review-1"></script>
+  <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script><script defer src="/assets/js/carousel-studio.js?v=guest-review-intake-2"></script>
 </body></html>

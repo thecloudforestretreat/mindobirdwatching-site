@@ -109,9 +109,10 @@
 .scheduleSaveRow{align-items:stretch;flex-direction:column}
 }
 
-.quickIntake{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(280px,1.2fr);align-items:end;gap:16px;padding:16px;border:1px solid var(--rs-line);border-radius:14px;background:#fff}
+.quickIntake{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(280px,1.2fr);align-items:start;gap:12px 16px;padding:16px;border:1px solid var(--rs-line);border-radius:14px;background:#fff}
 .quickIntake p{margin:0;padding:11px 13px;border-radius:11px;color:#315d26;background:#eef8e8;font-size:12px;line-height:1.5}
-.intakeSchedule{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:2px}
+.intakeSchedule{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;padding-top:2px}
+.quickIntake input, .quickIntake select { box-sizing: border-box; min-height: 44px; }
 .intakeSchedule small{grid-column:1/-1;color:var(--rs-muted);font-size:10px;line-height:1.4}
 .platformCopyGroup{display:grid;gap:10px;margin-top:14px;padding:14px;border:1px solid var(--rs-line);border-radius:14px;background:#fbfcf8}
 .platformCopyGroup h3{margin:0;color:var(--rs-green);font-size:15px}
@@ -131,6 +132,20 @@
 
 .copyCount{display:block;font-size:12px;line-height:1.5;color:#456448}.copyCount[data-valid="false"]{color:#9b340f;font-weight:700}.platformCopy [aria-invalid="true"]{border-color:#b04b26}.copyValidationStatus{margin:12px 0}
 
-.carouselKind { margin-bottom: .75rem; }
-#guestReviewPicker > a { display: inline-block; margin: .35rem 0; }
-#carouselSubject[hidden], #guestReviewPicker[hidden] { display: none; }
+.quickIntake > label, .quickIntake > div { min-width: 0; }
+.guestReviewDetails { grid-column: 1 / -1; display: grid; gap: 8px; }
+.guestReviewDetails > a { justify-self: start; font-size: 12px; }
+.guestReviewResults { display: grid; gap: 6px; }
+.guestReviewResult, .guestReviewSelection {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--rs-line);
+  border-radius: 9px; background: #f7faf4; color: var(--rs-green); text-align: left;
+  overflow-wrap: anywhere;
+}
+.guestReviewResult { cursor: pointer; font: inherit; width: 100%; }
+.guestReviewResult:hover { border-color: var(--rs-green); }
+.guestCopyPreview { margin-top: 8px; border-top: 1px solid var(--rs-line); padding-top: 8px; font-size: 12px; }
+.guestCopyPreview summary { cursor: pointer; color: var(--rs-green); font-weight: 700; }
+.guestCopyPreview p { margin: 4px 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#carouselSubject[hidden], #guestReviewPicker[hidden], #guestReviewDetails[hidden],
+#guestReviewSelection[hidden], #guestCopyInputs[hidden], #guestReviewResults[hidden] { display: none; }

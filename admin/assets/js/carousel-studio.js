@@ -22,28 +22,80 @@
     }
     return defaultSchedule();
   }
+  var guestReviews=[], selectedGuestReview=null, guestReviewRequest=0;
+  function guestReviewCopy(tour,highlight){
+    var name=clean(tour),night=/night walk/i.test(name),toucans=/quest for five toucans/i.test(name);
+    var opening=clean(highlight)||(night?"After dark, even familiar trails feel different.":toucans?"The first calls of the morning are a good reason to get up early.":"A day out in Mindo looks a little different through each guest’s eyes.");
+    if(!/[.!?…]$/.test(opening))opening+=".";
+    var context=night
+      ?"On the Mindo Night Walk, we slow down and let our flashlights pick out the small details along the trail. This guest review is one glimpse of what a walk through the cloud forest can feel like after sunset."
+      :toucans
+      ?"Our Quest for Five Toucans takes us into Mindo’s cloud forest to listen, watch the canopy and look for toucans. This guest review gives a sense of how much can happen in a morning when you take the time to look."
+      :"A guest shared their experience of "+name+" in Mindo, Ecuador. Swipe through for a glimpse of the outing, and see what caught their attention. Each visit has its own moments, shaped by what’s active that day and what you notice along the way.";
+    var base="#MindoBirdWatching #MindoEcuador", tags=night?" #MindoNightWalk #CloudForest #EcuadorWildlife":toucans?" #BirdingEcuador #Toucans #CloudForest":" #CloudForest #EcuadorWildlife";
+    var path=night?"/activities/night-walk/":toucans?"/tours/quest-five-toucans-guide/":"/tours/";
+    var story=opening+"\n\n"+context;
+    return {caption:story+"\n\nSee tour details at the link in our bio.",instagram_hashtags:base+tags,
+      facebook_caption:story+"\n\nTour details: https://mindobirdwatching.com"+path,facebook_hashtags:base+tags.split(" ").slice(0,2).join(" "),
+      reddit_caption:story,reddit_hashtags:""};
+  }
+  function guestReviewDraft(row){
+    // Leave saved edits and approved or published captions as they are.
+    if(!isGuestReview(row)||clean(row.approval_status)!=="NEEDS_REVIEW"
+      ||!clean(row.caption).startsWith("Guest Notes from Mindo, Ecuador. Thank you,")
+      ||!clean(row.caption).includes("The slides tell the story of this particular visit to Mindo"))return row;
+    var tour=clean(row.activity_name)||clean(row.carousel_title).replace(/^Guest Notes · /,"");
+    return tour?Object.assign({},row,guestReviewCopy(tour,row.carousel_description)):row;
+  }
+  function refreshGuestCopy(){
+    if(!selectedGuestReview)return;
+    var copy=guestReviewCopy(selectedGuestReview.tour,$("guestReviewHighlight").value);
+    $("guestInstagramPreview").textContent=copy.caption+"\n\n"+copy.instagram_hashtags;
+    $("guestFacebookPreview").textContent=copy.facebook_caption+"\n\n"+copy.facebook_hashtags;
+  }
+  function renderGuestReviewChoices(){
+    var query=clean($("guestReviewSearch").value).toLowerCase();
+    var matches=guestReviews.filter(function(review){return query.split(/\s+/).every(function(word){return [review.byline,review.tour].join(" ").toLowerCase().includes(word)})});
+    var results=$("guestReviewResults");
+    results.hidden=Boolean(selectedGuestReview);
+    $("guestReviewSelection").hidden=!selectedGuestReview;
+    $("guestCopyInputs").hidden=!selectedGuestReview;
+    $("guestReviewSearch").disabled=Boolean(selectedGuestReview)||!guestReviews.length;
+    $("guestReviewHint").textContent=selectedGuestReview?"":!guestReviews.length?"No available reviews. Add a Draft or Ready review with an ID to the tracker.":!matches.length?"No available reviews match this search.":matches.length>3?"Showing 3 of "+matches.length+" available drafts. Narrow your search to find another.":"Select an available review from the Guest Notes tracker.";
+    $("guestReviewSelected").textContent=selectedGuestReview?selectedGuestReview.byline+" · "+selectedGuestReview.tour:"";
+    results.replaceChildren.apply(results,matches.slice(0,3).map(function(review){
+      var button=document.createElement("button");
+      button.type="button";button.className="guestReviewResult";
+      var reviewer=document.createElement("strong"),tour=document.createElement("span");
+      reviewer.textContent=review.byline;tour.textContent=review.tour;button.append(reviewer,tour);
+      button.onclick=function(){selectedGuestReview=review;renderGuestReviewChoices();refreshGuestCopy();$("changeGuestReview").focus()};
+      return button;
+    }));
+  }
   async function loadGuestReviewChoices(){
-    var select=$("guestReviewId"),hint=$("guestReviewHint"),placeholder=new Option("Choose a review","");
-    select.replaceChildren(placeholder);select.disabled=true;
-    hint.textContent="Loading reviews from the Guest Notes tracker…";
+    var request=++guestReviewRequest;
+    guestReviews=[];selectedGuestReview=null;
+    $("guestReviewSearch").value="";$("guestReviewHighlight").value="";
+    renderGuestReviewChoices();
+    $("guestReviewHint").textContent="Loading available Guest Notes drafts…";
     try{
-      var data=demo?{reviews:[{id:"demo-guest-review",byline:"Guest A.",tour:"Mindo birdwatching"}]}:await fetch(API+"/guest-reviews",{cache:"no-store"}).then(function(response){return response.json()});
+      var data=demo?{reviews:[{id:"demo-guest-review",byline:"Guest A.",tour:"Mindo Night Walk"}]}:await fetch(API+"/guest-reviews",{cache:"no-store"}).then(function(response){return response.json()});
+      if(request!==guestReviewRequest||!isGuestComposer())return;
       if(!Array.isArray(data.reviews))throw new Error(data.message||"Reviews are unavailable.");
       if(/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(data.tracker_url||"")){
         $("guestTrackerLink").href=data.tracker_url;
         $("guestTrackerLink").hidden=false;
       }
-      data.reviews.forEach(function(review){select.add(new Option(review.byline+" · "+review.tour,review.id))});
-      select.disabled=!data.reviews.length;
-      hint.textContent=data.reviews.length?"Choose a review to prepare caption drafts for approval.":"Add a Draft with a Review ID to the Guest Notes tracker.";
-    }catch(error){hint.textContent=error.message+" Switch carousel type and back to retry."}
+      guestReviews=data.reviews;
+      renderGuestReviewChoices();
+    }catch(error){if(request===guestReviewRequest&&isGuestComposer())$("guestReviewHint").textContent=error.message+" Switch carousel type and back to retry."}
   }
   function setComposerKind(loadReviews){
     var guest=isGuestComposer();
     $("carouselSubject").hidden=guest;
     $("birdName").required=!guest;
     $("guestReviewPicker").hidden=!guest;
-    $("guestReviewId").required=guest;
+    $("guestReviewDetails").hidden=!guest;
     $("submitCarousel").textContent=guest?"Upload & create draft":"Upload & generate copy";
     $("carouselSlideHint").textContent=guest?"Upload three individual JPG, PNG, or WebP slides. The first slide is the cover.":"Upload 2–10 JPG, PNG, or WebP files. Every published slide is normalized to 1080 × 1350 (4:5).";
     $("carouselScheduleHint").textContent=guest?"Suggested Guest Notes slots are Tuesday at 3:10 PM and Thursday at 5:10 PM ET. You can change the date and time.":"Publishing runs hourly at :10 ET. Other times move forward to the next :10 pass.";
@@ -70,7 +122,7 @@
   function publishingProgress(row){if(!state.recoveryActive&&clean(row.status).toLowerCase()!=="publishing"&&!pastDue(row)&&bucket(row)!=="failed")return"";return '<section class="publishingProgress" aria-live="polite"><div><strong>Publishing recovery</strong><span>Only platforms without a saved post ID are eligible.</span></div><div class="platformProgressList">'+platformState(row,"Instagram",truthy(row.post_to_instagram),clean(row.instagram_post_id))+platformState(row,"Facebook",truthy(row.post_to_facebook),clean(row.facebook_post_id))+'</div></section>'}
   function demoRows(){return[{carousel_id:"CAR-DEMO-24",featured_birds:"Rufous Motmot",carousel_title:"Rufous Motmot: A Closer Look",scheduled_date:"10/15/2026",scheduled_time:"7:00 AM",status:"Needs Review",copy_review_status:"PASS",approval_status:"NEEDS_REVIEW",quality_score:85,caption:"Meet the Rufous Motmot through this three-slide visual story from Mindo, Ecuador. Each image offers another way to look closely at the featured bird while keeping the submitted visual details at the center of the story. Swipe through the complete carousel, choose the frame that stands out to you, and save the post for another look. Follow Mindo Bird Watching for more bird-focused visual stories from Ecuador.",instagram_hashtags:"#mindobirdwatching #mindo #ecuador #RufousMotmot #BirdingEcuador",facebook_caption:"A closer look at the Rufous Motmot through three submitted images from Mindo, Ecuador. This carousel keeps the focus on the photographs and educational artwork provided for the post. Browse the complete set, tell us which slide caught your attention, and follow Mindo Bird Watching for more visual stories featuring birds from Ecuador.",facebook_hashtags:"#mindobirdwatching #RufousMotmot #EcuadorBirds",reddit_title:"Rufous Motmot from Mindo, Ecuador — three images",reddit_caption:"Sharing a three-image carousel featuring the Rufous Motmot from Mindo, Ecuador. The set brings the submitted photographs and educational visuals together without adding details that were not supplied with the images. Which slide stands out most to you?",reddit_hashtags:"#RufousMotmot #BirdPhotography #Ecuador",image_1_url:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_fill,g_auto,h_1350,w_1080,q_auto/sample.jpg",image_2_url:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_pad,b_rgb:f7f4e8,h_1350,w_1080,q_auto/sample.jpg",image_3_url:"https://res.cloudinary.com/dd25hpdx3/image/upload/c_pad,b_rgb:f7f4e8,h_1350,w_1080,q_auto/sample.jpg",post_to_instagram:true,post_to_facebook:true}]}
   async function api(action,payload){var r=await fetch(API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({action:action},payload||{}))});var d=await r.json();if(!r.ok||d.ok===false)throw new Error(d.message||"Carousel request failed.");return d}
-  async function load(){$("queueStatus").textContent="Loading carousels…";try{if(demo)state.rows=demoRows();else{var r=await fetch(API+"?limit=150",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.message||"Unable to load carousels.");state.rows=d.carousels||[]}$("queueStatus").textContent="Live queue updated · "+state.rows.length+" carousels";render();if(pendingOpenId){var openId=pendingOpenId;pendingOpenId="";openReview(openId)}}catch(e){$("queueStatus").dataset.tone="error";$("queueStatus").textContent=e.message;state.rows=[];render()}}
+  async function load(){$("queueStatus").textContent="Loading carousels…";try{if(demo)state.rows=demoRows();else{var r=await fetch(API+"?limit=150",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.message||"Unable to load carousels.");state.rows=(d.carousels||[]).map(guestReviewDraft)}$("queueStatus").textContent="Live queue updated · "+state.rows.length+" carousels";render();if(pendingOpenId){var openId=pendingOpenId;pendingOpenId="";openReview(openId)}}catch(e){$("queueStatus").dataset.tone="error";$("queueStatus").textContent=e.message;state.rows=[];render()}}
   function counts(){var c={review:0,upcoming:0,published:0,failed:0};state.rows.forEach(function(r){c[bucket(r)]++});Object.keys(c).forEach(function(k){var cap=k[0].toUpperCase()+k.slice(1);var el=$("count"+cap);if(el)el.textContent=c[k]});$("countAll").textContent=state.rows.length;$("statReview").textContent=c.review;$("statUpcoming").textContent=c.upcoming;$("statPublished").textContent=c.published;$("statAttention").textContent=c.failed}
   function card(row){var imgs=urls(row),st=status(row),cover=imgs[0]&&clean(imgs[0].delivery_url||imgs[0].url||imgs[0]),c=copyState(row),score=c==="HUMAN_EDITED"?"Human edited":row.quality_score?"Quality "+esc(row.quality_score):c==="PENDING_LOCAL_REVIEW"||!c?"Two-pass review running…":"Not scored";return '<article class="reelCard carouselCard"><div class="carouselCover">'+(cover?'<img src="'+esc(cover)+'" alt="" loading="lazy" />':'')+'<span class="slideStack">'+imgs.length+' slides</span></div><div class="reelBody"><header class="reelHeader"><div><h3>'+esc(row.carousel_title||row.featured_birds||"Copy generating…")+'</h3><span class="reelId">'+esc(row.featured_birds||"")+' · #'+esc(id(row))+'</span></div><span class="statusBadge" data-tone="'+st[1]+'">'+esc(st[0])+'</span></header><div class="reelSummary"><div class="scheduleLine">'+esc([row.scheduled_date,row.scheduled_time].filter(Boolean).join(" · "))+' ET</div><p class="descriptionClamp">'+esc(row.caption||generationMessage(row))+'</p><div class="platformRow"><span class="platformPill">IG</span>'+(truthy(row.post_to_facebook)?'<span class="platformPill">FB</span>':'')+'<span class="platformPill">Reddit copy</span></div></div><footer class="reelFooter"><span class="qualityScore">'+score+'</span><button class="smallButton primary" data-review="'+esc(id(row))+'">Review & copy</button></footer></div></article>'}
   function render(){counts();document.querySelectorAll(".statusTab").forEach(function(b){b.classList.toggle("isActive",b.dataset.status===state.activeStatus)});var q=clean(state.query).toLowerCase(),rows=state.rows.filter(function(r){return(state.activeStatus==="all"||bucket(r)===state.activeStatus)&&(!q||[id(r),r.featured_birds,r.carousel_title,r.carousel_description,r.caption,r.reddit_title].join(" ").toLowerCase().includes(q))});$("carouselGrid").innerHTML=rows.length?rows.map(card).join(""):'<div class="emptyState"><div><strong>No carousels here</strong>Add a carousel or choose another status.</div></div>'}
@@ -85,7 +137,7 @@
   async function waitForCopy(key,attempt){await load();var row=state.rows.find(function(r){return id(r)===key});if(row&&!["","PENDING_LOCAL_REVIEW"].includes(copyState(row)))return;if(attempt<24)setTimeout(function(){waitForCopy(key,attempt+1)},5000)}
   async function submit(e){
     e.preventDefault();
-    var guest=isGuestComposer(),reviewId=guest?$("guestReviewId").value:"",statusEl=$("composerStatus");
+    var guest=isGuestComposer(),reviewId=guest&&selectedGuestReview?selectedGuestReview.id:"",highlight=guest?clean($("guestReviewHighlight").value):"",statusEl=$("composerStatus");
     if(guest&&!reviewId){statusEl.textContent="Choose a guest review.";return}
     if(!guest&&!clean($("birdName").value)){statusEl.textContent="Enter the carousel subject.";return}
     if(guest?state.slides.length!==3:state.slides.length<2||state.slides.length>10){
@@ -108,7 +160,7 @@
         var slide=slides[i];
         return {order:i+1,original_url:img.secure_url||img.original_url,fit_mode:slide.fit,crop_gravity:slide.gravity,content_type:slide.type,width:slide.width,height:slide.height,file_name:slide.file.name};
       });
-      var result=demo?null:await api("create_carousel",{mode:"review",timezone:"America/New_York",carousel:{guest_review_id:reviewId,featured_birds:$("birdName").value,location:"Mindo, Ecuador",scheduled_date:slot.date,scheduled_time:slot.time,post_to_instagram:true,post_to_facebook:true,images:images}});
+      var result=demo?null:await api("create_carousel",{mode:"review",timezone:"America/New_York",carousel:{guest_review_id:reviewId,carousel_description:highlight,featured_birds:$("birdName").value,location:"Mindo, Ecuador",scheduled_date:slot.date,scheduled_time:slot.time,post_to_instagram:true,post_to_facebook:true,images:images}});
       var key=result&&result.carousel&&result.carousel.carousel_id;
       state.slides.forEach(function(slide){URL.revokeObjectURL(slide.preview)});
       state.slides=[];
@@ -141,7 +193,7 @@
   function reviewActions(row){var b=bucket(row),c=copyState(row),passed=c==="PASS"&&Number(row.quality_score||0)>=92,generating=c==="PENDING_LOCAL_REVIEW"||!c,disabled=state.actionBusy?' disabled':'',links=row.instagram_permalink?'<a class="button buttonGhost" target="_blank" rel="noopener" href="'+esc(row.instagram_permalink)+'">Open Instagram</a>':'';if(row.facebook_permalink)links+='<a class="button buttonGhost" target="_blank" rel="noopener" href="'+esc(row.facebook_permalink)+'">Open Facebook</a>';var editable=b!=="published"&&!state.recoveryActive?'<button class="button buttonGhost" data-action="save"'+disabled+'>Save edits</button>':'';var regenerate=!isGuestReview(row)&&mayReplace(row)&&!generating&&!state.recoveryActive?'<button class="button buttonGhost" data-action="regenerate"'+disabled+'>Regenerate copy</button>':'';var approve=b==="review"&&(passed||c==="HUMAN_EDITED")?'<button class="button buttonPrimary" data-action="approve"'+disabled+'>Approve & schedule</button>':'';var pending=b==="review"&&generating?'<button class="button buttonPrimary" disabled>AI review in progress</button>':'';var retry=b==="failed"?'<button class="button buttonPrimary" data-action="retry"'+(state.recoveryActive||state.actionBusy?' disabled':'')+'>'+(state.recoveryActive?'Recovery running…':'Recover missing platform')+'</button>':'';return links+editable+regenerate+approve+pending+retry}
   function renderReview(preserveScroll){if(!state.selected)return;var content=$("reviewContent"),top=preserveScroll?content.scrollTop:0;content.innerHTML=reviewHtml(state.selected);syncCopyCounts();var schedule=content.querySelector(".scheduleFieldsTop");if(schedule){schedule.insertAdjacentHTML("beforeend",'<div class="scheduleSaveRow"><button type="button" class="button buttonPrimary" data-save-schedule'+(state.actionBusy?' disabled':'')+'>Save date &amp; time</button><span role="status" aria-live="polite">'+esc(state.scheduleNotice||"Changes are not saved until you use this button.")+'</span></div>');var scheduleButton=schedule.querySelector("[data-save-schedule]");if(scheduleButton)scheduleButton.onclick=function(){act("schedule")}}var progress=publishingProgress(state.selected);if(progress)content.insertAdjacentHTML("afterbegin",progress);syncGuideClasses(content.querySelector(".guideCanvasGroup"));$("reviewActions").innerHTML=reviewActions(state.selected);if(preserveScroll)content.scrollTop=top}
   function stopReviewPolling(){if(state.reviewTimer)clearInterval(state.reviewTimer);state.reviewTimer=null;state.reviewPolls=0;state.pollMode=""}
-  async function refreshSelected(){if(!state.selected)return;var key=id(state.selected);try{var r=await fetch(API+"?limit=150",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.message||"Unable to refresh carousel.");state.rows=d.carousels||[];var row=state.rows.find(function(x){return id(x)===key});if(row){state.selected=row;state.reviewImages=urls(row).map(function(x){return typeof x==="string"?x:Object.assign({},x)});render();renderReview(true)}state.reviewPolls++;if(state.pollMode==="recovery"){var finished=!row||bucket(row)==="published"||["partial","failed","error","recovery_required"].includes(clean(row.status).toLowerCase())||state.reviewPolls>=45;if(finished){state.recoveryActive=false;stopReviewPolling();if(row)renderReview(true)}}else if(!row||!["","PENDING_LOCAL_REVIEW"].includes(copyState(row))||state.reviewPolls>=24)stopReviewPolling()}catch(e){state.recoveryActive=false;stopReviewPolling();if(state.selected)renderReview(true)}}
+  async function refreshSelected(){if(!state.selected)return;var key=id(state.selected);try{var r=await fetch(API+"?limit=150",{cache:"no-store"}),d=await r.json();if(!r.ok)throw new Error(d.message||"Unable to refresh carousel.");state.rows=(d.carousels||[]).map(guestReviewDraft);var row=state.rows.find(function(x){return id(x)===key});if(row){state.selected=row;state.reviewImages=urls(row).map(function(x){return typeof x==="string"?x:Object.assign({},x)});render();renderReview(true)}state.reviewPolls++;if(state.pollMode==="recovery"){var finished=!row||bucket(row)==="published"||["partial","failed","error","recovery_required"].includes(clean(row.status).toLowerCase())||state.reviewPolls>=45;if(finished){state.recoveryActive=false;stopReviewPolling();if(row)renderReview(true)}}else if(!row||!["","PENDING_LOCAL_REVIEW"].includes(copyState(row))||state.reviewPolls>=24)stopReviewPolling()}catch(e){state.recoveryActive=false;stopReviewPolling();if(state.selected)renderReview(true)}}
   function startReviewPolling(){stopReviewPolling();if(!state.selected||!["","PENDING_LOCAL_REVIEW"].includes(copyState(state.selected)))return;state.pollMode="review";state.reviewTimer=setInterval(refreshSelected,5000)}
   function startRecoveryPolling(){stopReviewPolling();state.recoveryActive=true;state.pollMode="recovery";state.reviewTimer=setInterval(refreshSelected,4000)}
   function openReview(key){state.selected=state.rows.find(function(r){return id(r)===key});if(!state.selected)return;state.recoveryActive=false;state.actionBusy=false;state.scheduleNotice="";state.reviewImages=urls(state.selected).map(function(x){return typeof x==="string"?x:Object.assign({},x)});renderReview(false);$("reviewBackdrop").hidden=false;document.body.style.overflow="hidden";startReviewPolling()}
@@ -155,6 +207,16 @@
   async function act(action){if(state.actionBusy||!state.selected)return;var payload={carousel_id:id(state.selected)},edits,updateResult,alignment;if(action==="save"||action==="approve"||action==="schedule"){var captured=currentEdits();if(action==="approve"){var lengthErrors=copyLengthErrors(captured);if(lengthErrors.length){showCopyLengthErrors(lengthErrors);return}}alignment=alignPublisherSlot(captured.scheduled_date,captured.scheduled_time);captured.scheduled_date=alignment.date;captured.scheduled_time=alignment.time;edits=action==="schedule"?{scheduled_date:captured.scheduled_date,scheduled_time:captured.scheduled_time}:captured;if(scheduledMinute({scheduled_date:edits.scheduled_date,scheduled_time:edits.scheduled_time})<=easternMinuteNow()){alert("Choose a future Eastern date and time. Today is available when the selected time has not passed.");return}var sameDay=state.rows.filter(function(r){return id(r)!==payload.carousel_id&&isoDate(r.scheduled_date)===edits.scheduled_date&&bucket(r)!=="published"});if(sameDay.length&&!confirm("There "+(sameDay.length===1?"is already 1 carousel":"are already "+sameDay.length+" carousels")+" scheduled for this date. Continue?"))return}if(edits)state.selected=Object.assign({},state.selected,edits);state.actionBusy=true;state.scheduleNotice=action==="schedule"?alignment.changed?"Aligning to the next hourly :10 publishing pass…":"Saving…":"";renderReview(true);try{if(!demo){if(edits)updateResult=await api("update_carousel",{carousel_id:payload.carousel_id,edits:edits});if(action!=="save"&&action!=="schedule"){var result=await api(action+"_carousel",payload);if(action==="retry"){if(result.carousel)state.selected=Object.assign({},state.selected,result.carousel);state.actionBusy=false;startRecoveryPolling();renderReview(true);setTimeout(refreshSelected,1200);return}}}if(action==="schedule"){state.selected=Object.assign({},state.selected,updateResult&&updateResult.carousel||{},edits);state.rows=state.rows.map(function(row){return id(row)===payload.carousel_id?Object.assign({},row,state.selected):row});state.scheduleNotice="Saved for "+isoDate(edits.scheduled_date)+" at "+isoTime(edits.scheduled_time)+" ET"+(alignment.changed?" to match the publisher.":".");state.actionBusy=false;render();renderReview(true);return}closeReview();await load()}catch(e){state.actionBusy=false;state.recoveryActive=false;state.scheduleNotice="Not saved.";renderReview(true);alert(e.message)}finally{state.actionBusy=false}}
   async function copyValue(field,button){var el=document.querySelector('[data-field="'+field+'"]');if(!el)return;try{await navigator.clipboard.writeText(el.value);var old=button.textContent;button.textContent="Copied";setTimeout(function(){button.textContent=old},1200)}catch(e){el.focus();el.select();document.execCommand("copy")}}
   function bind(){$("openComposer").onclick=openComposer;
+    $("guestReviewSearch").oninput=renderGuestReviewChoices;
+    $("guestReviewSearch").onkeydown=function(event){if(event.key==="Enter")event.preventDefault()};
+    $("guestReviewHighlight").oninput=refreshGuestCopy;
+    $("changeGuestReview").onclick=function(){
+      selectedGuestReview=null;
+      $("guestReviewSearch").value="";
+      $("guestReviewHighlight").value="";
+      renderGuestReviewChoices();
+      $("guestReviewSearch").focus();
+    };
     $("carouselKind").onchange=function(){
       setComposerKind(true);
       setComposerSchedule();
