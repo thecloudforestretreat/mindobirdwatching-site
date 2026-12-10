@@ -8,7 +8,7 @@ Create a **new, dedicated** Cloudflare D1 database `experience-ecuador-referrals
 
 Only verified owner/agent Access identities on admin.mindobirdwatching.com may read or modify records. Public APIs accept same-origin writes and expose no read endpoint. Guest identity, request and handoff notes stay out of GA4; the GA4 event `ee_contact_attempt` reports a saved contact attempt only. Contact-intent writes have short-lived hashed-IP abuse limits; the raw IP is not stored by this feature. Existing form notifications remain in their existing Apps Script flows. Recording a handoff sends no message.
 
-First/last source, medium, campaign, page, referrer, available click identifiers and GA identifiers are captured when available, with original listing, CTA, language and time. GPC/DNT disables GA identifier capture and new GTM loading. Missing evidence remains unknown. Captured attribution is stripped after 90 days during database access; unmatched old contact intents are deleted. Operational inquiry and handoff records retain their reference and context. This is not a claim that every visitor can be identified.
+First/last source, medium, campaign, page, referrer, available click identifiers and GA identifiers are captured when available, with original listing, CTA, language and time. GPC/DNT disables GA identifier capture and new GTM loading. Missing evidence remains unknown. Browser attribution expires after 90 days. Saved operational inquiry, contact-intent and handoff history is retained; this feature does not automatically delete guest or attribution records. This is not a claim that every visitor can be identified.
 
 ## Deployment order
 

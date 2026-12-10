@@ -20,8 +20,7 @@ export async function schema(db){if(!db)throw Error('EE referral storage is not 
  db.prepare('CREATE INDEX IF NOT EXISTS ee_leads_updated ON ee_referral_leads(updated_at)'),
  db.prepare('CREATE INDEX IF NOT EXISTS ee_leads_created ON ee_referral_leads(created_at)'),
  db.prepare('CREATE INDEX IF NOT EXISTS ee_intents_created ON ee_contact_intents(created_at)')]);
- const cutoff=new Date(Date.now()-90*86400000).toISOString(),expired=JSON.stringify({analytics_status:'retention_expired'});
- await db.batch([db.prepare('DELETE FROM ee_contact_intents WHERE created_at<? AND reference NOT IN (SELECT reference FROM ee_referral_leads)').bind(cutoff),db.prepare('UPDATE ee_contact_intents SET attribution_json=? WHERE created_at<? AND attribution_json<>?').bind(expired,cutoff,expired),db.prepare("UPDATE ee_referral_leads SET data_json=json_set(data_json,'$.attribution',json(?)),revision=revision+1 WHERE created_at<? AND json_extract(data_json,'$.attribution.analytics_status') IS NOT 'retention_expired'").bind(expired,cutoff)]);
+
 }
 export async function saveIntent(db,p){if(!REF.test(p.reference||''))throw Error('Invalid reference.');const c=context(p),a=attribution(p);await db.prepare('INSERT OR IGNORE INTO ee_contact_intents VALUES (?,?,?,?)').bind(p.reference,now(),JSON.stringify(c),JSON.stringify(a)).run();return p.reference;}
 export async function intent(db,reference){if(!REF.test(reference||''))return null;const r=await db.prepare('SELECT * FROM ee_contact_intents WHERE reference=?').bind(reference).first();return r?{reference:r.reference,created_at:r.created_at,context:JSON.parse(r.context_json),attribution:JSON.parse(r.attribution_json)}:null;}
