@@ -32,12 +32,17 @@
       :toucans
       ?"Our Quest for Five Toucans takes us into Mindo’s cloud forest to listen, watch the canopy and look for toucans. This guest review gives a sense of how much can happen in a morning when you take the time to look."
       :"A guest shared their experience of "+name+" in Mindo, Ecuador. Swipe through for a glimpse of the outing, and see what caught their attention. Each visit has its own moments, shaped by what’s active that day and what you notice along the way.";
-    var base="#MindoBirdWatching #MindoEcuador", tags=night?" #MindoNightWalk #CloudForest #EcuadorWildlife":toucans?" #BirdingEcuador #Toucans #CloudForest":" #CloudForest #EcuadorWildlife";
+    if(copyWordCount(opening)+copyWordCount(context)>105){
+      context="Swipe through for a guest’s view of a guided outing in Mindo.";
+    }
+    var base="#MindoBirdWatching #MindoEcuador";
+    var topic=night?"#MindoNightWalk":toucans?"#BirdingEcuador":"#MindoTours";
+    var instagramExtras=toucans?"#Toucans #CloudForest":"#CloudForest #EcuadorWildlife";
     var path=night?"/activities/night-walk/":toucans?"/tours/quest-five-toucans-guide/":"/tours/";
     var story=opening+"\n\n"+context;
-    return {caption:story+"\n\nSee tour details at the link in our bio.",instagram_hashtags:base+tags,
-      facebook_caption:story+"\n\nTour details: https://mindobirdwatching.com"+path,facebook_hashtags:base+tags.split(" ").slice(0,2).join(" "),
-      reddit_caption:story,reddit_hashtags:""};
+    return {caption:story+"\n\nSee what the tour includes and how to join at the link in our bio.",instagram_hashtags:base+" "+topic+" "+instagramExtras,
+      facebook_caption:story+"\n\nFind out what the tour includes and plan your visit at https://mindobirdwatching.com"+path,facebook_hashtags:base+" "+topic,
+      reddit_caption:story,reddit_hashtags:"#MindoEcuador #CloudForest "+topic};
   }
   function guestReviewDraft(row){
     // Leave saved edits and approved or published captions as they are.
