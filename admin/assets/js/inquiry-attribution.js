@@ -54,10 +54,19 @@ function websitePage(value){
   return host+(url.pathname.replace(/\/+$/,'')||'')+'/';
  }catch{return '';}
 }
+function contactPage(record){
+ const exactPage=websitePage(record.source_page)||websitePage(reported(record).page);
+ if(exactPage)return exactPage;
+ const sourceTab=clean(record.source_tab).toLowerCase();
+ if(!/^\d+$/.test(clean(record.source_row)))return 'Unknown';
+ if(sourceTab==='book_tour')return 'Book a Tour form (exact URL unavailable)';
+ if(sourceTab==='contacts')return 'Contact form (exact URL unavailable)';
+ return 'Unknown';
+}
 function outcomesByPage(records){
  const [landing,contact]=countOutcomes(records,[
   record=>websitePage(record.first_touch_landing_page)||'Unknown',
-  record=>websitePage(record.source_page)||websitePage(reported(record).page)||'Unknown'
+  contactPage
  ],false);
  return {landing,contact};
 }

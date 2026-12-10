@@ -35,15 +35,17 @@ test('page report uses separate landing and contact evidence and counts each inq
     {status:'new',first_touch_landing_page:'https://example.com/',source_page:'invalid'},
     {status:'booked',last_touch_campaign:'internal-booking-router-verification'},
     {status:'booked',is_archived:'Yes'},
+    {status:'quoted',source_tab:'book_tour',source_row:'22'},
     {status:'duplicate'}
   ]);
   assert.deepEqual(JSON.parse(JSON.stringify(report)),{
     landing:[
       {source:'mindobirdwatching.com/birding/',inquiries:2,quotes:2,bookings:1},
-      {source:'Unknown',inquiries:1,quotes:0,bookings:0}
+      {source:'Unknown',inquiries:2,quotes:1,bookings:0}
     ],
     contact:[
       {source:'mindobirdwatching.com/book-tour/',inquiries:1,quotes:1,bookings:1},
+      {source:'Book a Tour form (exact URL unavailable)',inquiries:1,quotes:1,bookings:0},
       {source:'mindobirdwatching.com/tours/mindo-hummingbird-tour/',inquiries:1,quotes:1,bookings:0},
       {source:'Unknown',inquiries:1,quotes:0,bookings:0}
     ]

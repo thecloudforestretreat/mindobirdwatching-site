@@ -23,6 +23,18 @@ export function setBookingReference(body) {
   return reference;
 }
 
+function bookingFormPage(request, submittedPage) {
+  for (const value of [request.headers.get("referer"), submittedPage]) {
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || url.hostname.replace(/^www\./, "") !== "mindobirdwatching.com") continue;
+      const path = url.pathname.replace(/\/+$/, "") + "/";
+      if (["/book-tour/", "/es/reservar-tour/", "/mindo-cloud-forest-tours/", "/es/tours-bosque-nublado-mindo/"].includes(path)) return "https://mindobirdwatching.com" + path;
+    } catch (_) { /* The submission can proceed without a page URL. */ }
+  }
+  return "";
+}
+
 export async function onRequestPost({ request, env }) {
   const gasUrl = env.GAS_WEB_APP_URL || env.GAS_BOOK_TOUR_URL;
   const turnstileSecret = env.TURNSTILE_SECRET_KEY;
@@ -209,6 +221,10 @@ export async function onRequestPost({ request, env }) {
       body.append(k, v.toString());
     }
     Object.entries(canonical).forEach(([key, value]) => body.set(key, value));
+
+    const sourcePage = bookingFormPage(request, body.get("source_page"));
+    if (sourcePage) body.set("source_page", sourcePage);
+    else body.delete("source_page");
 
     const reference = setBookingReference(body);
 

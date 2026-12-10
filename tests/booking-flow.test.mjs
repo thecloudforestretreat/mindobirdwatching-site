@@ -5,10 +5,10 @@ import test from 'node:test';
 const read = p => fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const booking = await import('../functions/api/book-tour/index.js');
 const contact = await import('../functions/api/contact/index.js');
-async function submit(handler, fields, verify=true, json=false) {
+async function submit(handler, fields, verify=true, json=false, referer="") {
   const original=globalThis.fetch;let forwarded=null,calls=0;
   globalThis.fetch=async(url,options)=>{calls++;if(String(url).includes('/siteverify'))return Response.json({success:verify});assert.equal(url,'https://upstream.invalid');forwarded=new URLSearchParams(options.body);return Response.json({ok:true});};
-  try {const response=await handler({request:new Request('https://site.invalid/api/test',{method:'POST',headers:json?{accept:'application/json'}:{},body:new URLSearchParams({'cf-turnstile-response':'test-token',...fields})}),env:{GAS_WEB_APP_URL:'https://upstream.invalid',GAS_CONTACT_URL:'https://upstream.invalid',TURNSTILE_SECRET_KEY:'test-only',CF_SHARED_SECRET:'test-only'}});return {html:await response.text(),forwarded,calls};}finally{globalThis.fetch=original;}
+  try {const response=await handler({request:new Request('https://site.invalid/api/test',{method:'POST',headers:{...(json?{accept:'application/json'}:{}), ...(referer?{referer}:{})},body:new URLSearchParams({'cf-turnstile-response':'test-token',...fields})}),env:{GAS_WEB_APP_URL:'https://upstream.invalid',GAS_CONTACT_URL:'https://upstream.invalid',TURNSTILE_SECRET_KEY:'test-only',CF_SHARED_SECRET:'test-only'}});return {html:await response.text(),forwarded,calls};}finally{globalThis.fetch=original;}
 }
 test('English, Spanish and legacy format choices retain their meaning upstream',async()=>{
  for(const [label,expected] of [['Private Tour','private_only'],['Join a Small Group','open_to_group'],['Either Private or Small Group','open_to_group'],['Tour Privado','private_only'],['Unirse a un Grupo Pequeño','open_to_group'],['Privado o Grupo Pequeño','open_to_group']]){
@@ -140,4 +140,19 @@ test('Book a Tour CRM mapping retains the guest answer as self-reported evidence
  assert.equal(row.contactIntentId,'ci_o_test');
  assert.equal('utmSource' in row,false);
  }
+});
+
+test('booking preserves the exact form page without attaching URL tracking data',async()=>{
+ const result=await submit(booking.onRequestPost,{
+   consent_status:'rejected',source_page:'https://mindobirdwatching.com/book-tour/?guest=private',
+   first_touch_landing_page:'https://mindobirdwatching.com/birding/'
+ },true,true,'https://mindobirdwatching.com/es/reservar-tour/?utm_source=qa#form');
+ assert.equal(result.forwarded.get('source_page'),'https://mindobirdwatching.com/es/reservar-tour/');
+ assert.equal(result.forwarded.has('first_touch_landing_page'),false);
+ const embedded=await submit(booking.onRequestPost,{
+   source_page:'https://mindobirdwatching.com/mindo-cloud-forest-tours/#form'
+ });
+ assert.equal(embedded.forwarded.get('source_page'),'https://mindobirdwatching.com/mindo-cloud-forest-tours/');
+ const invalid=await submit(booking.onRequestPost,{source_page:'https://example.com/book-tour/'});
+ assert.equal(invalid.forwarded.has('source_page'),false);
 });

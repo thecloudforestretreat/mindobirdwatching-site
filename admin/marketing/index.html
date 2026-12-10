@@ -347,7 +347,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       </details>
     </div>
   </main>
-  <script src="/assets/js/inquiry-attribution.js?v=20261210-pages-2"></script>
+  <script src="/assets/js/inquiry-attribution.js?v=20261210-pages-3"></script>
   <script>
     (function(){"use strict";
       const API="https://n8n.mindobirdwatching.com/webhook/mbw-crm-admin-api",META_API="https://n8n.mindobirdwatching.com/webhook/mbw-meta-ads-insights",ATTRIBUTION_HEALTH_API="/api/attribution/client-error",FIRST_PARTY_API="/api/attribution/report",ATTRIBUTION_CUTOVER_DATE="2026-11-16",CURRENT_UTM_CAMPAIGN="mbw_us_birding_dec_2026",CURRENT_META_CAMPAIGN_ID="120252528889810201",CURRENT_META_CAMPAIGN_NAME="MBW | US Holiday Birding Inquiries | Dec 2026"; const $=id=>document.getElementById(id); let records=[],metaRows=[],metaPayload={},crmRefreshedAt="",firstPartyData=null,websiteMatchesReady=false,marketingReady=false;
@@ -600,8 +600,10 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
           ["Contact page","The page associated with the inquiry or supplied in the guest’s message.",contact]
         ].map(([title,hint,data])=>{
           const total=data.reduce((sum,row)=>sum+row.inquiries,0);
-          const known=total-(data.find(row=>row.source==="Unknown")?.inquiries||0);
-          return `<h3>${title}</h3><p class="hint">${hint} Known page for ${integer(known)} of ${integer(total)} inquiries (${percent(known,total)}).</p>
+          const known=data.filter(row=>row.source!=="Unknown"&&!row.source.endsWith("(exact URL unavailable)")).reduce((sum,row)=>sum+row.inquiries,0);
+          const formOnly=data.filter(row=>row.source.endsWith("(exact URL unavailable)")).reduce((sum,row)=>sum+row.inquiries,0);
+          const coverageNote=formOnly ? " Form identified for "+integer(formOnly)+" more." : "";
+          return `<h3>${title}</h3><p class="hint">${hint} Known page for ${integer(known)} of ${integer(total)} inquiries (${percent(known,total)}).${coverageNote}</p>
           <div class="tableWrap"><table class="table"><thead><tr><th scope="col">Page</th><th scope="col">Inquiries</th><th scope="col">Quotes</th><th scope="col">Bookings</th><th scope="col">Inquiry to booking</th></tr></thead><tbody>
           ${data.map(row=>`<tr><td>${esc(row.source)}</td><td>${integer(row.inquiries)}</td><td>${integer(row.quotes)}</td><td>${integer(row.bookings)}</td><td>${percent(row.bookings,row.inquiries)}</td></tr>`).join("")||'<tr><td colspan="5">No CRM inquiries match this period.</td></tr>'}
           </tbody></table></div>`;
