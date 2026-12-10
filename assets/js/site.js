@@ -336,6 +336,40 @@
     } catch (error) { return !tagged; }
   }
 
+  // Keep Meta delivery independent of the legacy GTM container's GA4 tags.
+  var metaPixelInitialized = false;
+
+  function syncMetaPixel() {
+    if (!analyticsAllowed()) {
+      if (metaPixelInitialized) window.fbq("consent", "revoke");
+      return;
+    }
+    if (metaPixelInitialized) {
+      window.fbq("consent", "grant");
+      return;
+    }
+
+    if (!window.fbq) {
+      var pixel = window.fbq = function () {
+        if (pixel.callMethod) pixel.callMethod.apply(pixel, arguments);
+        else pixel.queue.push(arguments);
+      };
+      window._fbq = window._fbq || pixel;
+      pixel.push = pixel;
+      pixel.loaded = true;
+      pixel.version = "2.0";
+      pixel.queue = [];
+      var script = document.createElement("script");
+      script.async = true;
+      script.src = "https://connect.facebook.net/en_US/fbevents.js";
+      (document.head || document.documentElement).appendChild(script);
+    }
+    metaPixelInitialized = true;
+    window.fbq("consent", "grant");
+    window.fbq("init", "1403765671468161");
+    window.fbq("trackSingle", "1403765671468161", "PageView");
+  }
+
   function getPageContext() {
     var path = window.location.pathname || "/";
     return {
@@ -395,6 +429,9 @@
     if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
     if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
+    if (name === "form_submit_success" && data.form_name === "tour_request_form") {
+      if (metaPixelInitialized) window.fbq("trackSingle", "1403765671468161", "Lead");
+    }
     gaCommand("event", name, safe);
   }
 
@@ -417,6 +454,9 @@
     }
     else if (window.__mbwGa4Configured) gaCommand("consent", "update", { analytics_storage: "denied" });
   });
+
+  document.addEventListener("mbw:consent-update", syncMetaPixel);
+  syncMetaPixel();
 
   // Record the visible page when a visitor returns after an idle interval.
   // No timer creates page views; only a real return or interaction does.
