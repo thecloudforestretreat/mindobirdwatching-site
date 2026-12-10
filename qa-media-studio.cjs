@@ -13,7 +13,7 @@ assert(script.includes('matches(".detailPreview video")'), "Video load failures 
 assert(script.includes("The original preview file is no longer available."), "Records without any fallback must explain the missing preview");
 assert(page.includes("media-studio-v36.css"), "Media Studio CSS cache key must be current");
 assert(page.includes("media-analytics.js?v=7"), "Media analytics cache key must be current");
-assert(page.includes("media-assurance.js?v=2"), "Shared publishing assurance cache key must be current");
+assert(page.includes("media-assurance.js?v=3"), "Shared publishing assurance cache key must be current");
 assert(page.includes("media-studio-v49.js?v=guest-review-calendar-titles"), "Media Studio JS cache key must be current");
 assert(page.includes('aria-hidden="true">⭐️</b> Guest Review') && script.includes('item.guestReview?"⭐️"') && script.includes("⭐️ Guest Review"), "Guest Review markers must request color emoji presentation");
 assert(script.includes("function publishingAssurance(row,type)"), "Reels and carousels must use one assurance evaluator");

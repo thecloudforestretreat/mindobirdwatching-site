@@ -45,4 +45,32 @@ assert.equal(publishReady, true, 'approved human copy must be publishable');
 assert.equal(!publishReady, false, 'approved human copy must not be sent to preview/testing');
 assert.equal(!Object.values(target).slice(4, 12).every(Boolean) || (!publishReady && !target.ai_model.includes('en-US v10')), false, 'approved complete copy must not regenerate');
 
+const classify = new Function('$input', 'DateTime', node('Classify Carousel').parameters.jsCode);
+const passedTime = {
+  fromFormat: () => ({ isValid: true, toMillis: () => 1 }),
+  now: () => ({ setZone: () => ({ toMillis: () => 2 }) })
+};
+const dueReview = {
+  ...target,
+  carousel_id: 'CAR-GUEST-GBP-123',
+  source: 'guest_review:GBP-123',
+  status: 'Scheduled',
+  input_status: 'VERIFIED',
+  scheduled_date: '12/10/2026',
+  scheduled_time: '5:10 PM',
+  image_1_url: 'https://example.com/1.jpg',
+  image_2_url: 'https://example.com/2.jpg',
+  image_3_url: 'https://example.com/3.jpg'
+};
+const classifyRow = (row) => classify({ all: () => [{ json: row }] }, passedTime)[0].json;
+assert.equal(classifyRow(dueReview)._process, true);
+assert.equal(classifyRow(dueReview)._validation_error, '');
+assert.equal(classifyRow(dueReview)._needs_generation, false);
+assert.equal(classifyRow({ ...dueReview, input_status: 'DRAFT' })._process, false);
+assert.equal(classifyRow({ ...dueReview, image_3_url: dueReview.image_1_url })._process, false);
+const standard = { ...dueReview, carousel_id: 'CAR-standard', source: 'admin_carousel_studio' };
+assert.equal(classifyRow(standard)._process, false);
+assert.equal(classifyRow(standard)._validation_error, 'Missing featured_birds');
+assert.equal(classifyRow({ ...standard, featured_birds: 'Toucan' })._process, true);
+
 console.log('carousel publish guard QA passed');

@@ -4,7 +4,7 @@ const assurance=require('../admin/assets/js/media-assurance.js');
 
 const now={date:'2026-11-24',time:'09:00'};
 const reel={scheduled_date:'2026-11-24',scheduled_time:'09:30',video_url:'https://media.example/reel.mp4',approval_status:'APPROVED',copy_review_status:'FINAL',quality_score:96,post_to_instagram:true,post_to_facebook:true,post_on_youtube:true,instagram_caption_final:'A factual caption',youtube_title:'A title',youtube_description:'A factual description'};
-const carousel={scheduled_date:'2026-11-24',scheduled_time:'09:30',approval_status:'APPROVED',copy_review_status:'PASS',quality_score:96,post_to_instagram:true,post_to_facebook:true,carousel_title:'Three views',caption:'Instagram caption',instagram_hashtags:'#one #two',facebook_caption:'Facebook caption',facebook_hashtags:'#one #two',image_1_url:'https://media.example/1.jpg',image_2_url:'https://media.example/2.jpg'};
+const carousel={scheduled_date:'2026-11-24',scheduled_time:'09:30',approval_status:'APPROVED',copy_review_status:'PASS',quality_score:96,post_to_instagram:true,post_to_facebook:true,carousel_title:'Three views',featured_birds:'Toucan',input_status:'VERIFIED',caption:'Instagram caption',instagram_hashtags:'#one #two',facebook_caption:'Facebook caption',facebook_hashtags:'#one #two',image_1_url:'https://media.example/1.jpg',image_2_url:'https://media.example/2.jpg'};
 
 test('reel and carousel share the 60-minute readiness window',()=>{
   const r=assurance.evaluate(reel,'reel',{now});
@@ -69,4 +69,12 @@ test('unsupported reel media is blocked before publishing',()=>{
   const result=assurance.evaluate({...reel,video_url:'https://media.example/reel.jpg'},'reel',{now});
   assert.equal(result.ready,false);
   assert.equal(result.checks.find(check=>check.key==='media').ok,false);
+});
+
+test('Guest Reviews pass without featured birds and standard carousels still require a subject',()=>{
+  const base={...carousel,featured_birds:''};
+  assert.equal(assurance.evaluate(base,'carousel',{now}).ready,false);
+  const guest={...base,source:'guest_review:GBP-123'};
+  assert.equal(assurance.evaluate(guest,'carousel',{now}).ready,true);
+  assert.equal(assurance.evaluate({...guest,input_status:'DRAFT'},'carousel',{now}).ready,false);
 });
