@@ -58,7 +58,7 @@ export function refreshCarouselSheetMappings(original) {
   for(const target of workflow.nodes){
     if(target.type!=="n8n-nodes-base.googleSheets"||!target.parameters.columns?.schema)continue;
     if(target.parameters.sheetName?.value==="ai_carousels")alignMapper(target,carouselHeaders);
-    if(target.name===publishTracker)alignMapper(target,trackerHeaders);
+    if(target.parameters.sheetName?.value===trackerTab)alignMapper(target,trackerHeaders);
   }
   return workflow;
 }
@@ -223,10 +223,106 @@ return [{json:{
   return refreshCarouselSheetMappings(workflow);
 }
 
+export function guestTrackerUpdates(carousels, trackerRows) {
+  const clean = value => String(value ?? '').trim();
+  const enabled = value => ['true','1','yes','on'].includes(clean(value).toLowerCase());
+  const prefix = 'guest_review:';
+  const carouselById = new Map();
+  const duplicateIds = new Set();
+  for (const row of carousels) {
+    const source = clean(row.source);
+    if (!source.startsWith(prefix)) continue;
+    const id = source.slice(prefix.length);
+    if (!/^[A-Za-z0-9_-]{5,110}$/.test(id)) continue;
+    if (carouselById.has(id)) duplicateIds.add(id);
+    carouselById.set(id,row);
+  }
+  const trackerIds = new Set();
+  for (const row of trackerRows) {
+    const id = clean(row['Review ID']);
+    if (trackerIds.has(id)) duplicateIds.add(id);
+    trackerIds.add(id);
+  }
+  const updates = {stages:[],posted:[]};
+  for (const tracked of trackerRows) {
+    const id = clean(tracked['Review ID']);
+    const row = carouselById.get(id);
+    if (!row || duplicateIds.has(id)) continue;
+    const status = clean(row.status).toLowerCase();
+    const instagram = enabled(row.post_to_instagram);
+    const facebook = enabled(row.post_to_facebook);
+    const complete = (instagram || facebook)
+      && (!instagram || Boolean(clean(row.instagram_post_id || row.instagram_permalink)))
+      && (!facebook || Boolean(clean(row.facebook_post_id || row.facebook_permalink)));
+    if (complete && status === 'published') {
+      const next = {
+        'Review ID':id,
+        Status:'Posted',
+        'Posted on':clean(tracked['Posted on']) || [row.instagram_published_date,row.facebook_published_date].map(clean).filter(Boolean).sort()[0] || '',
+        'Instagram link':clean(row.instagram_permalink) || clean(tracked['Instagram link']),
+        'Facebook link':clean(row.facebook_permalink) || clean(tracked['Facebook link'])
+          || (clean(row.facebook_post_id) ? 'https://www.facebook.com/'+clean(row.facebook_post_id) : ''),
+      };
+      if (Object.entries(next).some(([field,value])=>clean(tracked[field])!==value)) updates.posted.push(next);
+    } else if (clean(tracked.Status).toLowerCase() !== 'posted') {
+      const scheduled = clean(row.approval_status).toUpperCase() === 'APPROVED'
+        && Boolean(clean(row.scheduled_date) && clean(row.scheduled_time));
+      const stage = scheduled ? 'Scheduled' : 'Drafted';
+      if (clean(tracked.Status) !== stage) updates.stages.push({'Review ID':id,Status:stage});
+    }
+  }
+  return updates;
+}
+
+export function addGuestTrackerReconciliation(original) {
+  if (original.id !== 'amJSB6Fws5BQozYM') throw new Error('Expected the live carousel publisher export.');
+  const workflow = structuredClone(original);
+  const load = node(workflow,'[CORE] Load ai_carousels');
+  const existing = node(workflow,publishTracker);
+  const scheduled = '[CORE] Scheduled Trigger';
+  node(workflow,scheduled);
+  const gate = '[GUEST] Collect Reviews for Reconciliation';
+  const sheet = '[GUEST] Read Current Tracker for Reconciliation';
+  const planStage = '[GUEST] Plan Tracker Stage Updates';
+  const planPosted = '[GUEST] Plan Missing Publication Updates';
+  const updateStage = '[GUEST] Update Tracker Stages';
+  const updatePosted = '[GUEST] Repair Posted Tracker Rows';
+  if (workflow.nodes.some(target=>target.name===gate)) throw new Error('Tracker reconciliation is already installed.');
+  const [x,y] = load.position;
+  add(workflow,gate,'code',2,[x+240,y+560],{jsCode:
+    "if (!$("+JSON.stringify(scheduled)+").isExecuted) return [];\n"+
+    "const carousels=$input.all().map(item=>item.json).filter(row=>String(row.source||'').startsWith('guest_review:'));\n"+
+    "return carousels.length?[{json:{carousels}}]:[];"
+  });
+  const {documentId,sheetName}=existing.parameters;
+  add(workflow,sheet,'googleSheets',existing.typeVersion,[x+480,y+560],{documentId,sheetName,options:{}},{
+    credentials:structuredClone(existing.credentials),retryOnFail:true,maxTries:3,waitBetweenTries:1500,onError:'continueErrorOutput'
+  });
+  for (const [planner,writer,key,fields,dy] of [
+    [planStage,updateStage,'stages',['Review ID','Status'],0],
+    [planPosted,updatePosted,'posted',['Review ID','Status','Posted on','Instagram link','Facebook link'],200],
+  ]) {
+    add(workflow,planner,'code',2,[x+720,y+560+dy],{jsCode:
+      'const reconcile='+guestTrackerUpdates.toString()+';\n'+
+      'return reconcile($('+JSON.stringify(gate)+').first().json.carousels,$input.all().map(item=>item.json)).'+key+'.map(json=>({json}));'
+    });
+    const parameters=structuredClone(existing.parameters);
+    parameters.columns.value=Object.fromEntries(fields.map(field=>[field,parameters.columns.value[field]]));
+    add(workflow,writer,'googleSheets',existing.typeVersion,[x+960,y+560+dy],parameters,{
+      credentials:structuredClone(existing.credentials),retryOnFail:true,maxTries:3,waitBetweenTries:1500,onError:'continueErrorOutput'
+    });
+    main(workflow,planner,[writer]);
+  }
+  workflow.connections[load.name].main[0].push({node:gate,type:'main',index:0});
+  main(workflow,gate,[sheet]);
+  main(workflow,sheet,[planStage,planPosted]);
+  return refreshCarouselSheetMappings(workflow);
+}
+
 if (process.argv[1]?.endsWith("/guest-review-carousels.mjs")) {
   const [kind,input,output,tracker,tokenPath] = process.argv.slice(2);
   const original = JSON.parse(readFileSync(input,"utf8"));
-  const result = kind==="refresh" ? refreshCarouselSheetMappings(original) : kind==="gateway"
+  const result = kind==="reconcile" ? addGuestTrackerReconciliation(original) : kind==="refresh" ? refreshCarouselSheetMappings(original) : kind==="gateway"
     ? upgradeGateway(original,tracker,readFileSync(tokenPath,"utf8").trim())
     : upgradePublisher(original,tracker);
   writeFileSync(output,JSON.stringify(result,null,2)+"\n",{mode:0o600,flag:"wx"});
