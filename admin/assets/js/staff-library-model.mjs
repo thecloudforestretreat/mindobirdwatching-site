@@ -147,6 +147,18 @@ export function normalizeLibrary(payload) {
     .sort((a, b) => b.priority - a.priority || a.sortOrder - b.sortOrder || a.title.localeCompare(b.title, a.language));
 }
 
+const TUBING_BOOKING_KEYS = {
+  'en-0033': 'ACT011-L1', 'es-0034': 'ACT011-L1',
+  'en-0035': 'ACT011-L2', 'es-0036': 'ACT011-L2',
+  'en-0037': 'ACT011-L3', 'es-0038': 'ACT011-L3',
+};
+
+export function activityBookingCount(item, counts) {
+  if (item.category !== 'activities') return 0;
+  const code = item.productCode === 'ACT011' ? TUBING_BOOKING_KEYS[item.id] : item.productCode;
+  return Object.hasOwn(counts, code) ? counts[code] : 0;
+}
+
 export function matchesSearch(item, query) {
   const words = searchText(query).split(/\s+/).filter(Boolean);
   const haystack = searchText([item.title, item.subject, item.topic, item.subtopic, item.price, item.short,

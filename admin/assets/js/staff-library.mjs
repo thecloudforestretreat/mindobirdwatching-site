@@ -1,4 +1,4 @@
-import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-standardized';
+import {activityBookingCount, buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-most-booked';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
@@ -10,6 +10,8 @@ const byId = id => document.getElementById(id);
 const ui = {
   search: byId('staffSearch'), category: byId('staffCategory'), language: byId('staffLanguage'),
   items: byId('staffItems'), resultsState: byId('staffResultsState'),
+  sort: byId('staffSort'), bookingMeta: byId('staffBookingMeta'),
+  bookingStatus: byId('staffBookingStatus'), bookingRetry: byId('staffBookingRetry'),
   retry: byId('staffRetry'), desktopDraft: byId('staffDesktopDraft'), composer: byId('staffComposer'),
   draftDialog: byId('staffDraftDialog'), details: byId('staffDetails'), detailsBody: byId('staffDetailBody'),
   guest: byId('staffGuestName'), subject: byId('staffSubject'), body: byId('staffPreview'),
@@ -24,6 +26,12 @@ const EN = {
   language: 'Reply language', view: 'Results view', list: 'List', cards: 'Cards',
   channel: 'Format', length: 'Length', whatsapp: 'WhatsApp', email: 'Email', short: 'Short', detailed: 'Detailed',
   recent: 'Recently used', clearRecent: 'Clear history', results: 'Library results',
+  sort: 'Sort', libraryOrder: 'Library order', mostBooked: 'Most booked',
+  bookingLoading: 'Loading confirmed activity bookings…',
+  bookingError: 'Booking counts are unavailable. Showing library order.',
+  bookingEmpty: 'No confirmed activity bookings linked to this library in the last 90 days.',
+  bookingPeriod: dates => `Confirmed in CRM by activity date · ${dates}`,
+  bookings: n => `${n} ${n === 1 ? 'booking' : 'bookings'}`,
   loading: 'Loading library…', loadError: 'Couldn’t load the library.', retry: 'Try again',
   noResults: 'No matching items. Try a different search or category.',
   cached: 'Showing the saved library. Check rates and schedules before sharing.',
@@ -51,6 +59,12 @@ const ES = {
   language: 'Idioma de la respuesta', view: 'Vista de resultados', list: 'Lista', cards: 'Tarjetas',
   channel: 'Formato', length: 'Extensión', whatsapp: 'WhatsApp', email: 'Correo', short: 'Breve', detailed: 'Detallada',
   recent: 'Usados recientemente', clearRecent: 'Borrar historial', results: 'Resultados de la biblioteca',
+  sort: 'Orden', libraryOrder: 'Orden de la biblioteca', mostBooked: 'Más reservadas',
+  bookingLoading: 'Cargando las reservas confirmadas de actividades…',
+  bookingError: 'No se pudieron cargar las reservas. Se muestra el orden de la biblioteca.',
+  bookingEmpty: 'No hay reservas confirmadas vinculadas a actividades de esta biblioteca en los últimos 90 días.',
+  bookingPeriod: dates => `Reservas confirmadas en el CRM por fecha de actividad · ${dates}`,
+  bookings: n => `${n} ${n === 1 ? 'reserva' : 'reservas'}`,
   loading: 'Cargando la biblioteca…', loadError: 'No se pudo cargar la biblioteca.', retry: 'Reintentar',
   noResults: 'No hay coincidencias. Prueba otra búsqueda u otra categoría.',
   cached: 'Mostrando la biblioteca guardada. Verifica las tarifas y los horarios antes de compartir.',
@@ -98,6 +112,7 @@ const state = {
   channel: settings.channel === 'email' ? 'email' : 'whatsapp',
   length: (settings.length || olderDraft.length) === 'detailed' ? 'detailed' : 'short',
   items: [], category: '', query: '', selected: [], links: {}, detailsId: '',
+  sort: 'library', bookingData: null, bookingLoading: false,
   editedBody: null, editedSubject: null, loading: true, loadError: false, cached: false,
 };
 const text = () => state.language === 'es' ? ES : EN;
@@ -249,6 +264,20 @@ function renderResults() {
   const focusId = active?.closest('#staffItems [data-id]')?.dataset.id;
   const focusAction = active?.dataset.action;
   const items = languageItems().filter(item => (!state.category || item.category === state.category) && matchesSearch(item, state.query));
+  const showBookings = state.sort === 'booked';
+  const bookingCounts = showBookings ? state.bookingData?.counts : null;
+  const ranked = item => bookingCounts ? activityBookingCount(item, bookingCounts) : 0;
+  if (bookingCounts) items.sort((a, b) => ranked(b) - ranked(a));
+  ui.bookingMeta.hidden = !showBookings;
+  ui.bookingRetry.hidden = !showBookings || state.bookingLoading || Boolean(state.bookingData);
+  if (showBookings) {
+    const hasRankedActivity = languageItems().some(item => ranked(item) > 0);
+    const format = new Intl.DateTimeFormat(state.language, {dateStyle: 'medium', timeZone: 'UTC'});
+    ui.bookingStatus.textContent = state.bookingLoading ? label.bookingLoading
+      : !state.bookingData ? label.bookingError
+        : !hasRankedActivity ? label.bookingEmpty
+          : label.bookingPeriod(`${format.format(new Date(state.bookingData.from))} – ${format.format(new Date(state.bookingData.through))}`);
+  } else ui.bookingStatus.textContent = '';
   const status = state.loading ? label.loading : state.loadError ? label.loadError : !items.length ? label.noResults : state.cached ? label.cached : '';
   ui.resultsState.textContent = status;
   ui.resultsState.hidden = !status;
@@ -278,7 +307,7 @@ function renderResults() {
     return `<li class="staffItem" data-id="${escapeHtml(item.id)}" data-added="${added}">
       <div class="staffItemText">
         <div class="staffItemHeader">
-          <div><p class="staffKicker">${escapeHtml(kind)}</p><h3>${escapeHtml(item.title)}</h3></div>
+          <div><p class="staffKicker">${escapeHtml(kind)}${ranked(item) ? ` · <span class="staffBookingCount">${label.bookings(ranked(item))}</span>` : ''}</p><h3>${escapeHtml(item.title)}</h3></div>
           ${image}${mobileIcon}
         </div>
         ${rate || timing ? `<p class="staffFacts">
@@ -429,6 +458,29 @@ function changeLanguage(language) {
   if (missing) showToast(text().missingTranslations);
 }
 
+async function loadBookingCounts() {
+  if (state.bookingLoading) return;
+  state.bookingLoading = true;
+  renderResults();
+  try {
+    const response = await fetch('/api/admin/staff-activity-bookings', {cache: 'no-store', signal: AbortSignal.timeout(17000)});
+    if (!response.ok) throw new Error('Activity booking counts unavailable');
+    const data = await response.json();
+    const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      && Number.isFinite(Date.parse(value));
+    if (!isDay(data.from) || !isDay(data.through) || !data.counts || Array.isArray(data.counts)
+      || typeof data.counts !== 'object' || Object.values(data.counts).some(n => !Number.isSafeInteger(n) || n < 1)) {
+      throw new Error('Invalid activity booking counts');
+    }
+    state.bookingData = data;
+  } catch {
+    state.bookingData = null;
+  } finally {
+    state.bookingLoading = false;
+    renderResults();
+  }
+}
+
 async function requestLibrary(url) {
   const response = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(10000)});
   if (!response.ok) throw new Error('Staff content unavailable');
@@ -490,7 +542,20 @@ document.querySelector('.staffLibrary').addEventListener('error', event => {
   if (event.target instanceof HTMLImageElement && event.target.classList.contains('staffItemImage')) event.target.hidden = true;
 }, true);
 ui.search.addEventListener('input', () => { state.query = ui.search.value; renderResults(); });
-ui.category.addEventListener('change', () => { state.category = ui.category.value; renderResults(); });
+ui.category.addEventListener('change', () => {
+  state.category = ui.category.value;
+  if (state.category !== 'activities') ui.sort.value = state.sort = 'library';
+  renderResults();
+});
+ui.sort.addEventListener('change', () => {
+  state.sort = ui.sort.value;
+  if (state.sort === 'booked') {
+    ui.category.value = state.category = 'activities';
+    if (!state.bookingData) void loadBookingCounts();
+  }
+  renderResults();
+});
+ui.bookingRetry.addEventListener('click', loadBookingCounts);
 ui.language.addEventListener('change', () => changeLanguage(ui.language.value));
 
 document.querySelector('.staffLibrary').addEventListener('click', event => {

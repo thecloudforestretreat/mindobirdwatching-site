@@ -12,10 +12,10 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928">
-  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-reply">
+  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-most-booked">
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/crm-product-emojis.js?v=20261211"></script>
-  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-standardized"></script>
+  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-most-booked"></script>
 </head>
 <body data-admin-layout="staff" data-page-type="staff_info">
   <div data-admin-nav data-admin-page="staff"></div>
@@ -59,7 +59,17 @@
         <header class="staffSectionHeader">
           <h2 id="staffResultsHeading" data-label="results">Library results</h2>
           <span id="staffResultCount" class="staffCount" aria-live="polite" aria-atomic="true"></span>
+          <label class="staffSort"><span data-label="sort">Sort</span>
+            <select id="staffSort" aria-describedby="staffBookingStatus">
+              <option value="library" data-label="libraryOrder">Library order</option>
+              <option value="booked" data-label="mostBooked">Most booked</option>
+            </select>
+          </label>
         </header>
+        <div class="staffBookingMeta" id="staffBookingMeta" hidden>
+          <p id="staffBookingStatus" role="status"></p>
+          <button type="button" class="staffButton" id="staffBookingRetry" data-label="retry" hidden>Try again</button>
+        </div>
         <p class="staffState" id="staffResultsState" role="status" data-label="loading">Loading library…</p>
         <button type="button" class="staffButton staffRetry" id="staffRetry" hidden data-label="retry">Try again</button>
         <ul class="staffItems" id="staffItems" data-layout="list"></ul>
