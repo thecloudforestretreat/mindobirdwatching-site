@@ -205,3 +205,31 @@ for(const failure of [false,true])test(`real collector and WhatsApp handler inte
  if(failure)assert.match(r.contact_intent_id,/^ci_o_/);else {assert.ok(!r.contact_intent_id.startsWith('ci_o_'));assert.equal(r.contact_intent_id,h.calls.at(-1).body.contact_intent_id);}
  assert.ok(new URL(r.url).searchParams.get('text').includes(r.contact_intent_id));
 });
+
+test("isolated Contact campaign QA submits synthetic fields only after consent", () => {
+  const landingUrl = "https://mindobirdwatching.com/contact/?mbw_qa=1&utm_source=qa_contact&utm_medium=referral&utm_campaign=internal-booking-router-verification";
+  for (const gpc of [false, true]) {
+    const { calls, choose, listeners, storage } = loadAttribution({ landingUrl, gpc });
+    const fields = new Map();
+    const form = {
+      tagName: "FORM",
+      getAttribute: () => "/api/contact",
+      querySelector: selector => fields.get(selector.split('"')[3]),
+      appendChild: field => fields.set(field.name, field),
+    };
+    choose("accepted");
+    listeners.get("submit")({ target: form });
+    assert.equal(fields.get("consent_status").value, gpc ? "rejected" : "accepted");
+    assert.equal(fields.get("utm_campaign").value, gpc ? "" : "internal-booking-router-verification");
+    assert.match(fields.get("contact_intent_id").value, gpc ? /^$/ : /^ci_[a-z0-9]+$/);
+    assert.equal(fields.has("website_visitor_id"), false);
+    choose("rejected");
+    listeners.get("submit")({ target: form });
+    assert.equal(fields.get("consent_status").value, "rejected");
+    for (const name of ["utm_source", "utm_medium", "utm_campaign", "contact_intent_id"]) {
+      assert.equal(fields.get(name).value, "");
+    }
+    assert.equal(storage.has(attributionKey), false);
+    assert.deepEqual(calls, []);
+  }
+});

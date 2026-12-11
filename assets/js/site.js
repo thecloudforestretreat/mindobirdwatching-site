@@ -247,7 +247,7 @@
   }
 
   var script = document.createElement("script");
-  script.src = "/assets/js/mbw-attribution.js?v=20261208-delivery";
+  script.src = "/assets/js/mbw-attribution.js?v=20261211-contact-qa";
   script.async = true;
   script.setAttribute("data-mbw-attribution", "true");
   window.MBWAttributionReady = new Promise(function (resolve, reject) {

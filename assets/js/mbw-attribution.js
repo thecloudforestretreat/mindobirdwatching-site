@@ -103,7 +103,10 @@
   }
 
   function consentStatus() {
-    if (qaTraffic) return "unknown";
+    return qaTraffic ? "unknown" : privacyChoice();
+  }
+
+  function privacyChoice() {
     if (window.navigator && window.navigator.globalPrivacyControl === true) return "rejected";
     if (window.__mbwConsentStatus) return window.__mbwConsentStatus;
     // Some pages load this script before the banner initializes.
@@ -582,7 +585,7 @@
     return fields;
   }
 
-  function contactFormChannel(form) {
+  function contactFormPath(form) {
     var action = form.getAttribute("action") || "";
     var pathname;
     try {
@@ -590,17 +593,37 @@
     } catch (error) {
       return null;
     }
-    if (pathname === "/api/contact" || pathname === "/api/book-tour") return "email_form";
+    if (pathname === "/api/contact" || pathname === "/api/book-tour") return pathname;
     return null;
   }
 
   function handleContactFormSubmit(event) {
-    if (!activeState()) return;
+    if (!qaTraffic && !activeState()) return;
     var form = event.target;
     if (!form || form.tagName !== "FORM") return;
 
-    var channel = contactFormChannel(form);
-    if (!channel) return;
+    var formPath = contactFormPath(form);
+    if (!formPath) return;
+
+    // Send only synthetic campaign fields to CRM for this controlled test.
+    // QA traffic still skips visitor storage, contact intents, and analytics.
+    if (qaTraffic && formPath === "/api/contact") {
+      var params = new URLSearchParams(window.location.search || "");
+      var campaign = "internal-booking-router-verification";
+      if (params.get("mbw_qa") === "1" && params.get("utm_campaign") === campaign &&
+          params.get("utm_source") === "qa_contact" && params.get("utm_medium") === "referral") {
+        var accepted = privacyChoice() === "accepted";
+        setHiddenField(form, "consent_status", accepted ? "accepted" : "rejected");
+        setHiddenField(form, "contact_intent_id", accepted ? makeContactIntentId() : "");
+        setHiddenField(form, "utm_source", accepted ? "qa_contact" : "");
+        setHiddenField(form, "utm_medium", accepted ? "referral" : "");
+        setHiddenField(form, "utm_campaign", accepted ? campaign : "");
+        setHiddenField(form, "attribution_status", accepted ? "captured" : "");
+        setHiddenField(form, "attribution_quality", accepted ? "partial" : "");
+      }
+      return;
+    }
+    if (!activeState()) return;
 
     var contactIntentId = makeContactIntentId();
     var utm = currentUtm(state);
@@ -642,7 +665,7 @@
       contact_intent_id: contactIntentId,
       visitor_id: state.visitor_id,
       session_id: state.session_id,
-      channel: channel,
+      channel: "email_form",
       destination: action,
       message_key: null,
       tour_interest: null,
