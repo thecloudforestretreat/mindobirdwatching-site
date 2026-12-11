@@ -93,9 +93,10 @@ test('the Five Toucans short copy keeps the itinerary and price with verified in
   assert.equal(item.productCode, 'MBW006');
   assert.equal(buildGuestReply([item]).body, [
     '*Full Day Tour - Quest for Five Toucans & the Andean Cock-of-the-Rock*', '',
-    'Full Day (5 AM - 3 PM)', 'Price: $115/person minimum 2 guests',
+    'Full Day (5 AM - 3 PM)',
     'Cock-of-the-rock viewing at dawn and a search for five toucan species.',
-    'Included: Local birding guide, transportation from Mindo, reserve entrance fees, and use of binoculars.', '',
+    '-Price: $115/person minimum 2 guests',
+    '-Included: Local birding guide, transportation from Mindo, reserve entrance fees, and use of binoculars.', '',
     'What date and group size are you considering? Where would you like us to pick you up?',
     'https://mindobirdwatching.com/tours/quest-five-toucans-guide/',
   ].join('\n'));
@@ -112,7 +113,8 @@ test('bilingual tour reply keeps pickup localized and never adds it to admission
   const admission = items.find(item => item.id === 'es-0028');
   assert.equal(spanish.translationKey, items.find(item => item.id === 'en-0001').translationKey);
   const {body} = buildGuestReply([spanish, admission], {language: 'es'});
-  assert.match(body, /Incluye: Guía local/);
+  assert.match(body, /\n-Precio: \$115\/persona mínimo 2 personas\n-Incluye: Guía local/);
+  assert.match(buildGuestReply([spanish], {channel: 'email', language: 'es'}).body, /\nPrecio: \$115\/persona mínimo 2 personas\nIncluye: Guía local/);
   assert.equal(body.match(/¿Qué fecha y cuántas personas tienen en mente\?/g).length, 1);
   assert.equal(body.match(/les gustaría que los recojamos/g).length, 1);
   assert.doesNotMatch(buildGuestReply([admission], {language: 'es'}).body, /recojamos|Incluye:|\$10/);
@@ -124,8 +126,8 @@ test('inline inclusions and qualified prices keep their terms and move to their 
     copy_short: 'Nambillo Waterfall: $10.50 per person, minimum 2. Includes transport when coordinated with our team. Confirm timing.',
   }]});
   const {body} = buildGuestReply([item]);
-  assert.match(body, /Price: \$10\.50 per person, minimum 2\nConfirm timing\./);
-  assert.match(body, /Included: transport when coordinated with our team\./);
+  assert.match(body, /Confirm timing\.\n-Price: \$10\.50 per person, minimum 2/);
+  assert.match(body, /\n-Included: transport when coordinated with our team\./);
   assert.doesNotMatch(body, /pick you up/i);
 });
 

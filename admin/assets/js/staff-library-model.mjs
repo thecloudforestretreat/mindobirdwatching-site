@@ -189,6 +189,17 @@ function moveShortPrice(body, label) {
   return body;
 }
 
+function shortWhatsAppDetails(body, included) {
+  const description = [];
+  const prices = [];
+  for (const line of body.split('\n')) {
+    const price = plainText(line).trim().replace(/^-[ \t]*/, '');
+    if (/^(?:price|precio):[ \t]*\S/i.test(price)) prices.push(`-${price}`);
+    else description.push(line);
+  }
+  return [description.join('\n').trim(), ...prices, included ? `-${included}` : ''].filter(Boolean).join('\n');
+}
+
 function experienceParts(item, content, length, channel) {
   const en = item.language !== 'es';
   let lines = content.split('\n');
@@ -219,7 +230,9 @@ function experienceParts(item, content, length, channel) {
   const title = channel === 'whatsapp' ? `*${item.title}*` : item.title;
   const included = inclusions
     ? `${en ? 'Included' : 'Incluye'}: ${inclusions}${/[.!?]$/.test(inclusions) ? '' : '.'}` : '';
-  const details = [body, included].filter(Boolean).join(length === 'detailed' ? '\n\n' : '\n');
+  const details = length === 'short' && channel === 'whatsapp'
+    ? shortWhatsAppDetails(body, included)
+    : [body, included].filter(Boolean).join(length === 'detailed' ? '\n\n' : '\n');
   return {content: [title, details].filter(Boolean).join('\n\n'), askAvailability, pickup};
 }
 
