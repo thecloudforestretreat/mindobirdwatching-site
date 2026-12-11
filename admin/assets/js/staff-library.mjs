@@ -1,4 +1,4 @@
-import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs';
+import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-artwork';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
@@ -239,6 +239,10 @@ function renderRecent() {
     + (items.length ? `<div>${button(text().clearRecent, 'clear-recent')}</div>` : '');
 }
 
+function itemImage(item) {
+  return `<img class="staffItemImage" src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+}
+
 function renderResults() {
   const label = text();
   const active = document.activeElement;
@@ -260,8 +264,11 @@ function renderResults() {
     const summary = excerpt(shortLines.filter(line => excerpt(line) !== item.title && !/^\*?(?:price|precio):/i.test(line)).join('\n'));
     const timing = shortLines.find(line => line.length <= 85
       && /\b\d+(?:(?::\d{2})?\s*[ap]\.?m\b|(?:\s*[–-]\s*\d+)?\s+(?:hours?|horas?)\b)/i.test(line) && !/[$?]/.test(line));
+    // This series has a circular illustration on a square canvas.
+    const roundArtwork = item.category === 'activities'
+      && /\/assets\/images\/pages\/activities\/MBW-Activities-\d+[-_]/i.test(item.image);
     const image = state.view === 'cards' && item.image
-      ? `<img class="staffItemImage" src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
+      ? `<span class="staffCardMedia${roundArtwork ? ' staffCardMedia--artwork' : ''}">${itemImage(item)}</span>` : '';
     return `<li class="staffItem" data-id="${escapeHtml(item.id)}" data-added="${added}">
       <div class="staffItemText">
         <div class="staffItemHeader">
@@ -358,7 +365,7 @@ function renderDetails() {
     <h3>${label.guestPreview}</h3><p class="staffGuestPreview">${escapeHtml(preview)}</p>
     ${item.rateNeedsReview ? `<p class="staffNotice">${label.rateReview}</p>` : ''}
     <dl class="staffDetailFacts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    ${item.image ? `<section><h3>${label.image}</h3><img class="staffItemImage" src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${button(label.copyImage, 'image')}</section>` : ''}
+    ${item.image ? `<section><h3>${label.image}</h3><div class="staffImagePreview">${itemImage(item)}</div>${button(label.copyImage, 'image')}</section>` : ''}
     ${internal}`;
   renderFormatControl(ui.detailsBody.querySelector('[data-formats]'));
 }

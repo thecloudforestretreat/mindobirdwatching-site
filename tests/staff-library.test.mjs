@@ -75,3 +75,9 @@ test('comparing multiple picks keeps a repeated availability question only once'
   assert.match(body, /\$85 per person, minimum 2 guests/);
   assert.match(body, /\$115 per person, minimum 2 guests/);
 });
+
+test('the old macro activity image URL resolves to the existing circular artwork', () => {
+  const artwork = 'https://mindobirdwatching.com/assets/images/pages/activities/MBW-Activities-21-Insect-Macro-Wildlife';
+  const [item] = normalizeLibrary({items: [{...row, image_full_url: `${artwork}-green.png`}]});
+  assert.equal(item.image, `${artwork}.jpg`);
+});
