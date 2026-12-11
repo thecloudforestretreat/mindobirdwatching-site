@@ -12,10 +12,10 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928">
-  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-reply-preview">
+  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-group-total">
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/crm-product-emojis.js?v=20261211"></script>
-  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-reply-preview"></script>
+  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-group-total"></script>
 </head>
 <body data-admin-layout="staff" data-page-type="staff_info">
   <div data-admin-nav data-admin-page="staff"></div>
@@ -93,6 +93,7 @@
                 <button class="staffButton" type="button" id="copySubject" data-label="copySubject">Copy subject</button>
               </div>
             </div>
+            <div id="staffDraftQuote" hidden></div>
             <label><span data-label="preview">Edit reply</span><textarea id="staffPreview" rows="9"></textarea></label>
             <p id="staffDraftNotice" class="staffNotice" role="status" hidden></p>
             <section class="staffPreviewSection" id="staffDraftPreview" aria-labelledby="staffDraftPreviewHeading" hidden>
@@ -133,6 +134,26 @@
         </label>
       </div>
     </dialog>
+    <template id="staffQuoteTemplate">
+      <details class="staffQuote">
+        <summary data-label="groupTotal">Group total</summary>
+        <div class="staffQuoteBody">
+          <ul class="staffQuoteRates"></ul>
+          <div class="staffQuoteFields">
+            <label><span data-label="confirmedGuests">Confirmed guests</span>
+              <input type="text" inputmode="numeric" autocomplete="off" data-quote-field="guests">
+            </label>
+            <label data-quad-count><span data-label="confirmedQuads">Confirmed quads</span>
+              <input type="text" inputmode="numeric" autocomplete="off" data-quote-field="quads">
+            </label>
+          </div>
+          <label class="staffRateConfirm"><input type="checkbox" data-quote-field="confirmed">
+            <span data-label="confirmQuoteRate">I’ve confirmed the rate</span>
+          </label>
+          <ul class="staffQuoteResults" aria-live="polite" hidden></ul>
+        </div>
+      </details>
+    </template>
     <p class="staffToast" id="staffToast" role="status" aria-live="polite"></p>
     <noscript><p class="staffState">Enable JavaScript to use the Staff Info Library.</p></noscript>
   </main>

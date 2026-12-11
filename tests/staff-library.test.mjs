@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildGuestReply, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from '../admin/assets/js/staff-library-model.mjs';
+import {buildGuestReply, calculateGroupTotal, groupRateFor, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from '../admin/assets/js/staff-library-model.mjs';
 
 const row = {
   content_id: 'en-test', language: 'en', subject: 'Tours', title: 'Morning birdwatching',
@@ -211,4 +211,60 @@ test('the preview retains literal HTML, URLs, and unmatched markers in edited dr
   ]);
   assert.equal(parts.map(part => part.text).join(''),
     'A B\nItalic Old\nhttps://example.com/a_b_c\n<img src=x onerror=alert(1)>\n*Unfinished');
+});
+
+test('confirmed party totals use the stated per-person rate, preserve minimums, and skip the known group-size question', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, content_id: 'en-0001', cost: '$115/pers min 2',
+    copy_short: '*Morning birdwatching*\nFull Day (5 AM – 3 PM)\nDawn birding in Mindo.\nPrice: $115/person minimum 2 guests',
+  }]});
+  const rate = groupRateFor(item, 'short', 'whatsapp');
+  assert.equal(rate.cents, 11500);
+  assert.deepEqual(calculateGroupTotal(rate, {confirmed: true, guests: '1'}), {problem: 'minimum'});
+  assert.deepEqual(calculateGroupTotal(rate, {confirmed: true, guests: '2.5'}), {problem: 'guests'});
+  const without = buildGuestReply([item], {quote: {guests: '3'}});
+  assert.doesNotMatch(without.body, /Group total/);
+  assert.match(without.body, /What date and group size/);
+  const quote = {confirmed: true, guests: '3'};
+  const withTotal = buildGuestReply([item], {quote});
+  assert.match(withTotal.body, /\*Price:\* \$115\/person minimum 2 guests\n\*Group total:\* \$345 for 3 guests\n\*Included:\*/);
+  assert.match(withTotal.body, /\n\nWhat date are you considering\? Where would you like us to pick you up\?/);
+  assert.match(buildGuestReply([item], {channel:'email', quote}).body, /\n-Group total: \$345 for 3 guests/);
+});
+
+test('Spanish quad totals multiply confirmed vehicles, with capacity checked against the guest count', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, content_id: 'es-0020', language: 'es', subject: 'Actividades', title: 'Tour en Cuadrones', cost: '$30/cuadrón',
+    copy_short: 'Pueden ir hasta 2 personas en un cuadrón. Precio: $30/cuadrón.',
+  }]});
+  const rate = groupRateFor(item, 'short', 'whatsapp');
+  assert.deepEqual(rate, {cents:3000, unit:'quad', minGuests:1, maxGuests:null, seats:2});
+  const quote = {confirmed:true, guests:3};
+  assert.deepEqual(calculateGroupTotal(rate, quote), {problem:'quads'});
+  assert.deepEqual(calculateGroupTotal(rate, {...quote, quads:1}), {problem:'capacity'});
+  assert.match(buildGuestReply([item], {language:'es', quote:{...quote, quads:2}}).body,
+    /\*Precio:\* \$30\/cuadrón\n\*Total del grupo:\* \$60 para 2 cuadrones \(3 personas\)\n\n¿Qué fecha tienen en mente\?/);
+});
+
+test('the calculator withholds totals when checkout terms are variable or the catalog price differs', () => {
+  const base = {...row, content_id:'en-check', cost:'$10/person', copy_short:'Price: $10/person.'};
+  const [admission, mismatch, session, custom, variable] = [
+    {...base, content_id:'en-0027'}, {...base, cost:'$11/person'},
+    {...base, copy_short:'Price: $10/person/session.'}, {...base, original_id:'MBW007'},
+    {...base, cost:'Options $10/person or $20/person'},
+  ].map(raw => normalizeLibrary({items:[raw]})[0]);
+  for (const item of [admission, mismatch, session, custom, variable]) {
+    assert.equal(groupRateFor(item, 'short', 'whatsapp'), null);
+    assert.doesNotMatch(buildGuestReply([item], {quote:{confirmed:true, guests:3}}).body, /Group total/);
+  }
+});
+
+test('group quote math keeps cents exact and respects a documented maximum', () => {
+  const [item] = normalizeLibrary({items:[{
+    ...row, content_id:'en-0047', subject:'Activities', cost:'$25.50/person',
+    copy_short:'Current availability: maximum 3 horses. Price: $25.50/person.',
+  }]});
+  const rate = groupRateFor(item, 'short', 'whatsapp');
+  assert.equal(calculateGroupTotal(rate, {confirmed:true,guests:3}).totalCents,7650);
+  assert.deepEqual(calculateGroupTotal(rate, {confirmed:true,guests:4}),{problem:'maximum'});
 });
