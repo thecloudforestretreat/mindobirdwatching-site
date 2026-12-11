@@ -42,7 +42,7 @@ body[data-page-type="staff_info"] {
 }
 .staffHeader p { margin-top: 4px; color: var(--staff-muted); font-size: .92rem; }
 .staffToolbar { display: grid; gap: 10px; }
-.staffFilters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.staffFilters { display: grid; grid-template-columns: minmax(0, 3fr) minmax(150px, 1fr); gap: 8px; }
 .staffLibrary label { min-width: 0; display: grid; align-content: start; gap: 4px; font-size: .83rem; font-weight: 650; }
 .staffLibrary input:not([type="checkbox"]), .staffLibrary select, .staffLibrary textarea {
   width: 100%;
@@ -74,6 +74,7 @@ body[data-page-type="staff_info"] {
   border-radius: 9px;
   background: #fff;
   color: var(--staff-green);
+  white-space: normal;
   font: 680 .85rem/1.25 system-ui, sans-serif;
   text-align: center;
   cursor: pointer;
@@ -89,6 +90,65 @@ body[data-page-type="staff_info"] {
 .staffFormats { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: end; }
 .staffFormats > label { flex: 1 1 auto; }
 .staffFormats select { width: auto; }
+.staffLibrary [data-category="tours"] {
+  --staff-category-ink: #1d552d;
+  --staff-category-bg: #eaf4e6;
+  --staff-category-accent: #467a49;
+}
+.staffLibrary [data-category="activities"] {
+  --staff-category-ink: #0b5259;
+  --staff-category-bg: #e6f5f5;
+  --staff-category-accent: #397d84;
+}
+.staffLibrary [data-category="questions"] {
+  --staff-category-ink: #754508;
+  --staff-category-bg: #fff3d9;
+  --staff-category-accent: #a66010;
+}
+.staffLibrary [data-category="social"] {
+  --staff-category-ink: #633665;
+  --staff-category-bg: #f5ecf6;
+  --staff-category-accent: #8c568c;
+}
+.staffCategoryFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid var(--staff-border);
+}
+.staffCategoryFilter,
+.staffLibrary .staffCategoryFilters select {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--staff-border);
+  border-radius: 9px;
+  color: var(--staff-category-ink, var(--staff-muted));
+  font: 680 .85rem/1.25 system-ui, sans-serif;
+}
+.staffCategoryFilter {
+  appearance: none;
+  padding: 6px 13px;
+  white-space: normal;
+  background: var(--staff-category-bg, #fff);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.staffCategoryFilter:not(:disabled):hover,
+.staffCategoryFilter[aria-pressed="true"] {
+  border-color: var(--staff-category-accent, var(--staff-muted));
+}
+.staffCategoryFilter[aria-pressed="true"] {
+  background: var(--staff-category-ink, var(--staff-muted));
+  color: #fff;
+}
+.staffCategoryFilter:disabled { opacity: .6; cursor: default; }
+.staffLibrary .staffCategoryFilters select { width: auto; max-width: 100%; }
+.staffLibrary .staffCategoryFilters .staffCategorySelectActive {
+  border-color: var(--staff-muted);
+  background-color: #edf2eb;
+}
 .staffRecent { padding: 0 14px; margin-bottom: 10px; }
 .staffRecent summary { padding: 9px 0; min-height: 44px; cursor: pointer; font-size: .9rem; font-weight: 680; color: var(--staff-green); }
 .staffRecent #staffRecentItems { display: grid; gap: 6px; padding-bottom: 10px; }
@@ -145,7 +205,7 @@ body[data-page-type="staff_info"] {
   border: 1px solid var(--staff-border);
   border-radius: 12px;
 }
-.staffItem[data-added="true"] { border-color: #47925d; box-shadow: inset 3px 0 #47925d; }
+.staffItem[data-added="true"] { border-color: #47925d; box-shadow: inset 0 0 0 1px #47925d; }
 .staffItemText { min-width: 0; }
 .staffItemHeader { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
 .staffItemHeader > div { min-width: 0; }
@@ -168,7 +228,23 @@ body[data-page-type="staff_info"] {
 .staffCardMedia:has(img[hidden]), .staffImagePreview:has(img[hidden]) { display: none; }
 .staffCardMedia .staffItemImage { inline-size: 100%; block-size: 100%; min-inline-size: 0; min-block-size: 0; }
 .staffCardMedia--artwork .staffItemImage { border-radius: 50%; }
-.staffItem .staffKicker { margin-bottom: 3px; color: var(--staff-muted); font-size: .76rem; }
+.staffItem .staffKicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  margin-bottom: 4px;
+  color: var(--staff-muted);
+  font-size: .76rem;
+  overflow-wrap: anywhere;
+}
+.staffCategoryTag {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--staff-category-bg, #f0f3ef);
+  color: var(--staff-category-ink, var(--staff-muted));
+  font-weight: 700;
+}
 .staffItem .staffFacts {
   display: flex;
   flex-wrap: wrap;
@@ -255,6 +331,9 @@ body[data-page-type="staff_info"] {
 .staffComposerBody, .staffDialogBody { display: grid; gap: 11px; padding: 12px 14px; }
 .staffDraftItems { padding: 0; }
 .staffDraftRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: start; padding: 8px; border: 1px solid var(--staff-border); border-radius: 9px; background: #fff; }
+.staffItem[data-category], .staffDraftRow[data-category] {
+  border-inline-start: 4px solid var(--staff-category-accent);
+}
 .staffDraftRow strong { display: block; overflow-wrap: anywhere; }
 .staffLinkOptions, .staffDraftActions, .staffDetailActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .staffLinkOptions label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
@@ -446,8 +525,10 @@ body[data-page-type="staff_info"]:has(.staffDialog[open]) { overflow: hidden; }
   }
   .staffHeader h1 { font-size: 1.55rem; }
   .staffHeader p { display: none; }
-  .staffFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
-  .staffFilters label:first-child { grid-column: 1 / -1; }
+  .staffFilters { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: end; }
+  .staffCategoryFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+  .staffLibrary .staffCategoryFilters select { width: 100%; font-size: 1rem; }
+  .staffLibrary .staffCategoryFilters .staffCategorySelectActive { grid-column: 1 / -1; }
   .staffToolbarFooter {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);

@@ -12,10 +12,10 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928">
-  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-faq-social">
+  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-category-filters">
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/crm-product-emojis.js?v=20261211"></script>
-  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-faq-social"></script>
+  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-category-filters"></script>
 </head>
 <body data-admin-layout="staff" data-page-type="staff_info">
   <div data-admin-nav data-admin-page="staff"></div>
@@ -31,14 +31,19 @@
     <section class="staffSurface staffToolbar" aria-label="Library filters" data-aria="filters">
       <div class="staffFilters">
         <label><span data-label="search">Search</span>
-          <input id="staffSearch" type="search" placeholder="Tour, price, pickup, review…" autocomplete="off">
-        </label>
-        <label><span data-label="category">Category</span>
-          <select id="staffCategory"><option value="" data-label="all">All categories</option></select>
+          <input id="staffSearch" type="search" placeholder="Tour, price…" autocomplete="off">
         </label>
         <label><span data-label="language">Reply language</span>
           <select id="staffLanguage"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select>
         </label>
+      </div>
+      <div class="staffCategoryFilters" id="staffCategoryFilters" role="group" aria-label="Category" data-aria="category">
+        <button type="button" class="staffCategoryFilter" data-category="" aria-pressed="true">All</button>
+        <button type="button" class="staffCategoryFilter" data-category="tours" aria-pressed="false" disabled>Tours</button>
+        <button type="button" class="staffCategoryFilter" data-category="activities" aria-pressed="false" disabled>Activities</button>
+        <button type="button" class="staffCategoryFilter" data-category="questions" aria-pressed="false" disabled>FAQs</button>
+        <button type="button" class="staffCategoryFilter" data-category="social" aria-pressed="false" disabled>Social &amp; reviews</button>
+        <select id="staffCategory" aria-label="More categories" data-aria="moreCategories" hidden></select>
       </div>
       <div class="staffToolbarFooter">
         <div class="staffSegment" role="group" aria-label="Results view" data-aria="view">
