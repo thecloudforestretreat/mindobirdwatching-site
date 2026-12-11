@@ -1,0 +1,557 @@
+import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs';
+
+const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
+const FALLBACK_URL = '/assets/data/staff-content.json';
+const SETTINGS_KEY = 'mbwStaffLibrarySettings';
+const DRAFT_KEY = 'mbwStaffLibraryDrafts';
+const RECENT_KEY = 'mbwStaffRecent';
+const mobile = matchMedia('(max-width: 800px)');
+const byId = id => document.getElementById(id);
+const ui = {
+  search: byId('staffSearch'), category: byId('staffCategory'), language: byId('staffLanguage'),
+  items: byId('staffItems'), resultsState: byId('staffResultsState'),
+  retry: byId('staffRetry'), desktopDraft: byId('staffDesktopDraft'), composer: byId('staffComposer'),
+  draftDialog: byId('staffDraftDialog'), details: byId('staffDetails'), detailsBody: byId('staffDetailBody'),
+  guest: byId('staffGuestName'), subject: byId('staffSubject'), body: byId('staffPreview'),
+  notice: byId('staffDraftNotice'), openDraft: byId('openDraft'), toast: byId('staffToast'),
+  clipboard: byId('staffClipboard'), clipboardText: byId('staffClipboardText'),
+};
+
+const EN = {
+  title: 'Staff Info Library', intro: 'Find tour facts and quick answers to share with guests.',
+  copyBooking: 'Copy booking link', filters: 'Library filters', search: 'Search',
+  searchHint: 'Tour, price, pickup, review…', category: 'Category', all: 'All categories',
+  language: 'Reply language', view: 'Results view', list: 'List', cards: 'Cards',
+  channel: 'Format', length: 'Length', whatsapp: 'WhatsApp', email: 'Email', short: 'Short', detailed: 'Detailed',
+  recent: 'Recently used', clearRecent: 'Clear history', results: 'Library results',
+  loading: 'Loading library…', loadError: 'Couldn’t load the library.', retry: 'Try again',
+  noResults: 'No matching items. Try a different search or category.',
+  cached: 'Showing the saved library. Check rates and schedules before sharing.',
+  copyReply: 'Copy reply', details: 'Details', add: 'Add to draft', added: 'Added',
+  remove: 'Remove', draft: 'Reply draft', draftCount: 'Draft', back: 'Back to library',
+  emptyDraft: 'Add items to build a reply for a guest.', guest: 'Guest name (optional)',
+  emailSubject: 'Email subject', copySubject: 'Copy subject', preview: 'Edit reply',
+  copyWhatsApp: 'Copy WhatsApp reply', copyEmail: 'Copy email body', openWhatsApp: 'Open WhatsApp',
+  rebuild: 'Rebuild reply', clearDraft: 'Clear draft', close: 'Close',
+  manualCopy: 'Copy manually', clipboardHelp: 'Select the text and use your device’s Copy command.',
+  copied: 'Copied to clipboard', rate: 'Library rate', confirmRate: 'Confirm admission',
+  rateReview: 'Verify the rate before quoting it to a guest.', updated: 'Record updated',
+  page: 'Page', video: 'Video', image: 'Image', link: 'Link',
+  copyImage: 'Copy image link', staffNotes: 'Staff notes', guestPreview: 'Guest preview',
+  edited: 'Your edits are kept in this draft. Rebuild to use the current items and format.',
+  missingTranslations: 'Some selected items have no linked translation. Your original draft is still saved in its language.',
+  savedReply: 'Reply copied', count: n => `${n} ${n === 1 ? 'result' : 'results'}`,
+  categories: {tours: 'Tours', activities: 'Activities', questions: 'Questions', transportation: 'Transportation',
+    accommodation: 'Accommodation', social: 'Social & reviews', general: 'General'},
+};
+const ES = {
+  title: 'Biblioteca del equipo', intro: 'Encuentra datos de los tours y respuestas para compartir con los visitantes.',
+  copyBooking: 'Copiar enlace de reserva', filters: 'Filtros de la biblioteca', search: 'Buscar',
+  searchHint: 'Tour, precio, recogida, reseñas…', category: 'Categoría', all: 'Todas las categorías',
+  language: 'Idioma de la respuesta', view: 'Vista de resultados', list: 'Lista', cards: 'Tarjetas',
+  channel: 'Formato', length: 'Extensión', whatsapp: 'WhatsApp', email: 'Correo', short: 'Breve', detailed: 'Detallada',
+  recent: 'Usados recientemente', clearRecent: 'Borrar historial', results: 'Resultados de la biblioteca',
+  loading: 'Cargando la biblioteca…', loadError: 'No se pudo cargar la biblioteca.', retry: 'Reintentar',
+  noResults: 'No hay coincidencias. Prueba otra búsqueda u otra categoría.',
+  cached: 'Mostrando la biblioteca guardada. Verifica las tarifas y los horarios antes de compartir.',
+  copyReply: 'Copiar respuesta', details: 'Detalles', add: 'Añadir al borrador', added: 'En el borrador',
+  remove: 'Quitar', draft: 'Borrador de respuesta', draftCount: 'Borrador', back: 'Volver a la biblioteca',
+  emptyDraft: 'Añade información para preparar una respuesta.', guest: 'Nombre del visitante (opcional)',
+  emailSubject: 'Asunto del correo', copySubject: 'Copiar asunto', preview: 'Editar respuesta',
+  copyWhatsApp: 'Copiar respuesta para WhatsApp', copyEmail: 'Copiar cuerpo del correo', openWhatsApp: 'Abrir WhatsApp',
+  rebuild: 'Volver a generar', clearDraft: 'Borrar borrador', close: 'Cerrar',
+  manualCopy: 'Copiar manualmente', clipboardHelp: 'Selecciona el texto y usa la opción Copiar de tu dispositivo.',
+  copied: 'Copiado al portapapeles', rate: 'Tarifa de referencia', confirmRate: 'Confirmar precio de entrada',
+  rateReview: 'Verifica la tarifa antes de indicársela a un visitante.', updated: 'Registro actualizado',
+  page: 'Página', video: 'Video', image: 'Imagen', link: 'Enlace',
+  copyImage: 'Copiar enlace de imagen', staffNotes: 'Notas internas', guestPreview: 'Vista previa para el visitante',
+  edited: 'El borrador conserva tus cambios. Vuelve a generar la respuesta para aplicar la selección y el formato actuales.',
+  missingTranslations: 'Algunos elementos no tienen una traducción vinculada. El borrador original se conserva en su idioma.',
+  savedReply: 'Respuesta copiada', count: n => `${n} ${n === 1 ? 'resultado' : 'resultados'}`,
+  categories: {tours: 'Tours', activities: 'Actividades', questions: 'Preguntas', transportation: 'Transporte',
+    accommodation: 'Alojamiento', social: 'Redes y reseñas', general: 'General'},
+};
+
+function readStored(storage, key, fallback) {
+  try { return JSON.parse(window[storage].getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+function writeStored(storage, key, value) {
+  try { window[storage].setItem(key, JSON.stringify(value)); }
+  catch { /* The library is still usable with storage disabled. */ }
+}
+function storedIds(value) {
+  return Array.isArray(value) ? value.filter(id => typeof id === 'string' || typeof id === 'number').map(String) : [];
+}
+
+const settings = readStored('localStorage', SETTINGS_KEY, {});
+const savedDrafts = readStored('sessionStorage', DRAFT_KEY, null);
+const olderDraft = !savedDrafts ? readStored('localStorage', 'mbwStaffMessageDraft', {}) : {};
+const drafts = savedDrafts || { en: {
+  selected: storedIds(olderDraft.selected), links: olderDraft.linkPrefs,
+  guest: olderDraft.guestName, body: olderDraft.manualDraft ? olderDraft.message : null,
+} };
+let recent = storedIds(readStored('localStorage', RECENT_KEY, []));
+const state = {
+  language: settings.language === 'es' ? 'es' : 'en',
+  view: settings.view === 'cards' ? 'cards' : 'list',
+  channel: settings.channel === 'email' ? 'email' : 'whatsapp',
+  length: (settings.length || olderDraft.length) === 'detailed' ? 'detailed' : 'short',
+  items: [], category: '', query: '', selected: [], links: {}, detailsId: '',
+  editedBody: null, editedSubject: null, loading: true, loadError: false, cached: false,
+};
+const text = () => state.language === 'es' ? ES : EN;
+const languageItems = () => state.items.filter(item => item.language === state.language);
+const recordFor = id => state.items.find(item => item.language === state.language && item.id === id);
+const selectedItems = () => state.selected.map(recordFor).filter(Boolean);
+const currentOptions = () => ({
+  language: state.language, channel: state.channel, length: state.length, guest: ui.guest.value, links: state.links,
+});
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]);
+}
+
+function button(label, action, {primary = false, pressed} = {}) {
+  return `<button type="button" class="staffButton${primary ? ' staffPrimary' : ''}" data-action="${action}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${escapeHtml(label)}</button>`;
+}
+
+function showToast(message) {
+  ui.toast.textContent = message;
+  // Modal dialogs are in the browser's top layer and need their own feedback.
+  const openDialog = [ui.clipboard, ui.details, ui.draftDialog].find(dialog => dialog.open);
+  if (openDialog) {
+    let feedback = openDialog.querySelector('.staffDialogFeedback');
+    if (!feedback) {
+      feedback = document.createElement('p');
+      feedback.className = 'staffDialogFeedback';
+      feedback.setAttribute('role', 'status');
+      openDialog.append(feedback);
+    }
+    feedback.textContent = message;
+  }
+  clearTimeout(showToast.timeout);
+  showToast.timeout = setTimeout(() => {
+    ui.toast.textContent = '';
+    for (const feedback of document.querySelectorAll('.staffDialogFeedback')) feedback.textContent = '';
+  }, 2500);
+}
+
+async function copy(value, message = text().copied) {
+  if (!value.trim()) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast(message);
+  } catch {
+    ui.clipboardText.value = value;
+    if (!ui.clipboard.open) ui.clipboard.showModal();
+    ui.clipboardText.select();
+  }
+}
+
+function saveSettings() {
+  const {language, view, channel, length} = state;
+  writeStored('localStorage', SETTINGS_KEY, {language, view, channel, length});
+}
+
+function saveDraft() {
+  drafts[state.language] = {
+    selected: state.selected, links: state.links, guest: ui.guest.value,
+    body: state.editedBody, subject: state.editedSubject,
+  };
+  writeStored('sessionStorage', DRAFT_KEY, drafts);
+}
+
+function restoreDraft(draft = {}) {
+  state.selected = storedIds(draft.selected);
+  state.links = draft.links && typeof draft.links === 'object' ? draft.links : {};
+  state.editedBody = typeof draft.body === 'string' ? draft.body : null;
+  state.editedSubject = typeof draft.subject === 'string' ? draft.subject : null;
+  ui.guest.value = typeof draft.guest === 'string' ? draft.guest : '';
+}
+
+function renderFormatControl(container) {
+  const label = text();
+  const formats = {channel: ['whatsapp', 'email'], length: ['short', 'detailed']};
+  for (const [format, choices] of Object.entries(formats)) {
+    let select = container.querySelector(`[data-format="${format}"]`);
+    if (!select) {
+      const field = document.createElement('label');
+      field.innerHTML = `<span></span><select data-format="${format}">${choices.map(choice => `<option value="${choice}"></option>`).join('')}</select>`;
+      container.append(field);
+      select = field.querySelector('select');
+    }
+    select.previousElementSibling.textContent = label[format];
+    for (const option of select.options) option.textContent = label[option.value];
+    select.value = state[format];
+  }
+}
+
+function translate() {
+  document.documentElement.lang = state.language;
+  document.title = `${text().title} | MBW Admin`;
+  ui.language.value = state.language;
+  ui.search.placeholder = text().searchHint;
+  for (const node of document.querySelectorAll('[data-label]')) node.textContent = text()[node.dataset.label];
+  for (const node of document.querySelectorAll('[data-aria]')) node.setAttribute('aria-label', text()[node.dataset.aria]);
+  syncFormats();
+}
+
+function syncFormats() {
+  for (const container of document.querySelectorAll('[data-formats]')) renderFormatControl(container);
+}
+
+function categoryLabel(item) {
+  return Object.hasOwn(text().categories, item.category) ? text().categories[item.category] : item.subject;
+}
+
+function renderCategories() {
+  const options = new Map(languageItems().map(item => [item.category, categoryLabel(item)]));
+  if (state.category && !options.has(state.category)) state.category = '';
+  const sorted = [...options].sort((a, b) => a[1].localeCompare(b[1], state.language));
+  ui.category.replaceChildren(new Option(text().all, ''), ...sorted.map(([key, label]) => new Option(label, key)));
+  ui.category.value = state.category;
+}
+
+function toggleItem(id, {addOnly = false} = {}) {
+  const isSelected = state.selected.includes(id);
+  if (isSelected && addOnly) return;
+  state.selected = isSelected ? state.selected.filter(itemId => itemId !== id) : [...state.selected, id];
+  if (!isSelected) remember(id);
+  saveDraft();
+  renderResults();
+  renderDraft();
+  if (ui.details.open) renderDetails();
+}
+
+function remember(id) {
+  recent = [id, ...recent.filter(itemId => itemId !== id)].slice(0, 6);
+  writeStored('localStorage', RECENT_KEY, recent);
+  renderRecent();
+}
+
+function renderRecent() {
+  const items = recent.map(recordFor).filter(Boolean);
+  byId('staffRecent').hidden = !items.length;
+  byId('staffRecentCount').textContent = items.length;
+  byId('staffRecentItems').innerHTML = items.map(item => `<div class="staffRecentRow" data-id="${escapeHtml(item.id)}">
+    <strong>${escapeHtml(item.title)}</strong>${button(text().copyReply, 'copy')}</div>`).join('')
+    + (items.length ? `<div>${button(text().clearRecent, 'clear-recent')}</div>` : '');
+}
+
+function renderResults() {
+  const label = text();
+  const active = document.activeElement;
+  const focusId = active?.closest('#staffItems [data-id]')?.dataset.id;
+  const focusAction = active?.dataset.action;
+  const items = languageItems().filter(item => (!state.category || item.category === state.category) && matchesSearch(item, state.query));
+  const status = state.loading ? label.loading : state.loadError ? label.loadError : !items.length ? label.noResults : state.cached ? label.cached : '';
+  ui.resultsState.textContent = status;
+  ui.resultsState.hidden = !status;
+  ui.retry.hidden = !state.loadError;
+  byId('staffResultCount').textContent = state.loading || state.loadError ? '' : label.count(items.length);
+  for (const control of document.querySelectorAll('[data-view]')) control.setAttribute('aria-pressed', String(control.dataset.view === state.view));
+  ui.items.dataset.layout = state.view;
+  ui.items.innerHTML = items.map(item => {
+    const added = state.selected.includes(item.id);
+    const kind = [categoryLabel(item), item.topic].filter((value, i, list) => value && list.indexOf(value) === i).join(' · ');
+    const rate = item.rateNeedsReview ? label.confirmRate : item.price;
+    const shortLines = item.short.split('\n').map(line => line.trim());
+    const summary = excerpt(shortLines.filter(line => excerpt(line) !== item.title && !/^\*?(?:price|precio):/i.test(line)).join('\n'));
+    const timing = shortLines.find(line => line.length <= 85
+      && /\b\d+(?:(?::\d{2})?\s*[ap]\.?m\b|(?:\s*[–-]\s*\d+)?\s+(?:hours?|horas?)\b)/i.test(line) && !/[$?]/.test(line));
+    const image = state.view === 'cards' && item.image
+      ? `<img class="staffItemImage" src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
+    return `<li class="staffItem" data-id="${escapeHtml(item.id)}" data-added="${added}">
+      <div class="staffItemText">
+        <div class="staffItemHeader">
+          <div><p class="staffKicker">${escapeHtml(kind)}</p><h3>${escapeHtml(item.title)}</h3></div>
+          ${image}
+        </div>
+        ${rate || timing ? `<p class="staffFacts">
+          ${rate ? `<span class="staffRate${item.rateNeedsReview ? ' staffRateNeedsReview' : ''}">${escapeHtml(rate)}</span>` : ''}
+          ${rate && timing ? ' · ' : ''}${timing ? escapeHtml(timing) : ''}
+        </p>` : ''}
+        ${state.view === 'cards' && summary && summary !== item.title ? `<p class="staffCardSummary">${escapeHtml(summary)}</p>` : ''}
+      </div>
+      <div class="staffItemActions">
+        ${button(label.copyReply, 'copy', {primary: true})}
+        ${button(added ? label.added : label.add, 'add', {pressed: added})}
+        ${button(label.details, 'details')}
+      </div>
+    </li>`;
+  }).join('');
+  if (focusId && focusAction) {
+    const row = [...ui.items.children].find(item => item.dataset.id === focusId);
+    row?.querySelector(`[data-action="${focusAction}"]`)?.focus({preventScroll: true});
+  }
+}
+
+function renderDraft() {
+  const label = text();
+  const items = selectedItems();
+  const generated = buildGuestReply(items, currentOptions());
+  const hasDraft = items.length > 0 || Boolean(state.editedBody);
+  const edited = state.editedBody !== null || state.editedSubject !== null;
+  const isEmail = state.channel === 'email';
+  const active = document.activeElement;
+  const itemFocus = active?.closest('#staffDraftItems [data-id]')?.dataset.id;
+  const linkFocus = active?.dataset.link;
+
+  byId('staffMobileBar').hidden = !hasDraft;
+  byId('staffEmptyDraft').hidden = hasDraft;
+  byId('staffComposerBody').hidden = !hasDraft;
+  byId('staffDraftCount').textContent = String(items.length);
+  ui.openDraft.textContent = `${label.draftCount} (${items.length})`;
+  byId('staffEmailSubject').hidden = !isEmail;
+  byId('openWhatsApp').hidden = isEmail;
+  byId('copyDraft').textContent = isEmail ? label.copyEmail : label.copyWhatsApp;
+  const body = state.editedBody ?? generated.body;
+  const subject = state.editedSubject ?? generated.subject;
+  if (ui.body.value !== body) ui.body.value = body;
+  if (ui.subject.value !== subject) ui.subject.value = subject;
+  byId('copyDraft').disabled = !ui.body.value.trim();
+  byId('openWhatsApp').disabled = !ui.body.value.trim();
+  byId('copySubject').disabled = !ui.subject.value.trim();
+  byId('rebuildDraft').hidden = !edited;
+  ui.notice.hidden = !edited;
+  ui.notice.textContent = edited ? label.edited : '';
+  byId('staffDraftItems').innerHTML = items.map(item => {
+    const options = Object.hasOwn(state.links, item.id) ? state.links[item.id] || {} : {};
+    const toggle = (key, name, checked) => `<label><input type="checkbox" data-link="${key}" ${checked ? 'checked' : ''}> ${escapeHtml(name)}</label>`;
+    return `<li class="staffDraftRow" data-id="${escapeHtml(item.id)}">
+      <div><strong>${escapeHtml(item.title)}</strong><div class="staffLinkOptions">
+        ${item.page ? toggle('page', item.category === 'social' ? label.link : label.page, options.page !== false) : ''}
+        ${item.video ? toggle('video', label.video, options.video === true) : ''}
+      </div></div>
+      ${button(label.remove, 'remove')}
+    </li>`;
+  }).join('');
+  if (itemFocus && linkFocus) {
+    const row = [...byId('staffDraftItems').children].find(item => item.dataset.id === itemFocus);
+    row?.querySelector(`[data-link="${linkFocus}"]`)?.focus({preventScroll: true});
+  }
+}
+
+function renderDetails() {
+  const item = recordFor(state.detailsId);
+  if (!item) return;
+  const label = text();
+  byId('staffDetailTitle').textContent = item.title;
+  const facts = [
+    item.price ? [label.rate, escapeHtml(item.price)] : null,
+    item.updated ? [label.updated, escapeHtml(item.updated)] : null,
+    ...[['page', item.page], ['video', item.video]].filter(([, url]) => url)
+      .map(([type, url]) => [label[type], `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`]),
+  ].filter(Boolean);
+  const preview = replyForItem(item).body;
+  const selected = state.selected.includes(item.id);
+  const internal = item.staffNotes
+    ? `<details class="staffInternal"><summary>${label.staffNotes}</summary><p class="staffInternalNote">${escapeHtml(item.staffNotes)}</p></details>` : '';
+  ui.detailsBody.innerHTML = `
+    <div class="staffDetailActions">
+      ${button(label.copyReply, 'copy', {primary: true})}
+      ${state.channel === 'email' ? button(label.copySubject, 'subject') : ''}
+      ${button(selected ? label.added : label.add, 'add', {pressed: selected})}
+    </div>
+    <div class="staffFormats" data-formats></div>
+    <h3>${label.guestPreview}</h3><p class="staffGuestPreview">${escapeHtml(preview)}</p>
+    ${item.rateNeedsReview ? `<p class="staffNotice">${label.rateReview}</p>` : ''}
+    <dl class="staffDetailFacts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    ${item.image ? `<section><h3>${label.image}</h3><img class="staffItemImage" src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${button(label.copyImage, 'image')}</section>` : ''}
+    ${internal}`;
+  renderFormatControl(ui.detailsBody.querySelector('[data-formats]'));
+}
+
+function openItem(id) {
+  state.detailsId = id;
+  renderDetails();
+  ui.details.showModal();
+  remember(id);
+}
+
+function replyForItem(item) {
+  return buildGuestReply([item], {...currentOptions(), guest: '', links: {}});
+}
+
+function copyItem(item) {
+  copy(replyForItem(item).body, text().savedReply);
+  remember(item.id);
+}
+
+function changeLanguage(language) {
+  if (state.language === language) return;
+  const previous = selectedItems();
+  saveDraft();
+  state.language = language;
+  let missing = false;
+  if (drafts[language]) {
+    restoreDraft(drafts[language]);
+  } else {
+    const translations = previous.map(item => {
+      const match = item.translationKey && languageItems().find(candidate => candidate.translationKey === item.translationKey);
+      return [item, match];
+    });
+    const matched = translations.filter(([, item]) => item);
+    missing = matched.length !== previous.length;
+    restoreDraft({
+      selected: matched.map(([, item]) => item.id), guest: ui.guest.value,
+      links: Object.fromEntries(matched.map(([old, item]) => [item.id, state.links[old.id] || {}])),
+    });
+  }
+  saveSettings();
+  saveDraft();
+  translate();
+  renderCategories();
+  renderRecent();
+  renderResults();
+  renderDraft();
+  if (missing) showToast(text().missingTranslations);
+}
+
+async function requestLibrary(url) {
+  const response = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(10000)});
+  if (!response.ok) throw new Error('Staff content unavailable');
+  const items = normalizeLibrary(await response.json());
+  if (!items.length) throw new Error('Staff content empty');
+  return items;
+}
+
+async function loadLibrary() {
+  state.loading = true;
+  state.loadError = false;
+  renderResults();
+  try {
+    state.items = await requestLibrary(FEED_URL);
+    state.cached = false;
+  } catch {
+    try {
+      state.items = await requestLibrary(FALLBACK_URL);
+      state.cached = true;
+    } catch {
+      state.loadError = true;
+    }
+  }
+  state.loading = false;
+  renderCategories();
+  renderRecent();
+  renderResults();
+  renderDraft();
+}
+
+function closeDraft() {
+  if (ui.draftDialog.open) ui.draftDialog.close();
+}
+
+ui.draftDialog.addEventListener('close', () => {
+  ui.desktopDraft.append(ui.composer);
+  if (mobile.matches && !byId('staffMobileBar').hidden) ui.openDraft.focus({preventScroll: true});
+});
+mobile.addEventListener('change', () => { if (!mobile.matches) closeDraft(); });
+
+ui.openDraft.addEventListener('click', () => {
+  ui.draftDialog.append(ui.composer);
+  ui.draftDialog.showModal();
+  byId('closeDraft').focus();
+});
+byId('closeDraft').addEventListener('click', closeDraft);
+byId('closeDetails').addEventListener('click', () => ui.details.close());
+ui.details.addEventListener('close', () => {
+  const row = [...ui.items.children].find(item => item.dataset.id === state.detailsId);
+  row?.querySelector('[data-action="details"]')?.focus({preventScroll: true});
+  state.detailsId = '';
+});
+byId('closeClipboard').addEventListener('click', () => ui.clipboard.close());
+ui.clipboard.addEventListener('close', () => { ui.clipboardText.value = ''; });
+byId('copyBooking').addEventListener('click', () => copy(state.language === 'es'
+  ? 'https://mindobirdwatching.com/es/reservar-tour/' : 'https://mindobirdwatching.com/book-tour/'));
+ui.retry.addEventListener('click', loadLibrary);
+document.querySelector('.staffLibrary').addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.classList.contains('staffItemImage')) event.target.hidden = true;
+}, true);
+ui.search.addEventListener('input', () => { state.query = ui.search.value; renderResults(); });
+ui.category.addEventListener('change', () => { state.category = ui.category.value; renderResults(); });
+ui.language.addEventListener('change', () => changeLanguage(ui.language.value));
+
+document.querySelector('.staffLibrary').addEventListener('click', event => {
+  const target = event.target.closest('button');
+  if (!target) return;
+  if (target.dataset.view) {
+    state.view = target.dataset.view;
+    saveSettings();
+    renderResults();
+  }
+  const action = target.dataset.action;
+  if (action === 'clear-recent') {
+    recent = [];
+    writeStored('localStorage', RECENT_KEY, recent);
+    renderRecent();
+    ui.search.focus({preventScroll: true});
+    return;
+  }
+  const item = recordFor(target.closest('[data-id]')?.dataset.id || state.detailsId);
+  if (!item) return;
+  if (action === 'copy') copyItem(item);
+  if (action === 'details') openItem(item.id);
+  if (action === 'image') copy(item.image);
+  if (action === 'subject') copy(replyForItem(item).subject);
+  if (action === 'add' || action === 'remove') {
+    toggleItem(item.id);
+    if (action === 'remove') {
+      const next = byId('staffDraftItems').querySelector('[data-action="remove"]');
+      if (next) next.focus({preventScroll: true});
+      else if (state.editedBody) ui.body.focus({preventScroll: true});
+      else closeDraft();
+    }
+    if (ui.details.open) ui.detailsBody.querySelector('[data-action="add"]')?.focus({preventScroll: true});
+  }
+});
+
+document.querySelector('.staffLibrary').addEventListener('change', event => {
+  const target = event.target;
+  if (target.dataset.format) {
+    const format = target.dataset.format;
+    state[format] = target.value;
+    saveSettings();
+    saveDraft();
+    syncFormats();
+    renderDraft();
+    if (ui.details.open) {
+      renderDetails();
+      ui.detailsBody.querySelector(`[data-format="${format}"]`)?.focus({preventScroll: true});
+    }
+  }
+  if (target.dataset.link) {
+    const id = target.closest('[data-id]').dataset.id;
+    state.links = {...state.links, [id]: {...state.links[id], [target.dataset.link]: target.checked}};
+    saveDraft();
+    renderDraft();
+  }
+});
+
+ui.guest.addEventListener('input', () => { saveDraft(); renderDraft(); });
+ui.body.addEventListener('input', () => { state.editedBody = ui.body.value; saveDraft(); renderDraft(); });
+ui.subject.addEventListener('input', () => { state.editedSubject = ui.subject.value; saveDraft(); renderDraft(); });
+byId('copyDraft').addEventListener('click', () => copy(ui.body.value));
+byId('copySubject').addEventListener('click', () => copy(ui.subject.value));
+byId('openWhatsApp').addEventListener('click', () => {
+  if (ui.body.value.trim()) window.open(`https://wa.me/?text=${encodeURIComponent(ui.body.value)}`, '_blank', 'noopener,noreferrer');
+});
+byId('clearDraft').addEventListener('click', () => {
+  restoreDraft();
+  saveDraft();
+  renderResults();
+  renderDraft();
+  closeDraft();
+  if (!mobile.matches) ui.search.focus({preventScroll: true});
+});
+byId('rebuildDraft').addEventListener('click', () => {
+  state.editedBody = null;
+  state.editedSubject = null;
+  saveDraft();
+  renderDraft();
+  ui.body.focus({preventScroll: true});
+});
+restoreDraft(drafts[state.language]);
+translate();
+loadLibrary();
