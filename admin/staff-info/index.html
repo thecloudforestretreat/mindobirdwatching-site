@@ -12,10 +12,10 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928">
-  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-group-total">
+  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-approved-photo">
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/crm-product-emojis.js?v=20261211"></script>
-  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-group-total"></script>
+  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-approved-photo"></script>
 </head>
 <body data-admin-layout="staff" data-page-type="staff_info">
   <div data-admin-nav data-admin-page="staff"></div>
@@ -94,14 +94,28 @@
               </div>
             </div>
             <div id="staffDraftQuote" hidden></div>
+            <section class="staffPreviewSection" id="staffDraftPhoto" aria-labelledby="staffDraftPhotoHeading" hidden>
+              <h3 id="staffDraftPhotoHeading" data-label="draftPhoto">Draft photo</h3>
+              <p id="staffDraftPhotoName" hidden></p>
+              <div class="staffDraftActions">
+                <button type="button" class="staffButton" id="chooseDraftPhoto" data-label="choosePhoto">Choose approved photo</button>
+                <button type="button" class="staffButton staffQuiet" id="removeDraftPhoto" data-label="removePhoto" hidden>Remove photo</button>
+              </div>
+              <p class="staffPhotoHint" id="staffPhotoNote" role="status" hidden></p>
+            </section>
             <label><span data-label="preview">Edit reply</span><textarea id="staffPreview" rows="9"></textarea></label>
             <p id="staffDraftNotice" class="staffNotice" role="status" hidden></p>
             <section class="staffPreviewSection" id="staffDraftPreview" aria-labelledby="staffDraftPreviewHeading" hidden>
               <h3 id="staffDraftPreviewHeading" data-label="whatsAppPreview">WhatsApp preview</h3>
-              <div class="staffMessageStage"><p class="staffMessageBubble" id="staffDraftBubble" dir="auto"></p></div>
+              <div class="staffMessageStage">
+                <img class="staffDraftPhotoPreview" id="staffDraftPhotoPreview" alt="" hidden>
+                <p class="staffMessageBubble" id="staffDraftBubble" dir="auto"></p>
+              </div>
             </section>
             <div class="staffDraftActions">
               <button class="staffButton staffPrimary" type="button" id="copyDraft">Copy WhatsApp reply</button>
+              <button class="staffButton" type="button" id="shareDraftPhoto" data-label="sharePhoto" hidden>Share photo and reply</button>
+              <a class="staffButton" id="downloadDraftPhoto" data-label="downloadPhoto" download hidden>Download photo</a>
               <button class="staffButton" type="button" id="openWhatsApp" data-label="openWhatsApp">Open WhatsApp</button>
               <button class="staffButton" type="button" id="rebuildDraft" hidden data-label="rebuild">Rebuild reply</button>
               <button class="staffButton staffQuiet" type="button" id="clearDraft" data-label="clearDraft">Clear draft</button>
@@ -122,6 +136,17 @@
         <button type="button" class="staffButton" id="closeDetails" data-label="close">Close</button>
       </header>
       <div class="staffDialogBody" id="staffDetailBody" tabindex="0"></div>
+    </dialog>
+    <dialog class="staffDialog" id="staffPhotoDialog" aria-labelledby="staffPhotoTitle">
+      <header class="staffSectionHeader">
+        <h2 id="staffPhotoTitle" data-label="choosePhoto">Choose approved photo</h2>
+        <button type="button" class="staffButton" id="closeStaffPhotos" data-label="close">Close</button>
+      </header>
+      <div class="staffDialogBody">
+        <p class="staffPhotoHint" id="staffPhotoStatus" role="status"></p>
+        <button type="button" class="staffButton" id="retryStaffPhotos" data-label="retry" hidden>Try again</button>
+        <ul class="staffPhotoGrid" id="staffPhotoItems"></ul>
+      </div>
     </dialog>
     <dialog class="staffDialog" id="staffClipboard" aria-labelledby="staffClipboardTitle">
       <header class="staffSectionHeader">
