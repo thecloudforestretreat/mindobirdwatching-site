@@ -1,3 +1,5 @@
+import {questionHeading, staffReferenceReply} from './staff-reference-replies.mjs?v=20261211-faq-social';
+
 const SITE = 'https://mindobirdwatching.com';
 const MACRO_ART = `${SITE}/assets/images/pages/activities/MBW-Activities-21-Insect-Macro-Wildlife`;
 const IMAGE_EXTENSION = /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i;
@@ -6,7 +8,7 @@ const CATEGORY_KEYS = new Map([
   ['tours', 'tours'], ['activities', 'activities'], ['actividades', 'activities'],
   ['questions', 'questions'], ['preguntas', 'questions'], ['transportation', 'transportation'],
   ['transporte', 'transportation'], ['accommodation', 'accommodation'], ['alojamiento', 'accommodation'],
-  ['social', 'social'], ['social & reviews', 'social'],
+  ['social', 'social'], ['social & reviews', 'social'], ['redes y resenas', 'social'],
 ]);
 
 // Older catalog rows predate product codes. These IDs are the verified locale pairs.
@@ -91,11 +93,21 @@ function firstPage(value) {
     .find(link => link && !IMAGE_EXTENSION.test(link) && !/youtu(?:be\.com|\.be)\//i.test(link)) || '';
 }
 
+function faqAnswer(source, title) {
+  const heading = questionHeading(source);
+  if (!heading.endsWith('?') || searchText(heading).replace(/^¿/, '') !== searchText(title).replace(/^¿/, '')) {
+    return source;
+  }
+  return source.slice(heading.length).trim();
+}
+
 function normalizedItem(row, language, subject) {
-  const title = String(row.title || row.subtopic || row.topic || '').trim();
-  const id = String(row.content_id || row.id || row.original_id || [language, subject, row.topic, title].join('|'));
+  const sourceTitle = String(row.title || row.subtopic || row.topic || '').trim();
+  const id = String(row.content_id || row.id || row.original_id || [language, subject, row.topic, sourceTitle].join('|'));
   const mediaOnly = ['promo images', 'imagenes promocionales'].includes(searchText(row.topic));
   const category = mediaOnly ? 'media' : categoryKey(subject);
+  const reference = staffReferenceReply(category, language, id, sourceTitle);
+  const title = reference?.title || (category === 'questions' ? questionHeading(sourceTitle) : sourceTitle);
   const source = httpUrl(row.source_full_url || row.source_url);
   const legacy = LEGACY_PRODUCTS.get(id);
   const explicitCode = String(row.product_code || row.productCode || row.original_id || '').trim().toUpperCase();
@@ -105,34 +117,37 @@ function normalizedItem(row, language, subject) {
   const guidance = Object.hasOwn(BUTTERFLY_GUIDANCE, id) ? BUTTERFLY_GUIDANCE[id] : null;
   // These Level II rows have a legacy Level I template in the copy fields.
   const cintoReply = ['en-0035', 'es-0036'].includes(id) && /cinto/i.test(row.whatsapp_ready || '') ? row.whatsapp_ready : '';
-  const short = guidance?.short || String(cintoReply || row.copy_short || row.message_short || row.whatsapp_ready || '').trim();
+  const short = reference?.short || guidance?.short || String(cintoReply || row.copy_short || row.message_short || row.whatsapp_ready || '').trim();
   const longSource = productCode === 'MBW019' && row.message_long
     ? String(row.message_long).replace(/[ \t]+\|[ \t]+/g, '\n')
     : row.copy_long || row.message_long;
-  const detailedSource = guidance?.detailed || String(cintoReply || longSource || short).trim();
+  const detailedSource = reference?.detailed || guidance?.detailed || String(cintoReply || longSource || short).trim();
   const localized = SPANISH_DETAIL_LOCALIZATION[id];
   const detailed = localized ? detailedSource.replace(localized[0], localized[1] || '')
     : productCode === 'ACT021' ? detailedSource.replace(/^Private insect and macro wildlife search\. \$110 per person per private session\.\n+/m, '')
     : detailedSource;
   const social = category === 'social';
   const image = httpUrl(row.image_full_url || row.image_url) || (IMAGE_EXTENSION.test(source) ? source : '');
-  const page = httpUrl(social ? row.social_url : '') || (IMAGE_EXTENSION.test(source) ? '' : source) || firstPage(short) || firstPage(detailed);
+  const page = reference ? (reference.path ? new URL(reference.path, SITE).href : '')
+    : httpUrl(social ? row.social_url : '') || (IMAGE_EXTENSION.test(source) ? '' : source) || firstPage(short) || firstPage(detailed);
   return {
     id, language, category, subject, title, productCode, mediaOnly,
-    translationKey: social && page ? page : legacy?.pair || String(row.original_id || productCode),
+    translationKey: reference?.translationKey || (social && page ? page : legacy?.pair || String(row.original_id || productCode)),
     inclusions: productCode === 'MBW006' ? FIVE_TOUCANS_INCLUDES[language] : String(row.inclusions || '').trim(),
     topic: String(row.topic || '').trim(),
     subtopic: String(row.subtopic || '').trim(),
     price: /^\d+(?:\.\d+)?$/.test(price) ? `$${price}` : price,
     rateNeedsReview: Boolean(guidance || row.price_status === 'needs_review'),
-    short, detailed, page,
+    short: category === 'questions' ? faqAnswer(short, questionHeading(sourceTitle)) : short,
+    detailed: category === 'questions' ? faqAnswer(detailed, questionHeading(sourceTitle)) : detailed,
+    page,
     video: httpUrl(row.youtube_url || row.instagram_url),
     image: image === `${MACRO_ART}-green.png` ? `${MACRO_ART}.jpg` : image,
     staffNotes: String(row.staff_notes || '').trim(),
     updated: String(row.last_updated || '').trim(),
     priority: Number(row.priority) || 0,
     sortOrder: Number(row.sort_order) || 0,
-    keywords: String([row.search_keywords, row.tags].filter(Boolean).join(' ')),
+    keywords: String([reference && sourceTitle, row.search_keywords, row.tags].filter(Boolean).join(' ')),
   };
 }
 
@@ -193,16 +208,12 @@ export function excerpt(value) {
 
 function bodyFor(item, length, channel) {
   const source = (length === 'detailed' ? item.detailed : item.short) || item.title;
-  let clean = source
+  const clean = source
     .replace(/\*?(?:more info|details|m[aá]s info(?:rmaci[oó]n)?|detalles|enlace)[ \t]*:[ \t]*\*?[ \t]*https?:\/\/[^\s<>]+[ \t]*/gi, '')
     .replace(LINK, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/[ \t]+(?=•[ \t])/g, '\n')
     .replace(/\n{3,}/g, '\n\n').trim();
-  if (item.category === 'questions') {
-    const answer = clean.match(/^[^\n?]+\?[ \t]+(.+)/s)?.[1];
-    if (answer) clean = answer.trim();
-  }
   // A rate flagged for review may only appear in a reviewed guest template.
   if (item.rateNeedsReview && !Object.hasOwn(BUTTERFLY_GUIDANCE, item.id)) return item.title;
   return channel === 'email' ? plainText(clean) : clean;
@@ -388,8 +399,11 @@ export function buildGuestReply(items, {language = 'en', channel = 'whatsapp', l
   let askAvailability = false;
   let pickup = false;
   let quotedGroup = false;
+  const inlineUrls = new Set();
   for (const item of selected) {
+    const pref = Object.hasOwn(links, item.id) ? links[item.id] || {} : {};
     const text = bodyFor(item, length, channel);
+    const keepLinkWithReply = item.category === 'questions' || item.category === 'social';
     const experience = item.category === 'tours' || item.category === 'activities';
     if (experience) {
       const parts = experienceParts(item, text, length, channel, quote);
@@ -400,16 +414,20 @@ export function buildGuestReply(items, {language = 'en', channel = 'whatsapp', l
     } else {
       const heading = channel === 'whatsapp' ? `*${item.title}*` : item.title;
       const needsHeading = selected.length > 1 && !searchText(plainText(text)).startsWith(searchText(item.title));
-      sections.push([needsHeading ? heading : '', text].filter(Boolean).join('\n'));
+      const inlinePage = keepLinkWithReply && pref.page !== false && item.page && !inlineUrls.has(item.page)
+        ? item.page : '';
+      if (inlinePage) inlineUrls.add(inlinePage);
+      sections.push([needsHeading && item.category !== 'social' ? heading : '', text].filter(Boolean).join('\n')
+        + (inlinePage ? `\n${item.category === 'questions' ? '\n' : ''}${inlinePage}` : ''));
     }
-    const pref = Object.hasOwn(links, item.id) ? links[item.id] || {} : {};
-    if (pref.page !== false && item.page) urls.add(item.page);
+    if (!keepLinkWithReply && pref.page !== false && item.page) urls.add(item.page);
     if (pref.video === true && item.video) urls.add(item.video);
   }
   const greeting = guest.trim() ? (es ? `Hola, ${guest.trim()}.` : `Hi ${guest.trim()},`) : '';
   const availability = quotedGroup ? (es ? '¿Qué fecha tienen en mente?' : 'What date are you considering?') : AVAILABILITY_QUESTIONS[language];
   const question = [askAvailability || pickup ? availability : '', pickup ? PICKUP_QUESTIONS[language] : '']
     .filter(Boolean).join(' ');
+  for (const url of inlineUrls) urls.delete(url);
   const tail = [question, ...urls].filter(Boolean).join('\n');
   const subject = selected.length === 1 ? `${selected[0].title.split(/[?!¡¿]/).find(Boolean) || selected[0].title} | Mindo Bird Watching`
     : es ? 'Información para tu visita a Mindo' : 'Information for your visit to Mindo';

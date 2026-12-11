@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {buildGuestReply, calculateGroupTotal, groupRateFor, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from '../admin/assets/js/staff-library-model.mjs';
 
 const row = {
@@ -267,4 +268,38 @@ test('group quote math keeps cents exact and respects a documented maximum', () 
   const rate = groupRateFor(item, 'short', 'whatsapp');
   assert.equal(calculateGroupTotal(rate, {confirmed:true,guests:3}).totalCents,7650);
   assert.deepEqual(calculateGroupTotal(rate, {confirmed:true,guests:4}),{problem:'maximum'});
+});
+
+test('staff FAQ replies keep question titles separate and match both locales in legacy data', () => {
+  const feed = JSON.parse(readFileSync(new URL('../info/staff-content.json', import.meta.url)));
+  const questions = normalizeLibrary(feed).filter(item => item.category === 'questions');
+  assert.ok(questions.length > 0);
+  for (const item of questions) {
+    assert.ok(item.title.endsWith('?'));
+    assert.ok(item.short && !item.short.includes(item.title));
+    assert.ok(questions.some(translation => translation.language !== item.language
+      && translation.translationKey === item.translationKey));
+  }
+  for (const [language, ending] of [['en', '/terms-conditions/'], ['es', '/es/terminos-y-condiciones/']]) {
+    const item = questions.find(question => question.language === language && question.page.endsWith(ending));
+    const {body} = buildGuestReply([item], {language, length: 'detailed'});
+    assert.ok(body.endsWith(`\n\nhttps://mindobirdwatching.com${ending}`));
+    assert.doesNotMatch(body, /preguntas-frecuentes|\/faqs\/|\?\n/);
+  }
+});
+
+test('social and FAQ links stay with their answers and honor the draft link toggle', () => {
+  const items = normalizeLibrary({items: [
+    {language: 'es', content_id: 'es-0110', subject: 'Social', title: 'Tienda online',
+      copy_short: 'Aqui tienes el enlace: https://mindobirdwatching.com/shop/'},
+    {language: 'es', content_id: 'es-0097', subject: 'Questions', title: 'Hay tours nocturnos? Reservar con anticipacion.'},
+  ]});
+  const shop = items.find(item => item.category === 'social');
+  const night = items.find(item => item.category === 'questions');
+  const {body} = buildGuestReply([shop, night], {language: 'es'});
+  assert.ok(body.startsWith('Aquí tienes el enlace a la tienda de Mindo Bird Watching.\nhttps://mindobirdwatching.com/shop/\n\n'));
+  assert.match(body, /\*¿Hay tours nocturnos\?\*/);
+  assert.ok(body.endsWith('https://mindobirdwatching.com/es/actividades/caminata-nocturna/'));
+  const email = buildGuestReply([shop, night], {language: 'es', channel: 'email', links: {[shop.id]: {page: false}}});
+  assert.doesNotMatch(email.body, /\/shop\/|\*/);
 });

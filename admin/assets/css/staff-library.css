@@ -205,7 +205,7 @@ body[data-page-type="staff_info"] {
   border-radius: 8px;
   background: var(--staff-soft);
 }
-.staffItems[data-layout="cards"] .staffCardSummary {
+.staffCardSummary {
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -214,6 +214,16 @@ body[data-page-type="staff_info"] {
   font-size: .88rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.staffItems[data-layout="list"] .staffCardSummary { margin-top: 3px; -webkit-line-clamp: 2; }
+.staffItem[data-category="social"] .staffFacts { justify-content: flex-start; background: transparent; padding: 0; }
+.staffItem[data-category="social"] .staffFacts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 5px;
+  color: var(--staff-green);
+  font-weight: 700;
 }
 @container staff-results (min-width: 650px) {
   .staffItems[data-layout="cards"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

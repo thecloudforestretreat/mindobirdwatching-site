@@ -1,5 +1,5 @@
 import {activityBookingCount, buildGuestReply, calculateGroupTotal, excerpt, groupMoney, groupRateFor,
-  groupTotalText, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-group-total';
+  groupTotalText, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-faq-social';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
@@ -40,7 +40,7 @@ const EN = {
   loading: 'Loading library…', loadError: 'Couldn’t load the library.', retry: 'Try again',
   noResults: 'No matching items. Try a different search or category.',
   cached: 'Showing the saved library. Check rates and schedules before sharing.',
-  copyReply: 'Copy reply', previewReply: 'Preview', details: 'Details', add: 'Add to draft', added: 'Added',
+  copyReply: 'Copy reply', previewReply: 'Preview', details: 'Details', openLink: 'Open link', add: 'Add to draft', added: 'Added',
   remove: 'Remove', draft: 'Reply draft', draftCount: 'Draft', back: 'Back to library',
   emptyDraft: 'Add items to build a reply for a guest.', guest: 'Guest name (optional)',
   emailSubject: 'Email subject', copySubject: 'Copy subject', preview: 'Edit reply',
@@ -93,7 +93,7 @@ const ES = {
   loading: 'Cargando la biblioteca…', loadError: 'No se pudo cargar la biblioteca.', retry: 'Reintentar',
   noResults: 'No hay coincidencias. Prueba otra búsqueda u otra categoría.',
   cached: 'Mostrando la biblioteca guardada. Verifica las tarifas y los horarios antes de compartir.',
-  copyReply: 'Copiar respuesta', previewReply: 'Vista previa', details: 'Detalles', add: 'Añadir al borrador', added: 'En el borrador',
+  copyReply: 'Copiar respuesta', previewReply: 'Vista previa', details: 'Detalles', openLink: 'Abrir enlace', add: 'Añadir al borrador', added: 'En el borrador',
   remove: 'Quitar', draft: 'Borrador de respuesta', draftCount: 'Borrador', back: 'Volver a la biblioteca',
   emptyDraft: 'Añade información para preparar una respuesta.', guest: 'Nombre del visitante (opcional)',
   emailSubject: 'Asunto del correo', copySubject: 'Copiar asunto', preview: 'Editar respuesta',
@@ -351,11 +351,12 @@ function renderResults() {
     const added = !item.mediaOnly && state.selected.includes(item.id);
     const kind = item.mediaOnly ? categoryLabel(item)
       : [categoryLabel(item), item.topic].filter((value, i, list) => value && list.indexOf(value) === i).join(' · ');
-    const rate = item.rateNeedsReview ? label.confirmRate : item.price;
+    const reference = item.category === 'questions' || item.category === 'social';
+    const rate = reference ? '' : item.rateNeedsReview ? label.confirmRate : item.price;
     const shortLines = item.short.split('\n').map(line => line.trim());
-    const timing = shortLines.find(line => line.length <= 85
+    const timing = reference ? '' : shortLines.find(line => line.length <= 85
       && /\b\d+(?:(?::\d{2})?\s*[ap]\.?m\b|(?:\s*[–-]\s*\d+)?\s+(?:hours?|horas?)\b)/i.test(line) && !/[$?]/.test(line));
-    const summary = excerpt(shortLines.filter(line => line !== timing && excerpt(line) !== item.title
+    const summary = reference ? excerpt(item.short) : excerpt(shortLines.filter(line => line !== timing && excerpt(line) !== item.title
       && !/^\*?(?:price|precio):/i.test(line)
       && !/^(?:What date and group size are you considering\?|¿Qué fecha y cuántas personas tienen en mente\?)$/i.test(line)).join('\n'));
     // This series has a circular illustration on a square canvas.
@@ -366,17 +367,21 @@ function renderResults() {
     const experience = item.category === 'tours' || item.category === 'activities';
     const icon = experience && window.MBW_PRODUCT_EMOJI?.[item.productCode.split('-')[0]];
     const mobileIcon = icon ? `<span class="staffProductEmoji" aria-hidden="true">${escapeHtml(icon)}</span>` : '';
-    return `<li class="staffItem" data-id="${escapeHtml(item.id)}" data-added="${added}">
+    const socialLink = item.category === 'social' && item.page
+      ? `<a href="${escapeHtml(item.page)}" target="_blank" rel="noopener noreferrer" aria-label="${label.openLink} · ${escapeHtml(item.title)}">${label.openLink} <span aria-hidden="true">↗</span></a>`
+      : '';
+    return `<li class="staffItem" data-category="${escapeHtml(item.category)}" data-id="${escapeHtml(item.id)}" data-added="${added}">
       <div class="staffItemText">
         <div class="staffItemHeader">
           <div><p class="staffKicker">${escapeHtml(kind)}${ranked(item) ? ` · <span class="staffBookingCount">${label.bookings(ranked(item))}</span>` : ''}</p><h3>${escapeHtml(item.title)}</h3></div>
           ${image}${mobileIcon}
         </div>
-        ${rate || timing ? `<p class="staffFacts">
+        ${rate || timing || socialLink ? `<p class="staffFacts">
           ${rate ? `<span class="staffRate${item.rateNeedsReview ? ' staffRateNeedsReview' : ''}">${escapeHtml(rate)}</span>` : ''}
           ${timing ? `<span>${escapeHtml(excerpt(timing))}</span>` : ''}
+          ${socialLink}
         </p>` : ''}
-        ${state.view === 'cards' && !item.mediaOnly && summary && summary !== item.title ? `<p class="staffCardSummary">${escapeHtml(summary)}</p>` : ''}
+        ${(state.view === 'cards' || reference) && !item.mediaOnly && summary && summary !== item.title ? `<p class="staffCardSummary">${escapeHtml(summary)}</p>` : ''}
       </div>
       <div class="staffItemActions${item.mediaOnly ? ' staffMediaActions' : ''}">
         ${item.mediaOnly
@@ -654,7 +659,7 @@ function renderDetails() {
     item.price ? [label.rate, escapeHtml(item.price)] : null,
     item.updated ? [label.updated, escapeHtml(item.updated)] : null,
     ...[['page', item.page], ['video', item.video]].filter(([, url]) => url)
-      .map(([type, url]) => [label[type], `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`]),
+      .map(([type, url]) => [type === 'page' && item.category === 'social' ? label.link : label[type], `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`]),
   ].filter(Boolean);
   const isEmail = state.channel === 'email';
   const selected = state.selected.includes(item.id);
