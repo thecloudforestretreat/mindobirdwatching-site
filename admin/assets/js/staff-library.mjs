@@ -1,6 +1,8 @@
 import {activityBookingCount, buildGuestReply, calculateGroupTotal, excerpt, groupMoney, groupRateFor,
   groupTotalText, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-faq-social';
 
+import {saveStaffHandoff, STAFF_WHATSAPP_HANDOFF_PATH, WHATSAPP_REPLY_LIMIT} from './staff-whatsapp-handoff.mjs?v=20261211-workspace';
+
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
 const APPROVED_PHOTOS_URL = '/api/admin/staff-photos';
@@ -58,6 +60,10 @@ const EN = {
   draftPhoto: 'Draft photo', choosePhoto: 'Choose approved photo', replacePhoto: 'Replace photo', removePhoto: 'Remove photo',
   copyReplyText: 'Copy reply text', sharePhoto: 'Share photo and reply', downloadPhoto: 'Download photo',
   openWhatsAppText: 'Open WhatsApp with text',
+  openWhatsAppWorkspace: 'Open in WhatsApp workspace',
+  workspaceTooLong: 'Shorten the reply to 4,000 characters before opening the WhatsApp workspace.',
+  workspaceUnavailable: 'Couldn’t open the draft in the workspace. Try again.',
+
   photosLoading: 'Loading approved Immich photos…', photosFailed: 'Immich photos couldn’t be loaded.',
   photosEmpty: 'There are no WhatsApp-approved photos for this selection.',
   photoLoading: 'Preparing photo…', photoFailed: 'The photo couldn’t be prepared. Choose it again to retry.',
@@ -111,6 +117,10 @@ const ES = {
   draftPhoto: 'Foto del borrador', choosePhoto: 'Elegir foto aprobada', replacePhoto: 'Cambiar foto', removePhoto: 'Quitar foto',
   copyReplyText: 'Copiar texto de la respuesta', sharePhoto: 'Compartir foto y respuesta', downloadPhoto: 'Descargar foto',
   openWhatsAppText: 'Abrir WhatsApp con el texto',
+  openWhatsAppWorkspace: 'Abrir en el espacio de WhatsApp',
+  workspaceTooLong: 'Acorta la respuesta a 4.000 caracteres antes de abrir el espacio de WhatsApp.',
+  workspaceUnavailable: 'No se pudo abrir el borrador en el espacio de WhatsApp. Reintenta.',
+
   photosLoading: 'Cargando las fotos aprobadas de Immich…', photosFailed: 'No se pudieron cargar las fotos de Immich.',
   photosEmpty: 'No hay fotos aprobadas para WhatsApp para esta selección.',
   photoLoading: 'Preparando la foto…', photoFailed: 'No se pudo preparar la foto. Vuelve a seleccionarla para reintentar.',
@@ -650,6 +660,7 @@ function renderDraft() {
   ui.openDraft.textContent = `${label.draftCount} (${items.length})`;
   byId('staffEmailSubject').hidden = !isEmail;
   byId('openWhatsApp').hidden = isEmail;
+  byId('openWhatsAppWorkspace').hidden = isEmail;
   byId('copyDraft').textContent = isEmail ? label.copyEmail : label.copyWhatsApp;
   renderQuotePanel(ui.draftQuote, rates, quote);
   const body = state.editedBody ?? generated.body;
@@ -661,6 +672,7 @@ function renderDraft() {
   if (ui.subject.value !== subject) ui.subject.value = subject;
   byId('copyDraft').disabled = !ui.body.value.trim();
   byId('openWhatsApp').disabled = !ui.body.value.trim();
+  byId('openWhatsAppWorkspace').disabled = !ui.body.value.trim();
   byId('copySubject').disabled = !ui.subject.value.trim();
   byId('rebuildDraft').hidden = !edited;
   ui.notice.hidden = !edited;
@@ -995,6 +1007,21 @@ ui.body.addEventListener('input', () => { state.editedBody = ui.body.value; save
 ui.subject.addEventListener('input', () => { state.editedSubject = ui.subject.value; saveDraft(); renderDraft(); });
 byId('copyDraft').addEventListener('click', () => copy(ui.body.value));
 byId('copySubject').addEventListener('click', () => copy(ui.subject.value));
+byId('openWhatsAppWorkspace').addEventListener('click', () => {
+  if (state.channel !== 'whatsapp' || !ui.body.value.trim()) return;
+  const label = text();
+  if (ui.body.value.length > WHATSAPP_REPLY_LIMIT) return showToast(label.workspaceTooLong);
+  try {
+    saveDraft();
+    saveStaffHandoff(sessionStorage, {
+      reply: ui.body.value, language: state.language, photoId: state.photoId,
+      photoName: byId('staffDraftPhotoName').textContent,
+    });
+    location.assign(STAFF_WHATSAPP_HANDOFF_PATH);
+  } catch {
+    showToast(label.workspaceUnavailable);
+  }
+});
 byId('openWhatsApp').addEventListener('click', () => {
   if (ui.body.value.trim()) window.open(`https://wa.me/?text=${encodeURIComponent(ui.body.value)}`, '_blank', 'noopener,noreferrer');
 });
