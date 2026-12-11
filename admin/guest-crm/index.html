@@ -602,6 +602,7 @@
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/assets/js/crm-product-emojis.js?v=20261211"></script>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
   <script src="/assets/js/inquiry-attribution.js?v=20261211-contact-qa"></script>
   <script>
@@ -934,14 +935,8 @@
           "Other"
 ];
       const POPULAR_PRODUCT_CODES=new Set(["MBW004","MBW005","MBW006","MBW019","MBW016","TRANS06"]);
-      const PRODUCT_EMOJI_BY_CODE={
-        TOUR001:"🧭",TOUR002:"🗺️",MBW002:"🐦",MBW004:"🐥",MBW005:"🐓",MBW006:"🦜",MBW007:"🐦",MBW008:"🐦",MBW009:"🌿",MBW010:"🐦",MBW011:"🍫",MBW012:"☕",MBW013:"💧",MBW014:"🧗",MBW015:"🦋",MBW016:"🦉",MBW017:"🐦",MBW019:"🪽",
-        TRANS01:"🚘",TRANS02:"🚘",TRANS03:"🚘",TRANS04:"🚘",TRANS05:"🚘",TRANS06:"🚘",TRANS007:"🚐",MEAL001:"🍳",MEAL002:"🍽️",DEP001:"🧾",
-        ACT002:"💧",ACT003:"💧",ACT004:"🛞",ACT009:"🪻",ACT010:"🐸",ACT011:"🛟",ACT013:"🧗",ACT015:"🔫",ACT016:"🐎",ACT017:"🚵",ACT018:"🎢",ACT019:"🚵",ACT020:"🚵",ACT021:"🪲",
-        OSO001:"🐻",OSO002:"🐻",ACCOM01:"🏨",OTHER:"✨"
-      };
       function productCode(value){return clean(value).split(/\s+-\s+/)[0].toUpperCase();}
-      function productOptionLabel(value){const code=productCode(value),emoji=PRODUCT_EMOJI_BY_CODE[code];return emoji?emoji+" "+value:value;}
+      function productOptionLabel(value){const code=productCode(value),emoji=window.MBW_PRODUCT_EMOJI?.[code];return emoji?emoji+" "+value:value;}
       function popularProductLabel(value){return productOptionLabel(value);}
       function renderPrimaryProductOptions(){if(!els.productSelectedInput)return;const current=clean(els.productSelectedInput.value),popular=MBW_PRODUCT_OPTIONS.filter(item=>POPULAR_PRODUCT_CODES.has(productCode(item))),other=MBW_PRODUCT_OPTIONS.filter(item=>!POPULAR_PRODUCT_CODES.has(productCode(item)));const group=(label,rows)=>`<optgroup label="${esc(label)}">${rows.map(item=>`<option value="${esc(item)}">${esc(productOptionLabel(item))}</option>`).join("")}</optgroup>`;els.productSelectedInput.innerHTML='<option value="">Select product or service</option>'+group("Popular",popular)+group("All products and services",other);if(current)setSelectValue(els.productSelectedInput,current);}
       function applyPrimaryProductDefaults(){ const product=clean(els.productSelectedInput.value); if(!product)return; const code=productCodeFromValue(product); setSelectValue(els.serviceTypeInput,deriveServiceType(product)); if(PRODUCT_DURATION_BY_CODE[code])setSelectValue(els.durationInput,PRODUCT_DURATION_BY_CODE[code]); renderPayload(); }

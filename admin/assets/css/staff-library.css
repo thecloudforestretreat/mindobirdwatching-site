@@ -173,6 +173,8 @@ body[data-page-type="staff_info"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
+.staffMediaActions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.staffProductEmoji { display: none; }
 .staffItemActions .staffButton { padding-inline: 6px; overflow-wrap: anywhere; }
 .staffItemActions .staffButton[aria-pressed="true"] { background: #e1f1df; border-color: #8eb597; }
 .staffItems[data-layout="cards"] .staffItem {
@@ -291,6 +293,16 @@ body[data-page-type="staff_info"]:has(.staffDialog[open]) { overflow: hidden; }
   .staffLibrary { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
   .staffWorkspace { grid-template-columns: minmax(0, 1fr); }
   .staffDesktopDraft { display: none; }
+  .staffProductEmoji {
+    display: grid;
+    place-items: center;
+    flex: 0 0 34px;
+    block-size: 34px;
+    border-radius: 50%;
+    background: #eaf2e5;
+    font-size: 1.1rem;
+  }
+  .staffCardMedia:has(img:not([hidden])) + .staffProductEmoji { display: none; }
   .staffMobileBar {
     display: flex;
     position: fixed;
@@ -351,5 +363,5 @@ body[data-page-type="staff_info"]:has(.staffDialog[open]) { overflow: hidden; }
 }
 @container staff-results (max-width: 330px) {
   .staffItemActions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .staffItemActions .staffPrimary { grid-column: 1 / -1; }
+  .staffItemActions:not(.staffMediaActions) .staffPrimary { grid-column: 1 / -1; }
 }
