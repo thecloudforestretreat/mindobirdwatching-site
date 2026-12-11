@@ -1,4 +1,4 @@
-import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-artwork';
+import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-reply';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
@@ -42,7 +42,7 @@ const EN = {
   missingTranslations: 'Some selected items have no linked translation. Your original draft is still saved in its language.',
   savedReply: 'Reply copied', count: n => `${n} ${n === 1 ? 'result' : 'results'}`,
   categories: {tours: 'Tours', activities: 'Activities', questions: 'Questions', transportation: 'Transportation',
-    accommodation: 'Accommodation', social: 'Social & reviews', general: 'General'},
+    accommodation: 'Accommodation', social: 'Social & reviews', media: 'Promo images', general: 'General'},
 };
 const ES = {
   title: 'Biblioteca del equipo', intro: 'Encuentra datos de los tours y respuestas para compartir con los visitantes.',
@@ -69,7 +69,7 @@ const ES = {
   missingTranslations: 'Algunos elementos no tienen una traducción vinculada. El borrador original se conserva en su idioma.',
   savedReply: 'Respuesta copiada', count: n => `${n} ${n === 1 ? 'resultado' : 'resultados'}`,
   categories: {tours: 'Tours', activities: 'Actividades', questions: 'Preguntas', transportation: 'Transporte',
-    accommodation: 'Alojamiento', social: 'Redes y reseñas', general: 'General'},
+    accommodation: 'Alojamiento', social: 'Redes y reseñas', media: 'Imágenes promocionales', general: 'General'},
 };
 
 function readStored(storage, key, fallback) {
@@ -103,7 +103,7 @@ const state = {
 const text = () => state.language === 'es' ? ES : EN;
 const languageItems = () => state.items.filter(item => item.language === state.language);
 const recordFor = id => state.items.find(item => item.language === state.language && item.id === id);
-const selectedItems = () => state.selected.map(recordFor).filter(Boolean);
+const selectedItems = () => state.selected.map(recordFor).filter(item => item && !item.mediaOnly);
 const currentOptions = () => ({
   language: state.language, channel: state.channel, length: state.length, guest: ui.guest.value, links: state.links,
 });
@@ -235,7 +235,7 @@ function renderRecent() {
   byId('staffRecent').hidden = !items.length;
   byId('staffRecentCount').textContent = items.length;
   byId('staffRecentItems').innerHTML = items.map(item => `<div class="staffRecentRow" data-id="${escapeHtml(item.id)}">
-    <strong>${escapeHtml(item.title)}</strong>${button(text().copyReply, 'copy')}</div>`).join('')
+    <strong>${escapeHtml(item.title)}</strong>${item.mediaOnly ? button(text().copyImage, 'image') : button(text().copyReply, 'copy')}</div>`).join('')
     + (items.length ? `<div>${button(text().clearRecent, 'clear-recent')}</div>` : '');
 }
 
@@ -257,8 +257,9 @@ function renderResults() {
   for (const control of document.querySelectorAll('[data-view]')) control.setAttribute('aria-pressed', String(control.dataset.view === state.view));
   ui.items.dataset.layout = state.view;
   ui.items.innerHTML = items.map(item => {
-    const added = state.selected.includes(item.id);
-    const kind = [categoryLabel(item), item.topic].filter((value, i, list) => value && list.indexOf(value) === i).join(' · ');
+    const added = !item.mediaOnly && state.selected.includes(item.id);
+    const kind = item.mediaOnly ? categoryLabel(item)
+      : [categoryLabel(item), item.topic].filter((value, i, list) => value && list.indexOf(value) === i).join(' · ');
     const rate = item.rateNeedsReview ? label.confirmRate : item.price;
     const shortLines = item.short.split('\n').map(line => line.trim());
     const timing = shortLines.find(line => line.length <= 85
@@ -271,21 +272,25 @@ function renderResults() {
       && /\/assets\/images\/pages\/activities\/MBW-Activities-\d+[-_]/i.test(item.image);
     const image = state.view === 'cards' && item.image
       ? `<span class="staffCardMedia${roundArtwork ? ' staffCardMedia--artwork' : ''}">${itemImage(item)}</span>` : '';
+    const experience = item.category === 'tours' || item.category === 'activities';
+    const icon = experience && window.MBW_PRODUCT_EMOJI?.[item.productCode.split('-')[0]];
+    const mobileIcon = icon ? `<span class="staffProductEmoji" aria-hidden="true">${escapeHtml(icon)}</span>` : '';
     return `<li class="staffItem" data-id="${escapeHtml(item.id)}" data-added="${added}">
       <div class="staffItemText">
         <div class="staffItemHeader">
           <div><p class="staffKicker">${escapeHtml(kind)}</p><h3>${escapeHtml(item.title)}</h3></div>
-          ${image}
+          ${image}${mobileIcon}
         </div>
         ${rate || timing ? `<p class="staffFacts">
           ${rate ? `<span class="staffRate${item.rateNeedsReview ? ' staffRateNeedsReview' : ''}">${escapeHtml(rate)}</span>` : ''}
           ${timing ? `<span>${escapeHtml(excerpt(timing))}</span>` : ''}
         </p>` : ''}
-        ${state.view === 'cards' && summary && summary !== item.title ? `<p class="staffCardSummary">${escapeHtml(summary)}</p>` : ''}
+        ${state.view === 'cards' && !item.mediaOnly && summary && summary !== item.title ? `<p class="staffCardSummary">${escapeHtml(summary)}</p>` : ''}
       </div>
-      <div class="staffItemActions">
-        ${button(label.copyReply, 'copy', {primary: true})}
-        ${button(added ? label.added : label.add, 'add', {pressed: added})}
+      <div class="staffItemActions${item.mediaOnly ? ' staffMediaActions' : ''}">
+        ${item.mediaOnly
+          ? (item.image ? button(label.copyImage, 'image', {primary: true}) : '')
+          : button(label.copyReply, 'copy', {primary: true}) + button(added ? label.added : label.add, 'add', {pressed: added})}
         ${button(label.details, 'details')}
       </div>
     </li>`;
@@ -347,6 +352,12 @@ function renderDetails() {
   if (!item) return;
   const label = text();
   byId('staffDetailTitle').textContent = item.title;
+  if (item.mediaOnly) {
+    ui.detailsBody.innerHTML = item.image
+      ? `<div class="staffImagePreview">${itemImage(item)}</div>${button(label.copyImage, 'image', {primary: true})}`
+      : `<p class="staffState">${label.noResults}</p>`;
+    return;
+  }
   const facts = [
     item.price ? [label.rate, escapeHtml(item.price)] : null,
     item.updated ? [label.updated, escapeHtml(item.updated)] : null,
@@ -502,7 +513,7 @@ document.querySelector('.staffLibrary').addEventListener('click', event => {
   if (!item) return;
   if (action === 'copy') copyItem(item);
   if (action === 'details') openItem(item.id);
-  if (action === 'image') copy(item.image);
+  if (action === 'image') { copy(item.image); remember(item.id); }
   if (action === 'subject') copy(replyForItem(item).subject);
   if (action === 'add' || action === 'remove') {
     toggleItem(item.id);

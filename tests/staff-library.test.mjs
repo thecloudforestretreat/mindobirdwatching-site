@@ -18,9 +18,9 @@ test('short replies keep price conditions and email output removes WhatsApp synt
   const whatsApp = buildGuestReply([tour]);
   const email = buildGuestReply([tour], {channel: 'email', length: 'detailed'});
   assert.match(whatsApp.body, /\*Morning birdwatching\*/);
-  assert.match(whatsApp.body, /\$85 per person, minimum 2 guests\./);
+  assert.match(whatsApp.body, /Price: \$85 per person, minimum 2 guests/);
   assert.doesNotMatch(whatsApp.body, /Internal partner notes|youtu.be|test.webp/);
-  assert.match(email.body, /Includes reserve entry and transportation/);
+  assert.match(email.body, /Included: reserve entry and transportation/);
   assert.doesNotMatch(email.body, /\*|Internal partner notes/);
   assert.equal(email.subject, 'Morning birdwatching | Mindo Bird Watching');
 });
@@ -71,7 +71,7 @@ test('comparing multiple picks keeps a repeated availability question only once'
   ]});
   const {body} = buildGuestReply(items);
   assert.equal(body.split(question).length, 2);
-  assert.ok(body.endsWith(question));
+  assert.ok(body.endsWith(`${question}\n${row.source_full_url}`));
   assert.match(body, /\$85 per person, minimum 2 guests/);
   assert.match(body, /\$115 per person, minimum 2 guests/);
 });
@@ -80,4 +80,69 @@ test('the old macro activity image URL resolves to the existing circular artwork
   const artwork = 'https://mindobirdwatching.com/assets/images/pages/activities/MBW-Activities-21-Insect-Macro-Wildlife';
   const [item] = normalizeLibrary({items: [{...row, image_full_url: `${artwork}-green.png`}]});
   assert.equal(item.image, `${artwork}.jpg`);
+});
+
+test('the Five Toucans short copy keeps the itinerary and price with verified inclusions and a single closing', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row,
+    content_id: 'en-0001',
+    title: 'Full Day Tour - Quest for Five Toucans & the Andean Cock-of-the-Rock',
+    copy_short: '*Full Day Tour - Quest for Five Toucans & the Andean Cock-of-the-Rock*\nFull Day (5 AM - 3 PM)\nPrice: $115/person minimum 2 guests\nCock-of-the-rock viewing at dawn and a search for five toucan species.\nWhat date and group size are you considering?',
+    source_full_url: 'https://mindobirdwatching.com/tours/quest-five-toucans-guide/',
+  }]});
+  assert.equal(item.productCode, 'MBW006');
+  assert.equal(buildGuestReply([item]).body, [
+    '*Full Day Tour - Quest for Five Toucans & the Andean Cock-of-the-Rock*', '',
+    'Full Day (5 AM - 3 PM)', 'Price: $115/person minimum 2 guests',
+    'Cock-of-the-rock viewing at dawn and a search for five toucan species.',
+    'Included: Local birding guide, transportation from Mindo, reserve entrance fees, and use of binoculars.', '',
+    'What date and group size are you considering? Where would you like us to pick you up?',
+    'https://mindobirdwatching.com/tours/quest-five-toucans-guide/',
+  ].join('\n'));
+});
+
+test('bilingual tour reply keeps pickup localized and never adds it to admission-only options', () => {
+  const items = normalizeLibrary({items: [
+    {...row, content_id: 'en-0001'},
+    {...row, content_id: 'es-0002', language: 'es', title: 'Búsqueda de cinco tucanes',
+      copy_short: 'Búsqueda de cinco tucanes\nPrecio: $115/persona mínimo 2 personas\n¿Qué fecha y cuántas personas tienen en mente?'},
+    {...row, content_id: 'es-0028', language: 'es', subject: 'Actividades', title: 'Tour de mariposas'},
+  ]});
+  const spanish = items.find(item => item.id === 'es-0002');
+  const admission = items.find(item => item.id === 'es-0028');
+  assert.equal(spanish.translationKey, items.find(item => item.id === 'en-0001').translationKey);
+  const {body} = buildGuestReply([spanish, admission], {language: 'es'});
+  assert.match(body, /Incluye: Guía local/);
+  assert.equal(body.match(/¿Qué fecha y cuántas personas tienen en mente\?/g).length, 1);
+  assert.equal(body.match(/les gustaría que los recojamos/g).length, 1);
+  assert.doesNotMatch(buildGuestReply([admission], {language: 'es'}).body, /recojamos|Incluye:|\$10/);
+});
+
+test('inline inclusions and qualified prices keep their terms and move to their own lines', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, content_id: 'en-0017', subject: 'Activities', title: 'Nambillo Waterfall',
+    copy_short: 'Nambillo Waterfall: $10.50 per person, minimum 2. Includes transport when coordinated with our team. Confirm timing.',
+  }]});
+  const {body} = buildGuestReply([item]);
+  assert.match(body, /Price: \$10\.50 per person, minimum 2\nConfirm timing\./);
+  assert.match(body, /Included: transport when coordinated with our team\./);
+  assert.doesNotMatch(body, /pick you up/i);
+});
+
+test('promo images have a media action and cannot enter the reply payload', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, topic: 'Imagenes promocionales', source_full_url: 'https://mindobirdwatching.com/assets/promo.jpg',
+  }]});
+  assert.equal(item.category, 'media');
+  assert.equal(item.mediaOnly, true);
+  assert.deepEqual(buildGuestReply([item]), {body: '', subject: ''});
+});
+
+test('tubing variants keep their own translations while sharing the CRM product code', () => {
+  const make = (id, language) => ({...row, content_id:id, language, subject:'Activities'});
+  const items = normalizeLibrary({items: [make('en-0033','en'),make('es-0034','es'),make('en-0035','en'),make('es-0036','es')]});
+  const index = new Map(items.map(item => [item.id,item]));
+  assert.ok(items.every(item => item.productCode === 'ACT011'));
+  assert.equal(index.get('en-0033').translationKey, index.get('es-0034').translationKey);
+  assert.notEqual(index.get('en-0033').translationKey, index.get('es-0036').translationKey);
 });
