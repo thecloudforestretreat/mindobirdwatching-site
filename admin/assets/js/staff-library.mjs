@@ -47,7 +47,7 @@ const EN = {
 const ES = {
   title: 'Biblioteca del equipo', intro: 'Encuentra datos de los tours y respuestas para compartir con los visitantes.',
   copyBooking: 'Copiar enlace de reserva', filters: 'Filtros de la biblioteca', search: 'Buscar',
-  searchHint: 'Tour, precio, recogida, reseñas…', category: 'Categoría', all: 'Todas las categorías',
+  searchHint: 'Tour, precio, recogida, reseñas…', category: 'Categoría', all: 'Todas',
   language: 'Idioma de la respuesta', view: 'Vista de resultados', list: 'Lista', cards: 'Tarjetas',
   channel: 'Formato', length: 'Extensión', whatsapp: 'WhatsApp', email: 'Correo', short: 'Breve', detailed: 'Detallada',
   recent: 'Usados recientemente', clearRecent: 'Borrar historial', results: 'Resultados de la biblioteca',
@@ -261,9 +261,11 @@ function renderResults() {
     const kind = [categoryLabel(item), item.topic].filter((value, i, list) => value && list.indexOf(value) === i).join(' · ');
     const rate = item.rateNeedsReview ? label.confirmRate : item.price;
     const shortLines = item.short.split('\n').map(line => line.trim());
-    const summary = excerpt(shortLines.filter(line => excerpt(line) !== item.title && !/^\*?(?:price|precio):/i.test(line)).join('\n'));
     const timing = shortLines.find(line => line.length <= 85
       && /\b\d+(?:(?::\d{2})?\s*[ap]\.?m\b|(?:\s*[–-]\s*\d+)?\s+(?:hours?|horas?)\b)/i.test(line) && !/[$?]/.test(line));
+    const summary = excerpt(shortLines.filter(line => line !== timing && excerpt(line) !== item.title
+      && !/^\*?(?:price|precio):/i.test(line)
+      && !/^(?:What date and group size are you considering\?|¿Qué fecha y cuántas personas tienen en mente\?)$/i.test(line)).join('\n'));
     // This series has a circular illustration on a square canvas.
     const roundArtwork = item.category === 'activities'
       && /\/assets\/images\/pages\/activities\/MBW-Activities-\d+[-_]/i.test(item.image);
@@ -277,7 +279,7 @@ function renderResults() {
         </div>
         ${rate || timing ? `<p class="staffFacts">
           ${rate ? `<span class="staffRate${item.rateNeedsReview ? ' staffRateNeedsReview' : ''}">${escapeHtml(rate)}</span>` : ''}
-          ${rate && timing ? ' · ' : ''}${timing ? escapeHtml(timing) : ''}
+          ${timing ? `<span>${escapeHtml(excerpt(timing))}</span>` : ''}
         </p>` : ''}
         ${state.view === 'cards' && summary && summary !== item.title ? `<p class="staffCardSummary">${escapeHtml(summary)}</p>` : ''}
       </div>
