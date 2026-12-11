@@ -1,4 +1,4 @@
-import {activityBookingCount, buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-most-booked';
+import {activityBookingCount, buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-bold-labels';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
