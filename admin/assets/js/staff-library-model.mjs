@@ -263,7 +263,81 @@ function takePrice(body, title) {
   };
 }
 
-function experienceParts(item, content, length, channel) {
+const MANUAL_GROUP_QUOTES = new Set(['MBW007', 'MBW008', 'MBW009', 'MBW017', 'ACT017-BF']);
+
+function readGroupRate(value) {
+  const match = /^\$(\d+(?:\.\d{1,2})?)(?:\s*(?:\/\s*|(?:per|por)\s+)(pers(?:on(?:a)?)?|quad|cuadron))?(.*)$/.exec(searchText(value).replace(/\.$/, ''));
+  if (!match) return null;
+  const [, amount, unit, terms] = match;
+  const bounds = /^[,;]?\s+(?:with a |con )?min(?:imum|imo)?(?: of| de)?\s+(\d+)(?:\s+(?:guests?|people|persons?|personas?|participants?|participantes?))?(?:, (?:or|o) \$(\d+(?:\.\d{1,2})?) (?:group minimum|minimo por grupo))?$/.exec(terms);
+  if (terms && !bounds) return null;
+  const [, minimum, groupMinimum] = bounds || [];
+  const cents = Math.round(Number(amount) * 100);
+  const minGuests = Number(minimum || 1);
+  if (!Number.isSafeInteger(cents) || cents <= 0 || !Number.isSafeInteger(minGuests) || minGuests <= 0
+    || (groupMinimum && Math.round(Number(groupMinimum) * 100) !== cents * minGuests)) return null;
+  return {cents, unit: unit ? (unit.startsWith('pers') ? 'person' : 'quad') : '', minGuests};
+}
+
+function verifiedGroupRate(item, price) {
+  if (item.rateNeedsReview || MANUAL_GROUP_QUOTES.has(item.productCode)) return null;
+  const reply = readGroupRate(price);
+  const catalog = readGroupRate(item.price);
+  if (!reply?.unit || !catalog || reply.cents !== catalog.cents || (catalog.unit && catalog.unit !== reply.unit)) return null;
+  const copy = searchText(`${item.short}\n${item.detailed}`);
+  const seats = /(?:up to|hasta) (\d+) (?:guests can ride on one quad|personas en un cuadron)/.exec(copy);
+  if (reply.unit === 'quad' && !seats) return null;
+  const horses = /(?:maximum|maximo) (\d+) (?:horses|caballos)/.exec(copy);
+  return {
+    ...reply,
+    minGuests: Math.max(reply.minGuests, catalog.minGuests),
+    maxGuests: item.productCode === 'MBW010' ? 1 : horses ? Number(horses[1]) : null,
+    seats: seats ? Number(seats[1]) : null,
+  };
+}
+
+function wholeCount(value) {
+  const count = /^\d+$/.test(String(value ?? '')) ? Number(value) : 0;
+  return Number.isSafeInteger(count) && count > 0 ? count : 0;
+}
+
+export function calculateGroupTotal(rate, {guests: guestCount, quads: quadCount, confirmed} = {}) {
+  if (!rate || !confirmed) return {problem: 'rate'};
+  const guests = wholeCount(guestCount);
+  if (!guests) return {problem: 'guests'};
+  if (guests < rate.minGuests) return {problem: 'minimum'};
+  if (rate.maxGuests && guests > rate.maxGuests) return {problem: 'maximum'};
+  const quantity = rate.unit === 'quad' ? wholeCount(quadCount) : guests;
+  if (!quantity) return {problem: 'quads'};
+  if (rate.unit === 'quad' && quantity < Math.ceil(guests / rate.seats)) return {problem: 'capacity'};
+  const totalCents = quantity * rate.cents;
+  if (!Number.isSafeInteger(totalCents)) return {problem: 'quantity'};
+  return {totalCents, guests, quantity, unit: rate.unit};
+}
+
+export function groupMoney(cents, language) {
+  return '$' + new Intl.NumberFormat(language === 'es' ? 'es-EC' : 'en-US', {
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+}
+
+export function groupTotalText(total, language) {
+  const es = language === 'es';
+  const people = es ? `${total.guests} ${total.guests === 1 ? 'persona' : 'personas'}`
+    : `${total.guests} ${total.guests === 1 ? 'guest' : 'guests'}`;
+  const quads = es ? (total.quantity === 1 ? 'cuadrón' : 'cuadrones') : (total.quantity === 1 ? 'quad' : 'quads');
+  const units = total.unit === 'quad' ? `${total.quantity} ${quads} (${people})` : people;
+  return `${groupMoney(total.totalCents, language)} ${es ? 'para' : 'for'} ${units}`;
+}
+
+export function groupRateFor(item, length, channel) {
+  if (item.category !== 'tours' && item.category !== 'activities') return null;
+  const {rateText} = experienceParts(item, bodyFor(item, length, channel), length, channel);
+  return verifiedGroupRate(item, rateText);
+}
+
+function experienceParts(item, content, length, channel, quote) {
   const en = item.language !== 'es';
   let lines = content.split('\n');
   const closing = AVAILABILITY_QUESTIONS[item.language];
@@ -296,27 +370,33 @@ function experienceParts(item, content, length, channel) {
   const displayedPrice = price || (quoteOnly ? (en ? 'Based on the approved quote' : 'Según la cotización aprobada') : '');
   const formatLabel = label => channel === 'whatsapp' ? `*${label}:*` : `-${label}:`;
   const rate = displayedPrice ? `${formatLabel(en ? 'Price' : 'Precio')} ${displayedPrice}` : '';
+  const total = quote?.confirmed ? calculateGroupTotal(verifiedGroupRate(item, displayedPrice), quote) : null;
+  const groupLine = total?.totalCents
+    ? `${formatLabel(en ? 'Group total' : 'Total del grupo')} ${groupTotalText(total, item.language)}`
+    : '';
   const included = inclusions
     ? `${formatLabel(en ? 'Included' : 'Incluye')} ${inclusions}${/[.!?]$/.test(inclusions) ? '' : '.'}` : '';
-  const details = [body, rate, included].filter(Boolean).join('\n');
-  return {content: [title, details].filter(Boolean).join('\n\n'), askAvailability, pickup};
+  const details = [body, rate, groupLine, included].filter(Boolean).join('\n');
+  return {content: [title, details].filter(Boolean).join('\n\n'), askAvailability, pickup, rateText: displayedPrice, hasTotal: Boolean(groupLine)};
 }
 
-export function buildGuestReply(items, {language = 'en', channel = 'whatsapp', length = 'short', guest = '', links = {}} = {}) {
+export function buildGuestReply(items, {language = 'en', channel = 'whatsapp', length = 'short', guest = '', links = {}, quote} = {}) {
   const es = language === 'es';
   const selected = items.filter(item => !item.mediaOnly);
   const sections = [];
   const urls = new Set();
   let askAvailability = false;
   let pickup = false;
+  let quotedGroup = false;
   for (const item of selected) {
     const text = bodyFor(item, length, channel);
     const experience = item.category === 'tours' || item.category === 'activities';
     if (experience) {
-      const parts = experienceParts(item, text, length, channel);
+      const parts = experienceParts(item, text, length, channel, quote);
       sections.push(parts.content);
       askAvailability ||= parts.askAvailability;
       pickup ||= parts.pickup;
+      quotedGroup ||= parts.hasTotal;
     } else {
       const heading = channel === 'whatsapp' ? `*${item.title}*` : item.title;
       const needsHeading = selected.length > 1 && !searchText(plainText(text)).startsWith(searchText(item.title));
@@ -327,7 +407,8 @@ export function buildGuestReply(items, {language = 'en', channel = 'whatsapp', l
     if (pref.video === true && item.video) urls.add(item.video);
   }
   const greeting = guest.trim() ? (es ? `Hola, ${guest.trim()}.` : `Hi ${guest.trim()},`) : '';
-  const question = [askAvailability || pickup ? AVAILABILITY_QUESTIONS[language] : '', pickup ? PICKUP_QUESTIONS[language] : '']
+  const availability = quotedGroup ? (es ? '¿Qué fecha tienen en mente?' : 'What date are you considering?') : AVAILABILITY_QUESTIONS[language];
+  const question = [askAvailability || pickup ? availability : '', pickup ? PICKUP_QUESTIONS[language] : '']
     .filter(Boolean).join(' ');
   const tail = [question, ...urls].filter(Boolean).join('\n');
   const subject = selected.length === 1 ? `${selected[0].title.split(/[?!¡¿]/).find(Boolean) || selected[0].title} | Mindo Bird Watching`

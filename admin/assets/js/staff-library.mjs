@@ -1,4 +1,5 @@
-import {activityBookingCount, buildGuestReply, excerpt, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-reply-preview';
+import {activityBookingCount, buildGuestReply, calculateGroupTotal, excerpt, groupMoney, groupRateFor,
+  groupTotalText, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-group-total';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
@@ -16,6 +17,7 @@ const ui = {
   draftDialog: byId('staffDraftDialog'), details: byId('staffDetails'), detailsBody: byId('staffDetailBody'),
   guest: byId('staffGuestName'), subject: byId('staffSubject'), body: byId('staffPreview'),
   draftPreview: byId('staffDraftPreview'), draftBubble: byId('staffDraftBubble'),
+  draftQuote: byId('staffDraftQuote'),
   notice: byId('staffDraftNotice'), openDraft: byId('openDraft'), toast: byId('staffToast'),
   clipboard: byId('staffClipboard'), clipboardText: byId('staffClipboardText'),
 };
@@ -50,6 +52,17 @@ const EN = {
   edited: 'Your edits are kept in this draft. Rebuild to use the current items and format.',
   missingTranslations: 'Some selected items have no linked translation. Your original draft is still saved in its language.',
   savedReply: 'Reply copied', count: n => `${n} ${n === 1 ? 'result' : 'results'}`,
+  groupTotal: 'Group total', confirmedGuests: 'Confirmed guests', confirmedQuads: 'Confirmed quads',
+  confirmQuoteRate: 'I’ve confirmed the rate', confirmQuoteRates: 'I’ve confirmed these rates',
+  personRate: 'per person', quadRate: 'per quad', minimumGuests: n => `Minimum ${n} guests`,
+  quoteProblems: {
+    guests: () => 'Enter the confirmed number of guests as a whole number.',
+    quads: () => 'Enter the confirmed number of quads.',
+    capacity: rate => `The selected quads fit up to ${rate.seats} guests each. Confirm enough vehicles for the group.`,
+    minimum: rate => `This rate requires at least ${rate.minGuests} guests.`,
+    maximum: rate => `This rate covers up to ${rate.maxGuests} ${rate.maxGuests === 1 ? 'guest' : 'guests'}.`,
+    quantity: () => 'Check the entered quantity.',
+  },
   categories: {tours: 'Tours', activities: 'Activities', questions: 'Questions', transportation: 'Transportation',
     accommodation: 'Accommodation', social: 'Social & reviews', media: 'Promo images', general: 'General'},
 };
@@ -83,6 +96,17 @@ const ES = {
   edited: 'El borrador conserva tus cambios. Vuelve a generar la respuesta para aplicar la selección y el formato actuales.',
   missingTranslations: 'Algunos elementos no tienen una traducción vinculada. El borrador original se conserva en su idioma.',
   savedReply: 'Respuesta copiada', count: n => `${n} ${n === 1 ? 'resultado' : 'resultados'}`,
+  groupTotal: 'Total del grupo', confirmedGuests: 'Personas confirmadas', confirmedQuads: 'Cuadrones confirmados',
+  confirmQuoteRate: 'Confirmé la tarifa', confirmQuoteRates: 'Confirmé estas tarifas',
+  personRate: 'por persona', quadRate: 'por cuadrón', minimumGuests: n => `Mínimo ${n} personas`,
+  quoteProblems: {
+    guests: () => 'Ingresa el número confirmado de personas como un número entero.',
+    quads: () => 'Ingresa el número confirmado de cuadrones.',
+    capacity: rate => `En cada cuadrón pueden ir hasta ${rate.seats} personas. Confirma los vehículos necesarios para el grupo.`,
+    minimum: rate => `Esta tarifa requiere al menos ${rate.minGuests} personas.`,
+    maximum: rate => `Esta tarifa cubre hasta ${rate.maxGuests} ${rate.maxGuests === 1 ? 'persona' : 'personas'}.`,
+    quantity: () => 'Verifica la cantidad ingresada.',
+  },
   categories: {tours: 'Tours', activities: 'Actividades', questions: 'Preguntas', transportation: 'Transporte',
     accommodation: 'Alojamiento', social: 'Redes y reseñas', media: 'Imágenes promocionales', general: 'General'},
 };
@@ -107,6 +131,7 @@ const drafts = savedDrafts || { en: {
   guest: olderDraft.guestName, body: olderDraft.manualDraft ? olderDraft.message : null,
 } };
 let recent = storedIds(readStored('localStorage', RECENT_KEY, []));
+const emptyQuote = () => ({guests: '', quads: '', rateKey: ''});
 const state = {
   language: settings.language === 'es' ? 'es' : 'en',
   view: settings.view === 'cards' ? 'cards' : 'list',
@@ -115,6 +140,7 @@ const state = {
   items: [], category: '', query: '', selected: [], links: {}, detailsId: '',
   sort: 'library', bookingData: null, bookingLoading: false,
   editedBody: null, editedSubject: null, loading: true, loadError: false, cached: false,
+  draftQuote: emptyQuote(), itemQuote: emptyQuote(),
 };
 const text = () => state.language === 'es' ? ES : EN;
 const languageItems = () => state.items.filter(item => item.language === state.language);
@@ -173,7 +199,7 @@ function saveSettings() {
 function saveDraft() {
   drafts[state.language] = {
     selected: state.selected, links: state.links, guest: ui.guest.value,
-    body: state.editedBody, subject: state.editedSubject,
+    body: state.editedBody, subject: state.editedSubject, quote: state.draftQuote,
   };
   writeStored('sessionStorage', DRAFT_KEY, drafts);
 }
@@ -183,6 +209,10 @@ function restoreDraft(draft = {}) {
   state.links = draft.links && typeof draft.links === 'object' ? draft.links : {};
   state.editedBody = typeof draft.body === 'string' ? draft.body : null;
   state.editedSubject = typeof draft.subject === 'string' ? draft.subject : null;
+  state.draftQuote = emptyQuote();
+  for (const key of Object.keys(state.draftQuote)) {
+    if (typeof draft.quote?.[key] === 'string') state.draftQuote[key] = draft.quote[key];
+  }
   ui.guest.value = typeof draft.guest === 'string' ? draft.guest : '';
 }
 
@@ -229,10 +259,12 @@ function renderCategories() {
   ui.category.value = state.category;
 }
 
-function toggleItem(id, {addOnly = false} = {}) {
+function toggleItem(id, {addOnly = false, quote} = {}) {
   const isSelected = state.selected.includes(id);
   if (isSelected && addOnly) return;
+  if (!state.selected.length && quote) state.draftQuote = {...quote};
   state.selected = isSelected ? state.selected.filter(itemId => itemId !== id) : [...state.selected, id];
+  if (!state.selected.length) state.draftQuote = emptyQuote();
   if (!isSelected) remember(id);
   saveDraft();
   renderResults();
@@ -341,10 +373,61 @@ function renderWhatsAppPreview(bubble, value) {
   bubble.replaceChildren(...nodes);
 }
 
+function quoteRates(items) {
+  if (state.cached) return [];
+  return items.flatMap(item => {
+    const rate = groupRateFor(item, state.length, state.channel);
+    return rate ? [{item, rate}] : [];
+  });
+}
+
+function rateKey(entries) {
+  return entries.length ? JSON.stringify(entries.map(({item, rate}) => [item.id, rate])) : '';
+}
+
+function confirmedQuote(values, entries) {
+  return {...values, confirmed: Boolean(values.rateKey && values.rateKey === rateKey(entries))};
+}
+
+function renderQuotePanel(panel, entries, quote) {
+  panel.hidden = !entries.length;
+  if (!entries.length) return;
+  if (!panel.firstElementChild) panel.append(byId('staffQuoteTemplate').content.cloneNode(true));
+
+  const label = text();
+  const plural = entries.length > 1;
+  for (const node of panel.querySelectorAll('[data-label]')) node.textContent = label[node.dataset.label];
+  const confirmation = panel.querySelector('[data-quote-field="confirmed"]');
+  confirmation.checked = quote.confirmed;
+  confirmation.nextElementSibling.textContent = plural ? label.confirmQuoteRates : label.confirmQuoteRate;
+  panel.querySelector('[data-quad-count]').hidden = entries.every(({rate}) => rate.unit !== 'quad');
+  for (const key of ['guests', 'quads']) {
+    const input = panel.querySelector(`[data-quote-field="${key}"]`);
+    if (input.value !== quote[key]) input.value = quote[key];
+  }
+
+  const prefix = item => plural ? `${item.title} · ` : '';
+  panel.querySelector('.staffQuoteRates').innerHTML = entries.map(({item, rate}) => {
+    const unit = rate.unit === 'quad' ? label.quadRate : label.personRate;
+    const minimum = rate.minGuests > 1 ? ` · ${label.minimumGuests(rate.minGuests)}` : '';
+    return `<li>${escapeHtml(`${prefix(item)}${groupMoney(rate.cents, state.language)} ${unit}${minimum}`)}</li>`;
+  }).join('');
+  const results = panel.querySelector('.staffQuoteResults');
+  results.hidden = !quote.confirmed;
+  const messages = quote.confirmed ? entries.map(({item, rate}) => {
+    const total = calculateGroupTotal(rate, quote);
+    const message = total.problem ? label.quoteProblems[total.problem](rate) : groupTotalText(total, state.language);
+    return `<li${total.problem ? ' class="staffQuoteProblem"' : ''}>${escapeHtml(prefix(item) + message)}</li>`;
+  }).join('') : '';
+  if (results.innerHTML !== messages) results.innerHTML = messages;
+}
+
 function renderDraft() {
   const label = text();
   const items = selectedItems();
-  const generated = buildGuestReply(items, currentOptions());
+  const rates = state.editedBody === null ? quoteRates(items) : [];
+  const quote = confirmedQuote(state.draftQuote, rates);
+  const generated = buildGuestReply(items, {...currentOptions(), quote});
   const hasDraft = items.length > 0 || Boolean(state.editedBody);
   const edited = state.editedBody !== null || state.editedSubject !== null;
   const isEmail = state.channel === 'email';
@@ -360,6 +443,7 @@ function renderDraft() {
   byId('staffEmailSubject').hidden = !isEmail;
   byId('openWhatsApp').hidden = isEmail;
   byId('copyDraft').textContent = isEmail ? label.copyEmail : label.copyWhatsApp;
+  renderQuotePanel(ui.draftQuote, rates, quote);
   const body = state.editedBody ?? generated.body;
   const subject = state.editedSubject ?? generated.subject;
   if (ui.body.value !== body) ui.body.value = body;
@@ -406,16 +490,16 @@ function renderDetails() {
     ...[['page', item.page], ['video', item.video]].filter(([, url]) => url)
       .map(([type, url]) => [label[type], `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`]),
   ].filter(Boolean);
-  const {body} = replyForItem(item);
   const isEmail = state.channel === 'email';
   const selected = state.selected.includes(item.id);
   const internal = item.staffNotes
     ? `<details class="staffInternal"><summary>${label.staffNotes}</summary><p class="staffInternalNote">${escapeHtml(item.staffNotes)}</p></details>` : '';
   ui.detailsBody.innerHTML = `
     <div class="staffFormats" data-formats></div>
+    <div id="staffItemQuote" hidden></div>
     <section class="staffPreviewSection" aria-labelledby="staffItemPreviewHeading">
       <h3 id="staffItemPreviewHeading">${isEmail ? label.guestPreview : label.whatsAppPreview}</h3>
-      ${isEmail ? `<p class="staffGuestPreview">${escapeHtml(body)}</p>`
+      ${isEmail ? '<p class="staffGuestPreview"></p>'
         : '<div class="staffMessageStage"><p class="staffMessageBubble" dir="auto"></p></div>'}
     </section>
     <div class="staffDetailActions">
@@ -428,23 +512,33 @@ function renderDetails() {
     ${item.image ? `<section><h3>${label.image}</h3><div class="staffImagePreview">${itemImage(item)}</div>${button(label.copyImage, 'image')}</section>` : ''}
     ${internal}`;
   renderFormatControl(ui.detailsBody.querySelector('[data-formats]'));
-  if (!isEmail) renderWhatsAppPreview(ui.detailsBody.querySelector('.staffMessageBubble'), body);
+  renderItemReply(item);
+}
+
+function renderItemReply(item) {
+  const rates = quoteRates([item]);
+  const quote = confirmedQuote(state.itemQuote, rates);
+  renderQuotePanel(byId('staffItemQuote'), rates, quote);
+  const {body} = replyForItem(item, quote);
+  if (state.channel === 'email') ui.detailsBody.querySelector('.staffGuestPreview').textContent = body;
+  else renderWhatsAppPreview(ui.detailsBody.querySelector('.staffMessageBubble'), body);
 }
 
 function openItem(id) {
   state.detailsId = id;
+  state.itemQuote = emptyQuote();
   renderDetails();
   ui.details.showModal();
   ui.detailsBody.scrollTop = 0;
   remember(id);
 }
 
-function replyForItem(item) {
-  return buildGuestReply([item], {...currentOptions(), guest: '', links: {}});
+function replyForItem(item, quote) {
+  return buildGuestReply([item], {...currentOptions(), guest: '', links: {}, quote});
 }
 
-function copyItem(item) {
-  copy(replyForItem(item).body, text().savedReply);
+function copyItem(item, quote) {
+  copy(replyForItem(item, quote).body, text().savedReply);
   remember(item.id);
 }
 
@@ -466,6 +560,7 @@ function changeLanguage(language) {
     restoreDraft({
       selected: matched.map(([, item]) => item.id), guest: ui.guest.value,
       links: Object.fromEntries(matched.map(([old, item]) => [item.id, state.links[old.id] || {}])),
+      quote: {...state.draftQuote, rateKey: ''},
     });
   }
   saveSettings();
@@ -597,12 +692,13 @@ document.querySelector('.staffLibrary').addEventListener('click', event => {
   }
   const item = recordFor(target.closest('[data-id]')?.dataset.id || state.detailsId);
   if (!item) return;
-  if (action === 'copy') copyItem(item);
+  const itemQuote = target.closest('#staffDetailBody') ? state.itemQuote : undefined;
+  if (action === 'copy') copyItem(item, itemQuote && confirmedQuote(itemQuote, quoteRates([item])));
   if (action === 'details') openItem(item.id);
   if (action === 'image') { copy(item.image); remember(item.id); }
   if (action === 'subject') copy(replyForItem(item).subject);
   if (action === 'add' || action === 'remove') {
-    toggleItem(item.id);
+    toggleItem(item.id, {quote: itemQuote});
     if (action === 'remove') {
       const next = byId('staffDraftItems').querySelector('[data-action="remove"]');
       if (next) next.focus({preventScroll: true});
@@ -633,6 +729,18 @@ document.querySelector('.staffLibrary').addEventListener('change', event => {
     saveDraft();
     renderDraft();
   }
+});
+
+document.querySelector('.staffLibrary').addEventListener('input', event => {
+  const {target} = event;
+  const field = target.dataset.quoteField;
+  if (!field) return;
+  const item = target.closest('#staffItemQuote') ? recordFor(state.detailsId) : null;
+  const values = item ? state.itemQuote : state.draftQuote;
+  if (field === 'confirmed') values.rateKey = target.checked ? rateKey(quoteRates(item ? [item] : selectedItems())) : '';
+  else values[field] = target.value;
+  if (item) renderItemReply(item);
+  else { saveDraft(); renderDraft(); }
 });
 
 ui.guest.addEventListener('input', () => { saveDraft(); renderDraft(); });
