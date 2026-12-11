@@ -2149,6 +2149,7 @@
       const rows=groups.map(([label,keys])=>({label,value:attributionValue(record,...keys)})).filter(item=>window.MBWInquiryEvidence.usable(item.value));
       els.attributionSummary.textContent=evidence.evidence;
       const cards=[["Contact channel",record.source_type||"Not recorded"],["Captured marketing source",evidence.source||"Unknown"],["Guest-reported source",evidence.guest.source||"Not provided"],["Message page",evidence.guest.page||"Not provided"]];
+      if (["site_contact","site_book_tour"].includes(record.source_type)) cards.push(["Form submission page",attributionValue(record,"source_page")||"Not recorded"]);
       const grid=items=>`<div class="attributionGrid">${items.map(([label,value])=>`<div class="attributionItem"><b>${esc(label)}</b><span>${esc(value)}</span></div>`).join("")}</div>`;
       els.attributionPanelBody.innerHTML=`<p>${esc(evidence.explanation)}</p>${grid(cards)}<details><summary>Captured reference details (${rows.length})</summary>${grid(rows.map(item=>[item.label,item.value]))}</details>`;
       }

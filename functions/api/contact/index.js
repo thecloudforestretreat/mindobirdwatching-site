@@ -1,3 +1,4 @@
+import {formSubmissionPage, setInquiryReference} from "../../_shared/form-attribution.js";
 import {productForFormChoice} from "../../_shared/activity-choices.js";
 // functions/api/contact/index.js
 // MBW Contact proxy: Turnstile verify -> forward to Google Apps Script web app
@@ -12,9 +13,9 @@ export async function onRequestPost({ request, env }) {
   const turnstileSecret = env.TURNSTILE_SECRET_KEY;
   const sharedSecret = env.CF_SHARED_SECRET;
 
-  function iframeReply(status, message) {
+  function iframeReply(status, message, reference = "") {
     if ((request.headers.get("accept") || "").includes("application/json")) {
-      return Response.json({ status, message: message || "" }, { headers: { "cache-control":"no-store" } });
+      return Response.json({ status, message: message || "", ...(reference ? {reference} : {}) }, { headers: { "cache-control":"no-store" } });
     }
     const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>
@@ -22,7 +23,7 @@ export async function onRequestPost({ request, env }) {
   try{
     parent.postMessage({ type:"mbw-contact", status:${JSON.stringify(
       status
-    )}, message:${JSON.stringify(message || "")} }, "*");
+    )}, message:${JSON.stringify(message || "")}, reference:${JSON.stringify(reference)} }, "*");
   }catch(e){}
 })();
 </script>
@@ -126,6 +127,11 @@ export async function onRequestPost({ request, env }) {
     }
     Object.entries(canonical).forEach(([key, value]) => body.set(key, value));
 
+    const sourcePage = formSubmissionPage(request, body.get("source_page"), ["/contact/", "/es/contacto/"]);
+    if (sourcePage) body.set("source_page", sourcePage);
+    else body.delete("source_page");
+    const reference = setInquiryReference(body);
+
     // This is what your Apps Script checks:
     body.append("cf_secret", sharedSecret);
 
@@ -185,7 +191,7 @@ export async function onRequestPost({ request, env }) {
       return iframeReply("error", (payload && payload.message) ? payload.message : "Contact failed.");
     }
 
-    return iframeReply("ok", "");
+    return iframeReply("ok", "", reference);
   } catch (e) {
     return iframeReply("error", "Server error. Please try again, or email us at mindobirdwatching@gmail.com.");
   }

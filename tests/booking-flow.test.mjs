@@ -128,13 +128,13 @@ test('Book a Tour forwards an operational reference without marketing consent an
  assert.match(JSON.parse(unavailable.html).reference,/^ci_o_[a-f0-9]{32}$/);
 });
 
-test('Book a Tour CRM mapping retains the guest answer as self-reported evidence',()=>{
+test('Website form CRM mapping retains the guest answer as self-reported evidence',()=>{
  const router=read('deployment/multi-invoice-ledger/crm-router.gs');
  const source=name=>{const start=router.indexOf('function '+name+'(');return router.slice(start,router.indexOf('\n}',start)+2);};
  const context={clean_:value=>String(value??'').trim(),joinPhone_:()=>'',pickupLocationFromTourItems_:()=>'',mapAttributionFields_:row=>({contactIntentId:row.contact_intent_id}),routeSubmissionToCrm_:row=>row};
  vm.createContext(context);
- for(const name of ['bookTourSourceNotes_','mapBookTourRow_','routeBookTourSubmission_'])vm.runInContext(source(name),context);
- for(const map of [context.mapBookTourRow_,context.routeBookTourSubmission_]){
+ for(const name of ['formSourceNotes_','mapBookTourRow_','routeBookTourSubmission_','mapContactRow_','routeContactSubmission_'])vm.runInContext(source(name),context);
+ for(const map of [context.mapBookTourRow_,context.routeBookTourSubmission_,context.mapContactRow_,context.routeContactSubmission_]){
  const row=map({how_did_you_hear_about_us:'Google',contact_intent_id:'ci_o_test'},172);
  assert.deepEqual(JSON.parse(row.internalNotes.split('[MBW_SOURCE_EVIDENCE] ')[1]),{source:'Google',page:'',evidence:'guest_reported'});
  assert.equal(row.contactIntentId,'ci_o_test');
@@ -157,4 +157,20 @@ test('booking preserves the exact form page without attaching URL tracking data'
  assert.equal(partner.forwarded.get('source_page'),'https://chocoandinotours.com/es/reservar-tour/');
  const invalid=await submit(booking.onRequestPost,{source_page:'https://example.com/book-tour/'});
  assert.equal(invalid.forwarded.has('source_page'),false);
+});
+
+test('Contact retains the form page and guest answer independently of consent',async()=>{
+ const fields={how_did_you_hear_about_us:'Hotel',contact_intent_id:'ci_saved_intent',utm_source:'google',
+   website_session_id:'tracked-session',landing_page:'https://mindobirdwatching.com/'};
+ const declined=await submit(contact.onRequestPost,{...fields,consent_status:'rejected'},true,true,
+   'https://mindobirdwatching.com/es/contacto/?utm_source=qa');
+ assert.match(JSON.parse(declined.html).reference,/^ci_o_[a-f0-9]{32}$/);
+ assert.equal(declined.forwarded.get('source_page'),'https://mindobirdwatching.com/es/contacto/');
+ assert.equal(declined.forwarded.get('how_did_you_hear_about_us'),'Hotel');
+ for(const field of ['utm_source','website_session_id','landing_page'])assert.equal(declined.forwarded.has(field),false);
+ const accepted=await submit(contact.onRequestPost,{...fields,consent_status:'accepted',
+   source_page:'https://mindobirdwatching.com/contact/#contactForm'},true,true);
+ assert.equal(JSON.parse(accepted.html).reference,'ci_saved_intent');
+ assert.equal(accepted.forwarded.get('utm_source'),'google');
+ assert.equal(accepted.forwarded.get('source_page'),'https://mindobirdwatching.com/contact/');
 });

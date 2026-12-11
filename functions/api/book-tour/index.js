@@ -1,3 +1,5 @@
+import {formSubmissionPage, setInquiryReference} from "../../_shared/form-attribution.js";
+export {setInquiryReference as setBookingReference} from "../../_shared/form-attribution.js";
 import {activityChoices, productForFormChoice} from "../../_shared/activity-choices.js";
 // functions/api/book-tour/index.js
 // MBW Book Tour proxy: Turnstile verify -> forward to Google Apps Script web app
@@ -6,35 +8,6 @@ import {activityChoices, productForFormChoice} from "../../_shared/activity-choi
 // - GAS_WEB_APP_URL   (preferred)
 //   OR GAS_BOOK_TOUR_URL (legacy name supported)
 // - CF_SHARED_SECRET
-
-// Use the existing message-only reference format for operational intake.
-export function setBookingReference(body) {
-  const hasConsent = body.get("consent_status") === "accepted";
-  const captured = body.get("contact_intent_id") || "";
-  if (hasConsent && /^ci_(?!o_)[A-Za-z0-9_-]{4,120}$/.test(captured)) return captured;
-
-  for (const key of [...body.keys()]) {
-    if (/^(?:website_(?:visitor|session)_id|first_touch_.*|last_touch_.*|utm_.*|meta_.*|attribution_.*|gclid|gbraid|wbraid|fbclid)$/i.test(key)) body.delete(key);
-  }
-  const reference = "ci_o_" + crypto.randomUUID().replace(/-/g, "");
-  body.set("contact_intent_id",reference);
-  body.set("attribution_status","message_only");
-  body.set("attribution_quality","unverified");
-  return reference;
-}
-
-function bookingFormPage(request, submittedPage) {
-  for (const value of [request.headers.get("referer"), submittedPage]) {
-    try {
-      const url = new URL(value);
-      const host = url.hostname.replace(/^www\./, "");
-      if (url.protocol !== "https:" || !["mindobirdwatching.com", "mindotours.com", "chocoandinotours.com"].includes(host)) continue;
-      const path = url.pathname.replace(/\/+$/, "") + "/";
-      if (["/book-tour/", "/es/reservar-tour/", "/mindo-cloud-forest-tours/", "/es/tours-bosque-nublado-mindo/"].includes(path)) return "https://" + host + path;
-    } catch (_) { /* The submission can proceed without a page URL. */ }
-  }
-  return "";
-}
 
 export async function onRequestPost({ request, env }) {
   const gasUrl = env.GAS_WEB_APP_URL || env.GAS_BOOK_TOUR_URL;
@@ -223,11 +196,11 @@ export async function onRequestPost({ request, env }) {
     }
     Object.entries(canonical).forEach(([key, value]) => body.set(key, value));
 
-    const sourcePage = bookingFormPage(request, body.get("source_page"));
+    const sourcePage = formSubmissionPage(request, body.get("source_page"), ["/book-tour/", "/es/reservar-tour/", "/mindo-cloud-forest-tours/", "/es/tours-bosque-nublado-mindo/"]);
     if (sourcePage) body.set("source_page", sourcePage);
     else body.delete("source_page");
 
-    const reference = setBookingReference(body);
+    const reference = setInquiryReference(body);
 
     // This is what your Apps Script checks:
     body.append("cf_secret", sharedSecret);

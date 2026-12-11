@@ -1007,11 +1007,11 @@ function mapContactRow_(row, rowNumber) {
     pickupLocation: row.pickup_location || pickupLocationFromTourItems_(row.tour_items_json || row.tour_items),
     specialInterests: row.special_interests,
     messageQuestions: row.message_questions,
-    internalNotes: "Imported from raw contacts row " + rowNumber + "."
+    internalNotes: formSourceNotes_(row, "Imported from raw contacts row " + rowNumber + ".")
   }, mapAttributionFields_(row));
 }
 
-function bookTourSourceNotes_(row, notes) {
+function formSourceNotes_(row, notes) {
   const source = clean_(row.how_did_you_hear_about_us).slice(0, 160);
   return source ? notes + "\n[MBW_SOURCE_EVIDENCE] " + JSON.stringify({source:source,page:"",evidence:"guest_reported"}) : notes;
 }
@@ -1043,7 +1043,7 @@ function mapBookTourRow_(row, rowNumber) {
     pickupLocation: row.pickup_location || pickupLocationFromTourItems_(row.tour_items_json || row.tour_items),
     specialInterests: row.special_interests,
     messageQuestions: row.message_questions,
-    internalNotes: bookTourSourceNotes_(row, "Imported from raw book_tour row " + rowNumber + ". Existing raw status: " + clean_(row.status)),
+    internalNotes: formSourceNotes_(row, "Imported from raw book_tour row " + rowNumber + ". Existing raw status: " + clean_(row.status)),
     rawStatus: row.status
   }, mapAttributionFields_(row));
 }
@@ -1190,7 +1190,7 @@ function routeContactSubmission_(data, sourceRow) {
     pickupLocation: data.pickup_location || pickupLocationFromTourItems_(data.tour_items_json || data.tour_items),
     specialInterests: data.special_interests,
     messageQuestions: data.message_questions,
-    internalNotes: "Raw contact form submission."
+    internalNotes: formSourceNotes_(data, "Raw contact form submission.")
   }, mapAttributionFields_(data)));
 }
 
@@ -1221,7 +1221,7 @@ function routeBookTourSubmission_(data, sourceRow) {
     pickupLocation: data.pickup_location || pickupLocationFromTourItems_(data.tour_items_json || data.tour_items),
     specialInterests: data.special_interests,
     messageQuestions: data.message_questions,
-    internalNotes: bookTourSourceNotes_(data, "Raw book-tour form submission.")
+    internalNotes: formSourceNotes_(data, "Raw book-tour form submission.")
   }, mapAttributionFields_(data)));
 }
 
