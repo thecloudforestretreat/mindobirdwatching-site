@@ -1,0 +1,13 @@
+const fs=require('fs'),assert=require('assert'),patches=JSON.parse(fs.readFileSync('n8n/social-performance-patches.json'));const f=['guq5d8gfb8kQVuvX','hanQYh1kxgtgIemQ'].map(id=>({nodes:Object.entries(patches[id]).map(([name,parameters])=>({name,parameters}))}));for(const w of f)for(const n of w.nodes)if(n.parameters.jsCode)new Function(n.parameters.jsCode);
+const nodes=f[0].nodes,code=name=>nodes.find(n=>n.name===name).parameters.jsCode;
+const fake=hour=>class extends Date{constructor(...a){super(...(a.length?a:['2026-12-14T'+String(hour+5).padStart(2,'0')+':00:00Z']))}static now(){return new this().getTime()}};
+const claim=new Function('$json','Date',code('[CORE] Claim Destinations Before Publishing'));
+const final=new Function('$json',code('[CORE] Finalize Publication State'));
+const row={post_id:'82',reel_id:'test',scheduled_date:'12/14/2026',scheduled_time:'2:00 PM',post_to_instagram:true,post_to_facebook:true,post_on_youtube:true,facebook_publish_state:'TIMING_TEST_PENDING_17'};
+let r=claim(row,fake(14)).json;assert(r.instagram_publish_claim_id);assert(!r.facebook_publish_claim_id);assert(r.youtube_publish_claim_id);assert.equal(r.facebook_publish_state,'TIMING_TEST_PENDING_17');
+r={...r,instagram_post_id:'ig',youtube_post_id:'yt',instagram_publish_state:'PUBLISHED',youtube_publish_state:'PUBLISHED',post_to_instagram:true,post_to_facebook:true,post_on_youtube:true};r=final(r).json;assert.equal(r.status,'Scheduled');
+let later=claim(r,fake(17)).json;assert.equal(later.post_to_instagram,false);assert.equal(later.post_on_youtube,false);assert(later.facebook_publish_claim_id);later.facebook_post_id='fb';later=final(later).json;assert.equal(later.status,'Published');
+assert.throws(()=>claim({...r,facebook_publish_claim_id:'ambiguous'},fake(17)),/reconcil|claim/i);
+let bad=claim(row,fake(14)).json;bad=final({...bad,post_to_instagram:true,post_on_youtube:true}).json;assert.equal(bad.status,'Needs Attention');
+const gate=nodes.find(n=>n.name==='[CORE] If: Scheduled & time passed (reload)').parameters.conditions.conditions[0].leftValue;new Function('$json','DateTime','return '+gate.slice(3,-2));
+console.log('PASS syntax, 14:00 skips Facebook, durable pending state, 17:00 Facebook only, ambiguous claim blocks, actual failures stay Needs Attention');

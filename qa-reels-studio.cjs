@@ -6,7 +6,7 @@ const ui = fs.readFileSync("admin/assets/js/reels-studio.js", "utf8");
 const api = fs.readFileSync("functions/api/admin/reels/index.js", "utf8");
 
 assert(ui.includes('var API = "/api/admin/reels";'), "Reels Studio must use the unified same-origin Pages Function");
-assert(html.includes('reels-studio.js?v=22'), "Reels Studio asset cache key must expose retention checks");
+assert(html.includes('reels-studio.js?v=timing-20261211'), "Reels Studio asset cache key must expose retention checks");
 assert(html.includes('reels-studio-v9.css'), "Reels Studio CSS cache key must expose retention check styles");
 assert(ui.includes('Number(row.quality_score || 0) >= 92'), "Reels Studio must not present copy below quality 92 as approved");
 assert(ui.includes('copyValidationIssues(row).length === 0'), "Reels Studio must verify copy content instead of trusting a stored quality score");
@@ -55,6 +55,6 @@ assert(api.includes('`Opening 0–3 seconds: ${openingAction}`') && api.includes
 console.log(JSON.stringify({
   ok: true,
   api: "https://mindobirdwatching.com/api/admin/reels",
-  cacheKey: "v22",
+  cacheKey: "timing-20261211",
   handlers: ["GET", "POST", "OPTIONS"]
 }, null, 2));

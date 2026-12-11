@@ -22,7 +22,7 @@
   function field(row) { for (var i = 1; i < arguments.length; i += 1) if (has(row[arguments[i]])) return row[arguments[i]]; return ""; }
   function rowId(row) { return clean(field(row, "reel_id", "post_id", "row_number")); }
   function youtubeUrl(row) { var direct = clean(row.youtube_url); var id = clean(row.youtube_post_id); return direct || (id ? "https://www.youtube.com/watch?v=" + encodeURIComponent(id) : ""); }
-  function scheduledValue(row) { return [clean(row.scheduled_date), clean(row.scheduled_time)].filter(Boolean).join(" · "); }
+  function scheduledValue(row) { return [clean(row.scheduled_date), clean(row.scheduled_time)].filter(Boolean).join(" · ")+(row.facebook_publish_state==="TIMING_TEST_PENDING_17"?" · Facebook 5:00 PM ET":""); }
   function isoDate(value) {
     var text = clean(value);
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
@@ -49,6 +49,7 @@
   function isOverdue(row) {
     if (!row || bucketBase(row) !== "upcoming") return false;
     if (reconciliationPlatforms(row).length) return false;
+    if(row.facebook_publish_state==="TIMING_TEST_PENDING_17" && automatedPlatforms(row).filter(function(p){return p!=="facebook";}).every(function(p){return Boolean(platformId(row,p));}) && !scheduleIsPast(row.scheduled_date,"5:00 PM"))return false;
     return scheduleIsPast(row.scheduled_date, row.scheduled_time) && !automatedPlatforms(row).every(function (platform) { return Boolean(platformId(row, platform)); });
   }
   function platformSelected(row, platform) {
@@ -307,7 +308,7 @@
   }
   function render() { renderCounts(); renderCards(); }
 
-  function openComposer() { setDefaultBatchSchedule(false); $("composerBackdrop").hidden = false; document.body.style.overflow = "hidden"; if (!$("batchItems").children.length) addBatchRow(); applyTimingGuidance(); }
+  function openComposer() { setDefaultBatchSchedule(false); loadCarouselSchedule(); $("composerBackdrop").hidden = false; document.body.style.overflow = "hidden"; if (!$("batchItems").children.length) addBatchRow(); applyTimingGuidance(); }
   function closeComposer() { $("composerBackdrop").hidden = true; document.body.style.overflow = ""; }
   function todayInEastern() { return easternNow().date; }
   function defaultStartDate() { return addDays(todayInEastern(), 1, false); }
@@ -321,7 +322,7 @@
     var start = $("batchStartDate");
     start.min = todayInEastern();
     if (force || !start.value || start.value < start.min) start.value = defaultStartDate();
-    if (force) { $("batchTime").value = "07:00"; delete $("batchTime").dataset.userEdited; }
+    if (force) { $("batchTime").value = "14:00"; delete $("batchTime").dataset.userEdited; }
   }
   function weekdayName(dateString) {
     return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][new Date(dateString + "T12:00:00Z").getUTCDay()];
@@ -332,27 +333,16 @@
     panel.textContent = message;
     panel.dataset.tone = tone || "";
   }
+  var carouselScheduleRows=[];
+  function reelDefaultTime(date){return carouselScheduleRows.some(function(row){return isoDate(row.scheduled_date)===date&&!['published','rejected'].includes(clean(row.status).toLowerCase());})?'12:00':'14:00';}
   function useTimingRecommendation(data) {
-    var recommendations = data && data.recommendations || {};
-    var date = $("batchStartDate").value || defaultStartDate();
-    var day = weekdayName(date);
-    var slots = Array.isArray(recommendations.slots) ? recommendations.slots.filter(function (slot) { return Array.isArray(slot.days) && slot.days.includes(day); }) : [];
-    var priorities = ["instagram", "facebook", "youtube"];
-    var slot = priorities.map(function (platform) { return slots.find(function (candidate) { return clean(candidate.platform).toLowerCase() === platform; }); }).find(Boolean);
-    if (!recommendations.configured || !slot) {
-      var count = Number(recommendations.sample_size || 0), minimum = Number(recommendations.minimum_posts_per_slot || 5);
-      setTimingGuidance("7:00 AM ET baseline · No evidence-qualified " + day + " slot yet (" + count + " comparable sample" + (count === 1 ? "" : "s") + "; at least " + minimum + " per slot required).", "baseline");
-      return;
-    }
-    var recommendedTime = time24(slot.time);
-    if (recommendedTime && !$("batchTime").dataset.userEdited) {
-      $("batchTime").value = recommendedTime;
-      refreshBatchDates();
-    }
-    setTimingGuidance(clean(slot.platform) + " evidence recommends " + clean(slot.time) + " ET on " + day + " · " + clean(slot.basis) + ". You can still choose another time.", "recommended");
+    var date=$("batchStartDate").value||defaultStartDate(),time=reelDefaultTime(date);
+    if(!$("batchTime").dataset.userEdited){$("batchTime").value=time;refreshBatchDates();}
+    setTimingGuidance(time==='12:00'?'Noon ET default · A carousel is already planned for this day. Existing approved schedules stay unchanged.':'2:00 PM ET provisional default · New eligible approvals enter the Facebook 2 PM / 5 PM test. Instagram and YouTube stay at 2 PM. Existing schedules stay unchanged.','baseline');
   }
+  async function loadCarouselSchedule(){try{var response=await fetch('/api/admin/carousels?limit=150',{cache:'no-store'}),data=await response.json();if(response.ok)carouselScheduleRows=data.carousels||data.data||[];}catch(_){}useTimingRecommendation(state.timing);}
   async function applyTimingGuidance() {
-    if (demoMode) { setTimingGuidance("7:00 AM ET baseline · Analytics recommendations are unavailable in preview mode.", "baseline"); return; }
+    if (demoMode) { setTimingGuidance("2:00 PM ET provisional default · Analytics recommendations are unavailable in preview mode.", "baseline"); return; }
     if (state.timing) { useTimingRecommendation(state.timing); return; }
     setTimingGuidance("Checking comparable first-seven-day performance…", "checking");
     try {
@@ -361,11 +351,11 @@
       if (!response.ok || data.ok === false) throw new Error("Timing analytics did not answer.");
       state.timing = data;
       useTimingRecommendation(data);
-    } catch (_) { setTimingGuidance("7:00 AM ET baseline · Timing analytics are temporarily unavailable, so no unsupported recommendation was applied.", "warning"); }
+    } catch (_) { setTimingGuidance("2:00 PM ET provisional default · Timing analytics are temporarily unavailable, so no unsupported recommendation was applied.", "warning"); }
   }
   function refreshBatchDates() {
     var start = $("batchStartDate").value || defaultStartDate();
-    var time = $("batchTime").value || "07:00";
+    var time = $("batchTime").value || "14:00";
     var pattern = $("batchPattern").value;
     Array.from($("batchItems").children).forEach(function (item, index) {
       item.querySelector('[data-field="scheduled_date"]').value = pattern === "same" ? start : addDays(start, index, pattern === "weekdays");
@@ -705,7 +695,7 @@
     $("composerBackdrop").addEventListener("click", function (event) { if (event.target === event.currentTarget) closeComposer(); });
     $("reviewBackdrop").addEventListener("click", function (event) { if (event.target === event.currentTarget) closeReview(); });
     $("addReelRow").addEventListener("click", addBatchRow);
-    $("batchItems").addEventListener("change", function (event) { if (event.target.matches("[data-reel-file]")) uploadVideo(event.target.closest(".batchItem"), event.target.files[0]); });
+    $("batchItems").addEventListener("change", function (event) { if(event.target.matches('[data-field="scheduled_date"], [data-field="scheduled_time"]')) $("batchTime").dataset.userEdited="true"; if (event.target.matches("[data-reel-file]")) uploadVideo(event.target.closest(".batchItem"), event.target.files[0]); });
     $("batchItems").addEventListener("click", function (event) { var button = event.target.closest("[data-remove-row]"); if (!button) return; button.closest(".batchItem").remove(); numberBatchRows(); refreshBatchDates(); });
     $("batchStartDate").addEventListener("change", function () { refreshBatchDates(); applyTimingGuidance(); });
     $("batchPattern").addEventListener("change", refreshBatchDates);

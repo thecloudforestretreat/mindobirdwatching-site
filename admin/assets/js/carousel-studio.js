@@ -8,7 +8,11 @@
   function $(id){return document.getElementById(id)} function clean(v){return String(v==null?"":v).trim()} function esc(v){return clean(v).replace(/[&<>'"]/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"})[c]})} function truthy(v){return v===true||["true","1","yes","on"].includes(clean(v).toLowerCase())}
   function today(){var p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());var m={};p.forEach(function(x){m[x.type]=x.value});return m.year+"-"+m.month+"-"+m.day}
   function addDays(dateString,offset){var d=new Date(dateString+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)}
-  function defaultSchedule(){return{date:addDays(today(),1),time:"07:10"}}
+  var reelScheduleRows=[];
+  function carouselDefaultTime(date){if(reelScheduleRows.some(function(row){return isoDate(row.scheduled_date)===date&&!['published','rejected'].includes(clean(row.status).toLowerCase());}))return"16:10";return[0,6].includes(new Date(date+"T12:00:00Z").getUTCDay())?"11:10":"15:10";}
+  function defaultSchedule(){var date=addDays(today(),1);return{date:date,time:carouselDefaultTime(date)}}
+  async function loadReelSchedule(){try{var response=await fetch('/api/admin/reels?limit=150',{cache:'no-store'}),data=await response.json();if(response.ok)reelScheduleRows=data.reels||data.data||[];}catch(_){}if(!isGuestComposer()&&!$("scheduledTime").dataset.userEdited)$("scheduledTime").value=carouselDefaultTime($("scheduledDate").value);}
+
   function isGuestComposer(){return $("carouselKind").value==="guest_review"}
   function isGuestReview(row){return clean(row.source).startsWith("guest_review:")}
   function guestSchedule(){
@@ -235,7 +239,7 @@
     }catch(error){statusEl.textContent=error.message}
     finally{$("submitCarousel").disabled=false;$("carouselKind").disabled=false}
   }
-  function setComposerSchedule(){var slot=isGuestComposer()?guestSchedule():defaultSchedule();$("scheduledDate").min=today();$("scheduledDate").value=slot.date;$("scheduledTime").value=slot.time}
+  function setComposerSchedule(){delete $("scheduledTime").dataset.userEdited;loadReelSchedule();var slot=isGuestComposer()?guestSchedule():defaultSchedule();$("scheduledDate").min=today();$("scheduledDate").value=slot.date;$("scheduledTime").value=slot.time}
   function openComposer(){if(!$("scheduledDate").value||$("scheduledDate").value<today())setComposerSchedule();$("composerBackdrop").hidden=false;document.body.style.overflow="hidden"}function closeComposer(){$("composerBackdrop").hidden=true;document.body.style.overflow=""}
   var COPY_LIMITS={caption:{label:"Instagram caption",min:50,max:120},facebook_caption:{label:"Facebook caption",min:50,max:140},reddit_caption:{label:"Reddit body",min:35,max:120}};
   function copyWordCount(value){return clean(value).split(/\s+/).filter(Boolean).length}
@@ -262,7 +266,9 @@
   function currentEdits(){var edits={};document.querySelectorAll("[data-field]").forEach(function(e){edits[e.dataset.field]=e.type==="checkbox"?e.checked:clean(e.value)});return edits}
   async function act(action){if(state.actionBusy||!state.selected)return;var payload={carousel_id:id(state.selected)},edits,updateResult,alignment;if(action==="save"||action==="approve"||action==="schedule"){var captured=currentEdits();if(action==="approve"){var lengthErrors=copyLengthErrors(captured);if(lengthErrors.length){showCopyLengthErrors(lengthErrors);return}}alignment=alignPublisherSlot(captured.scheduled_date,captured.scheduled_time);captured.scheduled_date=alignment.date;captured.scheduled_time=alignment.time;edits=action==="schedule"?{scheduled_date:captured.scheduled_date,scheduled_time:captured.scheduled_time}:captured;if(scheduledMinute({scheduled_date:edits.scheduled_date,scheduled_time:edits.scheduled_time})<=easternMinuteNow()){alert("Choose a future Eastern date and time. Today is available when the selected time has not passed.");return}var sameDay=state.rows.filter(function(r){return id(r)!==payload.carousel_id&&isoDate(r.scheduled_date)===edits.scheduled_date&&bucket(r)!=="published"});if(sameDay.length&&!confirm("There "+(sameDay.length===1?"is already 1 carousel":"are already "+sameDay.length+" carousels")+" scheduled for this date. Continue?"))return}if(edits)state.selected=Object.assign({},state.selected,edits);state.actionBusy=true;state.scheduleNotice=action==="schedule"?alignment.changed?"Aligning to the next hourly :10 publishing pass…":"Saving…":"";renderReview(true);try{if(!demo){if(edits)updateResult=await api("update_carousel",{carousel_id:payload.carousel_id,edits:edits});if(action!=="save"&&action!=="schedule"){var result=await api(action+"_carousel",payload);if(action==="retry"){if(result.carousel)state.selected=Object.assign({},state.selected,result.carousel);state.actionBusy=false;startRecoveryPolling();renderReview(true);setTimeout(refreshSelected,1200);return}}}if(action==="schedule"){state.selected=Object.assign({},state.selected,updateResult&&updateResult.carousel||{},edits);state.rows=state.rows.map(function(row){return id(row)===payload.carousel_id?Object.assign({},row,state.selected):row});state.scheduleNotice="Saved for "+isoDate(edits.scheduled_date)+" at "+isoTime(edits.scheduled_time)+" ET"+(alignment.changed?" to match the publisher.":".");state.actionBusy=false;render();renderReview(true);return}closeReview();await load()}catch(e){state.actionBusy=false;state.recoveryActive=false;state.scheduleNotice="Not saved.";renderReview(true);alert(e.message)}finally{state.actionBusy=false}}
   async function copyValue(field,button){var el=document.querySelector('[data-field="'+field+'"]');if(!el)return;try{await navigator.clipboard.writeText(el.value);var old=button.textContent;button.textContent="Copied";setTimeout(function(){button.textContent=old},1200)}catch(e){el.focus();el.select();document.execCommand("copy")}}
-  function bind(){$("openComposer").onclick=openComposer;
+  function bind(){
+    $("scheduledTime").addEventListener("change",function(){this.dataset.userEdited="true"});
+    $("scheduledDate").addEventListener("change",function(){if(!isGuestComposer()&&!$("scheduledTime").dataset.userEdited)$("scheduledTime").value=carouselDefaultTime(this.value);});$("openComposer").onclick=openComposer;
     $("guestReviewSearch").oninput=renderGuestReviewChoices;
     $("guestReviewSearch").onkeydown=function(event){if(event.key==="Enter")event.preventDefault()};
     $("guestReviewHighlight").oninput=refreshGuestCopy;

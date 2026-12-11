@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),a=require('../admin/assets/js/media-assurance.js');
+const row={scheduled_date:'12/14/2026',scheduled_time:'2:00 PM',post_to_instagram:true,post_to_facebook:true,post_on_youtube:true,instagram_post_id:'ig',youtube_post_id:'yt',facebook_publish_state:'TIMING_TEST_PENDING_17'};
+test('intentional Facebook delay stays queued until its own deadline',()=>{const r=a.evaluate(row,'reel',{now:{date:'2026-12-14',time:'15:00'}});assert(r.deferred);assert(!r.verified);assert(!r.verification_overdue);assert.equal(r.minutes_until,120);assert.equal(r.tone,'warning');});
+test('missing Facebook receipt after 17:10 requires attention',()=>{assert(a.evaluate(row,'reel',{now:{date:'2026-12-14',time:'17:11'}}).verification_overdue);});
+test('delay does not conceal missing Instagram or an ambiguous Facebook claim',()=>{assert(!a.evaluate({...row,instagram_post_id:''},'reel',{now:{date:'2026-12-14',time:'15:00'}}).deferred);assert(a.evaluate({...row,facebook_publish_claim_id:'unknown'},'reel',{now:{date:'2026-12-14',time:'15:00'}}).ambiguous);});
