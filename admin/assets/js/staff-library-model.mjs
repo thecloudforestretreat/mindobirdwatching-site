@@ -170,6 +170,23 @@ function plainText(value) {
   return value.replace(/(^|[\s(])([*_~])([^\n]+?)\2(?=$|[\s.,:;!?…)])/g, '$1$3');
 }
 
+const WHATSAPP_INLINE_ELEMENTS = {'*': 'strong', _: 'em', '~': 's'};
+
+export function whatsAppPreviewParts(value) {
+  const parts = [];
+  const inline = /(^|[\s([¿¡])([*_~])(?=\S)([^\r\n]*?\S)\2(?=$|[\s.,:;!?…)\]])/g;
+  let offset = 0;
+  for (const match of value.matchAll(inline)) {
+    const [, boundary, marker, content] = match;
+    const start = match.index + boundary.length;
+    if (offset < start) parts.push({text: value.slice(offset, start)});
+    parts.push({element: WHATSAPP_INLINE_ELEMENTS[marker], text: content});
+    offset = match.index + match[0].length;
+  }
+  if (offset < value.length) parts.push({text: value.slice(offset)});
+  return parts;
+}
+
 export function excerpt(value) {
   return plainText(value.replace(LINK, '')).split('\n').map(line => line.trim()).filter(Boolean).join(' ');
 }

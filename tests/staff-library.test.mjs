@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildGuestReply, matchesSearch, normalizeLibrary} from '../admin/assets/js/staff-library-model.mjs';
+import {buildGuestReply, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from '../admin/assets/js/staff-library-model.mjs';
 
 const row = {
   content_id: 'en-test', language: 'en', subject: 'Tours', title: 'Morning birdwatching',
@@ -189,4 +189,26 @@ test('the detailed hummingbird template keeps its rate, inclusions, and sighting
   }]});
   const {body} = buildGuestReply([item], {length: 'detailed'});
   assert.match(body, /11:00 AM to 2:00 PM\.\nSightings are never guaranteed\.\n\*Price:\* \$60 per person, minimum 2 guests\n\*Included:\* Transportation from Mindo, entrance fees, and guide\./);
+});
+
+test('WhatsApp previews format bilingual labels while preserving every line break', () => {
+  const text = '*Tour de colibríes*\n\nDe 11:00 a 14:00\n*Precio:* $60 por persona\n*Incluye:* Guía local.\n\nBuscar actividad';
+  const parts = whatsAppPreviewParts(text);
+  assert.deepEqual(parts.filter(part => part.element === 'strong').map(part => part.text),
+    ['Tour de colibríes', 'Precio:', 'Incluye:']);
+  assert.equal(parts.map(part => part.text).join(''),
+    'Tour de colibríes\n\nDe 11:00 a 14:00\nPrecio: $60 por persona\nIncluye: Guía local.\n\nBuscar actividad');
+  assert.deepEqual(whatsAppPreviewParts('*Price:* $10\n*Included:* Admission.').filter(part => part.element),
+    [{element: 'strong', text: 'Price:'}, {element: 'strong', text: 'Included:'}]);
+});
+
+test('the preview retains literal HTML, URLs, and unmatched markers in edited drafts', () => {
+  const text = '*A* *B*\n_Italic_ ~Old~\nhttps://example.com/a_b_c\n<img src=x onerror=alert(1)>\n*Unfinished';
+  const parts = whatsAppPreviewParts(text);
+  assert.deepEqual(parts.filter(part => part.element), [
+    {element: 'strong', text: 'A'}, {element: 'strong', text: 'B'},
+    {element: 'em', text: 'Italic'}, {element: 's', text: 'Old'},
+  ]);
+  assert.equal(parts.map(part => part.text).join(''),
+    'A B\nItalic Old\nhttps://example.com/a_b_c\n<img src=x onerror=alert(1)>\n*Unfinished');
 });

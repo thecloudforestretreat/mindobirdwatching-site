@@ -12,10 +12,10 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/site.css">
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928">
-  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-most-booked">
+  <link rel="stylesheet" href="/assets/css/staff-library.css?v=20261211-reply-preview">
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/crm-product-emojis.js?v=20261211"></script>
-  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-bold-labels"></script>
+  <script type="module" src="/assets/js/staff-library.mjs?v=20261211-reply-preview"></script>
 </head>
 <body data-admin-layout="staff" data-page-type="staff_info">
   <div data-admin-nav data-admin-page="staff"></div>
@@ -95,6 +95,10 @@
             </div>
             <label><span data-label="preview">Edit reply</span><textarea id="staffPreview" rows="9"></textarea></label>
             <p id="staffDraftNotice" class="staffNotice" role="status" hidden></p>
+            <section class="staffPreviewSection" id="staffDraftPreview" aria-labelledby="staffDraftPreviewHeading" hidden>
+              <h3 id="staffDraftPreviewHeading" data-label="whatsAppPreview">WhatsApp preview</h3>
+              <div class="staffMessageStage"><p class="staffMessageBubble" id="staffDraftBubble" dir="auto"></p></div>
+            </section>
             <div class="staffDraftActions">
               <button class="staffButton staffPrimary" type="button" id="copyDraft">Copy WhatsApp reply</button>
               <button class="staffButton" type="button" id="openWhatsApp" data-label="openWhatsApp">Open WhatsApp</button>
@@ -116,7 +120,7 @@
         <h2 id="staffDetailTitle"></h2>
         <button type="button" class="staffButton" id="closeDetails" data-label="close">Close</button>
       </header>
-      <div class="staffDialogBody" id="staffDetailBody"></div>
+      <div class="staffDialogBody" id="staffDetailBody" tabindex="0"></div>
     </dialog>
     <dialog class="staffDialog" id="staffClipboard" aria-labelledby="staffClipboardTitle">
       <header class="staffSectionHeader">
