@@ -119,7 +119,25 @@ body[data-page-type="staff_info"] {
 .staffItemText { min-width: 0; }
 .staffItemHeader { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .staffItemHeader > div { min-width: 0; }
-.staffItemHeader .staffItemImage { flex: 0 0 auto; width: 74px; height: 58px; }
+.staffCardMedia {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: clamp(66px, 8vw, 78px);
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 1px solid var(--staff-border);
+  border-radius: 11px;
+  background: var(--staff-soft);
+}
+.staffCardMedia--artwork {
+  border-radius: 50%;
+  background: #e6f0de;
+  box-shadow: inset 0 0 0 2px #fff, 0 2px 6px rgba(22, 49, 26, .12);
+}
+.staffCardMedia:has(img[hidden]), .staffImagePreview:has(img[hidden]) { display: none; }
+.staffCardMedia .staffItemImage { inline-size: 100%; block-size: 100%; min-inline-size: 0; min-block-size: 0; }
+.staffCardMedia--artwork .staffItemImage { border-radius: 50%; }
 .staffItem .staffKicker { color: var(--staff-muted); font-size: .76rem; }
 .staffItem .staffFacts { margin-top: 4px; color: var(--staff-muted); font-size: .84rem; overflow-wrap: anywhere; }
 .staffItem .staffRate { color: var(--staff-green); font-weight: 720; }
@@ -138,7 +156,18 @@ body[data-page-type="staff_info"] {
   color: var(--staff-muted);
   font-size: .9rem;
 }
-.staffItemImage { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; object-fit: cover; border-radius: 8px; }
+.staffItemImage { display: block; object-fit: contain; }
+.staffImagePreview {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 8px;
+  border: 1px solid var(--staff-border);
+  border-radius: 12px;
+  background: var(--staff-soft);
+}
+.staffImagePreview .staffItemImage { max-inline-size: 100%; max-block-size: min(260px, 42vh); }
 .staffDesktopDraft { position: sticky; top: 92px; max-height: calc(100dvh - 106px); overflow: auto; }
 .staffComposerBody, .staffDialogBody { display: grid; gap: 11px; padding: 12px 14px; }
 .staffDraftItems { padding: 0; }

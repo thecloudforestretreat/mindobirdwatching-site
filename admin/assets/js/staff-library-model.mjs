@@ -1,4 +1,5 @@
 const SITE = 'https://mindobirdwatching.com';
+const MACRO_ART = `${SITE}/assets/images/pages/activities/MBW-Activities-21-Insect-Macro-Wildlife`;
 const IMAGE_EXTENSION = /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i;
 const LINK = /https?:\/\/[^\s<>]+/gi;
 const CATEGORY_KEYS = new Map([
@@ -56,6 +57,7 @@ function normalizedItem(row, language, subject) {
   const short = guidance?.short || String(row.copy_short || row.message_short || row.whatsapp_ready || '').trim();
   const detailed = guidance?.detailed || String(row.copy_long || row.message_long || short).trim();
   const social = category === 'social';
+  const image = httpUrl(row.image_full_url || row.image_url) || (IMAGE_EXTENSION.test(source) ? source : '');
   const page = httpUrl(social ? row.social_url : '') || (IMAGE_EXTENSION.test(source) ? '' : source) || firstPage(short) || firstPage(detailed);
   return {
     id, language, category, subject, title,
@@ -66,7 +68,7 @@ function normalizedItem(row, language, subject) {
     rateNeedsReview: Boolean(guidance || row.price_status === 'needs_review'),
     short, detailed, page,
     video: httpUrl(row.youtube_url || row.instagram_url),
-    image: httpUrl(row.image_full_url || row.image_url) || (IMAGE_EXTENSION.test(source) ? source : ''),
+    image: image === `${MACRO_ART}-green.png` ? `${MACRO_ART}.jpg` : image,
     staffNotes: String(row.staff_notes || '').trim(),
     updated: String(row.last_updated || '').trim(),
     priority: Number(row.priority) || 0,
