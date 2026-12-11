@@ -277,9 +277,10 @@ function experienceParts(item, content, length, channel) {
   const title = channel === 'whatsapp' ? `*${item.title}*` : item.title;
   const quoteOnly = ['TOUR001', 'TOUR002'].includes(item.productCode);
   const displayedPrice = price || (quoteOnly ? (en ? 'Based on the approved quote' : 'Según la cotización aprobada') : '');
-  const rate = displayedPrice ? `-${en ? 'Price' : 'Precio'}: ${displayedPrice}` : '';
+  const formatLabel = label => channel === 'whatsapp' ? `*${label}:*` : `-${label}:`;
+  const rate = displayedPrice ? `${formatLabel(en ? 'Price' : 'Precio')} ${displayedPrice}` : '';
   const included = inclusions
-    ? `-${en ? 'Included' : 'Incluye'}: ${inclusions}${/[.!?]$/.test(inclusions) ? '' : '.'}` : '';
+    ? `${formatLabel(en ? 'Included' : 'Incluye')} ${inclusions}${/[.!?]$/.test(inclusions) ? '' : '.'}` : '';
   const details = [body, rate, included].filter(Boolean).join('\n');
   return {content: [title, details].filter(Boolean).join('\n\n'), askAvailability, pickup};
 }

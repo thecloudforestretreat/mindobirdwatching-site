@@ -18,7 +18,7 @@ test('short replies keep price conditions and email output removes WhatsApp synt
   const whatsApp = buildGuestReply([tour]);
   const email = buildGuestReply([tour], {channel: 'email', length: 'detailed'});
   assert.match(whatsApp.body, /\*Morning birdwatching\*/);
-  assert.match(whatsApp.body, /Price: \$85 per person, minimum 2 guests/);
+  assert.match(whatsApp.body, /\*Price:\* \$85 per person, minimum 2 guests/);
   assert.doesNotMatch(whatsApp.body, /Internal partner notes|youtu.be|test.webp/);
   assert.match(email.body, /Included: reserve entry and transportation/);
   assert.doesNotMatch(email.body, /\*|Internal partner notes/);
@@ -95,8 +95,8 @@ test('the Five Toucans short copy keeps the itinerary and price with verified in
     '*Full Day Tour - Quest for Five Toucans & the Andean Cock-of-the-Rock*', '',
     'Full Day (5 AM - 3 PM)',
     'Cock-of-the-rock viewing at dawn and a search for five toucan species.',
-    '-Price: $115/person minimum 2 guests',
-    '-Included: Local birding guide, transportation from Mindo, reserve entrance fees, and use of binoculars.', '',
+    '*Price:* $115/person minimum 2 guests',
+    '*Included:* Local birding guide, transportation from Mindo, reserve entrance fees, and use of binoculars.', '',
     'What date and group size are you considering? Where would you like us to pick you up?',
     'https://mindobirdwatching.com/tours/quest-five-toucans-guide/',
   ].join('\n'));
@@ -113,7 +113,7 @@ test('bilingual tour reply keeps pickup localized and never adds it to admission
   const admission = items.find(item => item.id === 'es-0028');
   assert.equal(spanish.translationKey, items.find(item => item.id === 'en-0001').translationKey);
   const {body} = buildGuestReply([spanish, admission], {language: 'es'});
-  assert.match(body, /\n-Precio: \$115\/persona mínimo 2 personas\n-Incluye: Guía local/);
+  assert.match(body, /\n\*Precio:\* \$115\/persona mínimo 2 personas\n\*Incluye:\* Guía local/);
   assert.match(buildGuestReply([spanish], {channel: 'email', language: 'es'}).body, /\n-Precio: \$115\/persona mínimo 2 personas\n-Incluye: Guía local/);
   assert.equal(body.match(/¿Qué fecha y cuántas personas tienen en mente\?/g).length, 1);
   assert.equal(body.match(/les gustaría que los recojamos/g).length, 1);
@@ -126,8 +126,8 @@ test('inline inclusions and qualified prices keep their terms and move to their 
     copy_short: 'Nambillo Waterfall: $10.50 per person, minimum 2. Includes transport when coordinated with our team. Confirm timing.',
   }]});
   const {body} = buildGuestReply([item]);
-  assert.match(body, /Confirm timing\.\n-Price: \$10\.50 per person, minimum 2/);
-  assert.match(body, /\n-Included: transport when coordinated with our team\./);
+  assert.match(body, /Confirm timing\.\n\*Price:\* \$10\.50 per person, minimum 2/);
+  assert.match(body, /\n\*Included:\* transport when coordinated with our team\./);
   assert.doesNotMatch(body, /pick you up/i);
 });
 
@@ -158,7 +158,11 @@ test('detailed tour and email replies keep the same price and inclusions order',
     const {body} = buildGuestReply([item], {channel, length: 'detailed'});
     const title = channel === 'whatsapp' ? '*Five Toucans*' : 'Five Toucans';
     assert.ok(body.startsWith(title + '\n\n'));
-    assert.match(body, /Full day[^\n]+[\s\S]+Birding at dawn\.\n-Price: \$115\/person minimum 2 guests\n-Included: Local birding guide/);
+    const details = channel === 'whatsapp'
+      ? '*Price:* $115/person minimum 2 guests\n*Included:* Local birding guide'
+      : '-Price: $115/person minimum 2 guests\n-Included: Local birding guide';
+    assert.match(body, /Full day[^\n]+[\s\S]+Birding at dawn\./);
+    assert.ok(body.includes(`Birding at dawn.\n${details}`));
     assert.match(body, /\n\nWhat date and group size.*pick you up\?\nhttps:/);
   }
 });
@@ -172,7 +176,7 @@ test('Level II tubing copies the Cinto rate instead of the legacy Level I templa
   }]});
   for (const length of ['short', 'detailed']) {
     const {body} = buildGuestReply([item], {language: 'es', length});
-    assert.match(body, /río Cinto\.\n-Precio: \$35\/persona min 4\n\n/);
+    assert.match(body, /río Cinto\.\n\*Precio:\* \$35\/persona min 4\n\n/);
     assert.doesNotMatch(body, /\$40|Más info:/);
   }
 });
@@ -184,5 +188,5 @@ test('the detailed hummingbird template keeps its rate, inclusions, and sighting
     message_long: '*Hummingbird Tour* | Three hours from 11:00 AM to 2:00 PM. Price: $60 per person, minimum 2 guests. Transportation from Mindo, entrance fees, and guide are included. Sightings are never guaranteed. | What date and group size are you considering?',
   }]});
   const {body} = buildGuestReply([item], {length: 'detailed'});
-  assert.match(body, /11:00 AM to 2:00 PM\.\nSightings are never guaranteed\.\n-Price: \$60 per person, minimum 2 guests\n-Included: Transportation from Mindo, entrance fees, and guide\./);
+  assert.match(body, /11:00 AM to 2:00 PM\.\nSightings are never guaranteed\.\n\*Price:\* \$60 per person, minimum 2 guests\n\*Included:\* Transportation from Mindo, entrance fees, and guide\./);
 });
