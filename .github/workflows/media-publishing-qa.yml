@@ -13,6 +13,7 @@ on:
       - 'tests/media-assurance.test.cjs'
       - 'tests/*timing*.cjs'
       - 'tests/social-measurement.test.cjs'
+      - 'tests/social-defaults.test.cjs'
       - 'n8n/social-performance-patches.json'
       - 'n8n/apply_social_performance_update.mjs'
       - 'admin/assets/js/reels-studio.js'
@@ -33,6 +34,7 @@ on:
       - 'tests/media-assurance.test.cjs'
       - 'tests/*timing*.cjs'
       - 'tests/social-measurement.test.cjs'
+      - 'tests/social-defaults.test.cjs'
       - 'n8n/social-performance-patches.json'
       - 'n8n/apply_social_performance_update.mjs'
       - 'admin/assets/js/reels-studio.js'
@@ -61,7 +63,7 @@ jobs:
         with:
           node-version: 22
       - name: Run publishing safety tests
-        run: node --test tests/media-assurance.test.cjs tests/publishing-cadence.test.mjs tests/carousel-publish-guard.test.mjs tests/reels-gateway-approval.test.mjs tests/facebook-timing.test.cjs tests/social-measurement.test.cjs tests/social-timing-publisher.test.cjs
+        run: node --test tests/media-assurance.test.cjs tests/publishing-cadence.test.mjs tests/carousel-publish-guard.test.mjs tests/reels-gateway-approval.test.mjs tests/facebook-timing.test.cjs tests/social-measurement.test.cjs tests/social-timing-publisher.test.cjs tests/social-defaults.test.cjs
       - name: Run Media Studio regression checks
         run: node qa-media-studio.cjs
       - name: Validate generated workflow cadence
