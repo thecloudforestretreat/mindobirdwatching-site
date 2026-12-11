@@ -90,15 +90,18 @@
     }else checks.push({key:"media",label:"Playable HTTPS video (MP4, MOV or M4V)",ok:/^https:\/\/.+\.(?:mp4|mov|m4v)(?:[?#].*)?$/i.test(clean(row.video_url))});
     checks.push({key:"copy",label:"Selected-platform copy complete",ok:copyReady(type,row,destinations)});
     checks.push({key:"approval",label:"Approved copy passed review",ok:approvalReady(type,row)});
+    var deferred=type==="reel"&&row.facebook_publish_state==="TIMING_TEST_PENDING_17"&&!has(row.facebook_publish_claim_id)&&!has(row.facebook_post_id)&&platforms.filter(function(p){return p.platform!=="facebook"}).every(function(p){return p.verified});
+    if(deferred)time="17:00";
     var scheduled=validDate(date)&&Boolean(time),minutesUntil=scheduled?minuteKey(date,time)-minuteKey(now.date,now.time):null,ready=checks.every(function(check){return check.ok}),verified=platforms.length>0&&platforms.every(function(platform){return platform.verified}),partial=platforms.some(function(platform){return platform.verified})&&!verified,ambiguous=platforms.some(function(platform){return platform.ambiguous}),verificationOverdue=scheduled&&minutesUntil<=-10&&!verified,preflightWindow=scheduled&&minutesUntil>=0&&minutesUntil<=60;
     var tone="ready",label="Ready for scheduled publishing";
     if(verified){label="All selected platforms verified"}
-    else if(partial||ambiguous||verificationOverdue){tone="error";label="Platform verification needs attention"}
+    else if(partial&&!deferred||ambiguous||verificationOverdue){tone="error";label="Platform verification needs attention"}
     else if(!ready){tone=preflightWindow?"error":"warning";label=preflightWindow?"Scheduled within 60 minutes but not ready":"Preparation is incomplete"}
     else if(preflightWindow){label="Preflight passed for the next 60 minutes"}
     else if(scheduled&&minutesUntil<0){tone="warning";label="Waiting for platform receipts"}
     var history=lifecycle(row,type,checks,platforms,{ready:ready,verified:verified,partial:partial,ambiguous:ambiguous,verificationOverdue:verificationOverdue,preflightWindow:preflightWindow,minutesUntil:minutesUntil});
-    return{type:type,ready:ready,verified:verified,partial:partial,ambiguous:ambiguous,verification_overdue:verificationOverdue,preflight_window:preflightWindow,minutes_until:minutesUntil,checks:checks,platforms:platforms,timeline:history.steps,next_action:history.next_action,tone:tone,label:label};
+    if(deferred&&!verificationOverdue){label="Facebook scheduled for 5:00 PM ET";history.next_action="No action needed until the Facebook timing-test slot.";}
+    return{deferred:deferred,type:type,ready:ready,verified:verified,partial:partial,ambiguous:ambiguous,verification_overdue:verificationOverdue,preflight_window:preflightWindow,minutes_until:minutesUntil,checks:checks,platforms:platforms,timeline:history.steps,next_action:history.next_action,tone:tone,label:label};
   }
   return{evaluate:evaluate,easternNow:easternNow,time24:time24,normalizeDate:normalizeDate};
 });

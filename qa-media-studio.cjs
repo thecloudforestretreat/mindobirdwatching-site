@@ -13,11 +13,11 @@ assert(script.includes('matches(".detailPreview video")'), "Video load failures 
 assert(script.includes("The original preview file is no longer available."), "Records without any fallback must explain the missing preview");
 assert(page.includes("media-studio-v36.css"), "Media Studio CSS cache key must be current");
 assert(page.includes("media-analytics.js?v=7"), "Media analytics cache key must be current");
-assert(page.includes("media-assurance.js?v=3"), "Shared publishing assurance cache key must be current");
-assert(page.includes("media-studio-v49.js?v=guest-review-calendar-titles"), "Media Studio JS cache key must be current");
+assert(page.includes("media-assurance.js?v=timing-20261211"), "Shared publishing assurance cache key must be current");
+assert(page.includes("media-studio-v49.js?v=timing-20261211"), "Media Studio JS cache key must be current");
 assert(page.includes('aria-hidden="true">⭐️</b> Guest Review') && script.includes('item.guestReview?"⭐️"') && script.includes("⭐️ Guest Review"), "Guest Review markers must request color emoji presentation");
 assert(script.includes("function publishingAssurance(row,type)"), "Reels and carousels must use one assurance evaluator");
-assert(script.includes("assurance.partial||assurance.ambiguous||assurance.verification_overdue"), "Partial cross-post results must need attention");
+assert(script.includes("assurance.partial&&!assurance.deferred||assurance.ambiguous||assurance.verification_overdue"), "Partial cross-post results must need attention");
 assert(script.includes("Pre-publication · next 60 minutes"), "Media Studio must show the automatic pre-publication window");
 assert(script.includes("Every selected destination must have a saved platform post ID or publication date."), "Post-publication verification must require durable receipts");
 assert(script.includes("Publishing work is staggered"), "Media Studio must explain the low-volume workflow cadence");
