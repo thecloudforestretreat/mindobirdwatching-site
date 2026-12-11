@@ -1,4 +1,4 @@
-import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-spacing';
+import {buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-standardized';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';

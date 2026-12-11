@@ -114,7 +114,7 @@ test('bilingual tour reply keeps pickup localized and never adds it to admission
   assert.equal(spanish.translationKey, items.find(item => item.id === 'en-0001').translationKey);
   const {body} = buildGuestReply([spanish, admission], {language: 'es'});
   assert.match(body, /\n-Precio: \$115\/persona mínimo 2 personas\n-Incluye: Guía local/);
-  assert.match(buildGuestReply([spanish], {channel: 'email', language: 'es'}).body, /\nPrecio: \$115\/persona mínimo 2 personas\nIncluye: Guía local/);
+  assert.match(buildGuestReply([spanish], {channel: 'email', language: 'es'}).body, /\n-Precio: \$115\/persona mínimo 2 personas\n-Incluye: Guía local/);
   assert.equal(body.match(/¿Qué fecha y cuántas personas tienen en mente\?/g).length, 1);
   assert.equal(body.match(/les gustaría que los recojamos/g).length, 1);
   assert.doesNotMatch(buildGuestReply([admission], {language: 'es'}).body, /recojamos|Incluye:|\$10/);
@@ -147,4 +147,42 @@ test('tubing variants keep their own translations while sharing the CRM product 
   assert.ok(items.every(item => item.productCode === 'ACT011'));
   assert.equal(index.get('en-0033').translationKey, index.get('es-0034').translationKey);
   assert.notEqual(index.get('en-0033').translationKey, index.get('es-0036').translationKey);
+});
+
+test('detailed tour and email replies keep the same price and inclusions order', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, content_id: 'en-0001', title: 'Five Toucans',
+    copy_long: '*Five Toucans*\n\n*Duration:*\nFull day (5 AM – 3 PM).\n\n*Highlights:*\nBirding at dawn.\n\n*Price:*\n$115/person minimum 2 guests.',
+  }]});
+  for (const channel of ['whatsapp', 'email']) {
+    const {body} = buildGuestReply([item], {channel, length: 'detailed'});
+    const title = channel === 'whatsapp' ? '*Five Toucans*' : 'Five Toucans';
+    assert.ok(body.startsWith(title + '\n\n'));
+    assert.match(body, /Full day[^\n]+[\s\S]+Birding at dawn\.\n-Price: \$115\/person minimum 2 guests\n-Included: Local birding guide/);
+    assert.match(body, /\n\nWhat date and group size.*pick you up\?\nhttps:/);
+  }
+});
+
+test('Level II tubing copies the Cinto rate instead of the legacy Level I template', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, content_id: 'es-0036', subject: 'Actividades', language: 'es', title: 'Tubing - Nivel II',
+    copy_short: 'Río Mindo. Precio: $40 por grupo.',
+    copy_long: 'Río Mindo. Precio: $40 por grupo.',
+    whatsapp_ready: 'Tubing en el río Cinto. Precio: $35/persona min 4 Más info: https://mindobirdwatching.com/es/actividades/tubing/',
+  }]});
+  for (const length of ['short', 'detailed']) {
+    const {body} = buildGuestReply([item], {language: 'es', length});
+    assert.match(body, /río Cinto\.\n-Precio: \$35\/persona min 4\n\n/);
+    assert.doesNotMatch(body, /\$40|Más info:/);
+  }
+});
+
+test('the detailed hummingbird template keeps its rate, inclusions, and sightings caveat', () => {
+  const [item] = normalizeLibrary({items: [{
+    ...row, product_code: 'MBW019', title: 'Hummingbird Tour',
+    copy_long: 'Focused hummingbird tour.',
+    message_long: '*Hummingbird Tour* | Three hours from 11:00 AM to 2:00 PM. Price: $60 per person, minimum 2 guests. Transportation from Mindo, entrance fees, and guide are included. Sightings are never guaranteed. | What date and group size are you considering?',
+  }]});
+  const {body} = buildGuestReply([item], {length: 'detailed'});
+  assert.match(body, /11:00 AM to 2:00 PM\.\nSightings are never guaranteed\.\n-Price: \$60 per person, minimum 2 guests\n-Included: Transportation from Mindo, entrance fees, and guide\./);
 });
