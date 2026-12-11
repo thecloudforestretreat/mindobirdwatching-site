@@ -428,6 +428,7 @@
     }
     if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
+    if (data.cta_location === "date_planning" && (name === "bear_tour_click" || name === "internal_cta")) safe.cta_location = data.cta_location;
     if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
     if (name === "form_submit_success" && data.form_name === "tour_request_form") {
       if (metaPixelInitialized) window.fbq("trackSingle", "1403765671468161", "Lead");
