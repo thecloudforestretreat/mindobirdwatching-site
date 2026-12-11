@@ -1,4 +1,4 @@
-import {activityBookingCount, buildGuestReply, excerpt, matchesSearch, normalizeLibrary} from './staff-library-model.mjs?v=20261211-bold-labels';
+import {activityBookingCount, buildGuestReply, excerpt, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-reply-preview';
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
@@ -15,6 +15,7 @@ const ui = {
   retry: byId('staffRetry'), desktopDraft: byId('staffDesktopDraft'), composer: byId('staffComposer'),
   draftDialog: byId('staffDraftDialog'), details: byId('staffDetails'), detailsBody: byId('staffDetailBody'),
   guest: byId('staffGuestName'), subject: byId('staffSubject'), body: byId('staffPreview'),
+  draftPreview: byId('staffDraftPreview'), draftBubble: byId('staffDraftBubble'),
   notice: byId('staffDraftNotice'), openDraft: byId('openDraft'), toast: byId('staffToast'),
   clipboard: byId('staffClipboard'), clipboardText: byId('staffClipboardText'),
 };
@@ -35,7 +36,7 @@ const EN = {
   loading: 'Loading library…', loadError: 'Couldn’t load the library.', retry: 'Try again',
   noResults: 'No matching items. Try a different search or category.',
   cached: 'Showing the saved library. Check rates and schedules before sharing.',
-  copyReply: 'Copy reply', details: 'Details', add: 'Add to draft', added: 'Added',
+  copyReply: 'Copy reply', previewReply: 'Preview', details: 'Details', add: 'Add to draft', added: 'Added',
   remove: 'Remove', draft: 'Reply draft', draftCount: 'Draft', back: 'Back to library',
   emptyDraft: 'Add items to build a reply for a guest.', guest: 'Guest name (optional)',
   emailSubject: 'Email subject', copySubject: 'Copy subject', preview: 'Edit reply',
@@ -45,7 +46,7 @@ const EN = {
   copied: 'Copied to clipboard', rate: 'Library rate', confirmRate: 'Confirm admission',
   rateReview: 'Verify the rate before quoting it to a guest.', updated: 'Record updated',
   page: 'Page', video: 'Video', image: 'Image', link: 'Link',
-  copyImage: 'Copy image link', staffNotes: 'Staff notes', guestPreview: 'Guest preview',
+  copyImage: 'Copy image link', staffNotes: 'Staff notes', guestPreview: 'Guest preview', whatsAppPreview: 'WhatsApp preview',
   edited: 'Your edits are kept in this draft. Rebuild to use the current items and format.',
   missingTranslations: 'Some selected items have no linked translation. Your original draft is still saved in its language.',
   savedReply: 'Reply copied', count: n => `${n} ${n === 1 ? 'result' : 'results'}`,
@@ -68,7 +69,7 @@ const ES = {
   loading: 'Cargando la biblioteca…', loadError: 'No se pudo cargar la biblioteca.', retry: 'Reintentar',
   noResults: 'No hay coincidencias. Prueba otra búsqueda u otra categoría.',
   cached: 'Mostrando la biblioteca guardada. Verifica las tarifas y los horarios antes de compartir.',
-  copyReply: 'Copiar respuesta', details: 'Detalles', add: 'Añadir al borrador', added: 'En el borrador',
+  copyReply: 'Copiar respuesta', previewReply: 'Vista previa', details: 'Detalles', add: 'Añadir al borrador', added: 'En el borrador',
   remove: 'Quitar', draft: 'Borrador de respuesta', draftCount: 'Borrador', back: 'Volver a la biblioteca',
   emptyDraft: 'Añade información para preparar una respuesta.', guest: 'Nombre del visitante (opcional)',
   emailSubject: 'Asunto del correo', copySubject: 'Copiar asunto', preview: 'Editar respuesta',
@@ -78,7 +79,7 @@ const ES = {
   copied: 'Copiado al portapapeles', rate: 'Tarifa de referencia', confirmRate: 'Confirmar precio de entrada',
   rateReview: 'Verifica la tarifa antes de indicársela a un visitante.', updated: 'Registro actualizado',
   page: 'Página', video: 'Video', image: 'Imagen', link: 'Enlace',
-  copyImage: 'Copiar enlace de imagen', staffNotes: 'Notas internas', guestPreview: 'Vista previa para el visitante',
+  copyImage: 'Copiar enlace de imagen', staffNotes: 'Notas internas', guestPreview: 'Vista previa para el visitante', whatsAppPreview: 'Vista previa de WhatsApp',
   edited: 'El borrador conserva tus cambios. Vuelve a generar la respuesta para aplicar la selección y el formato actuales.',
   missingTranslations: 'Algunos elementos no tienen una traducción vinculada. El borrador original se conserva en su idioma.',
   savedReply: 'Respuesta copiada', count: n => `${n} ${n === 1 ? 'resultado' : 'resultados'}`,
@@ -320,7 +321,7 @@ function renderResults() {
         ${item.mediaOnly
           ? (item.image ? button(label.copyImage, 'image', {primary: true}) : '')
           : button(label.copyReply, 'copy', {primary: true}) + button(added ? label.added : label.add, 'add', {pressed: added})}
-        ${button(label.details, 'details')}
+        ${button(item.mediaOnly ? label.details : label.previewReply, 'details')}
       </div>
     </li>`;
   }).join('');
@@ -328,6 +329,16 @@ function renderResults() {
     const row = [...ui.items.children].find(item => item.dataset.id === focusId);
     row?.querySelector(`[data-action="${focusAction}"]`)?.focus({preventScroll: true});
   }
+}
+
+function renderWhatsAppPreview(bubble, value) {
+  const nodes = whatsAppPreviewParts(value).map(({element, text}) => {
+    if (!element) return document.createTextNode(text);
+    const formatted = document.createElement(element);
+    formatted.textContent = text;
+    return formatted;
+  });
+  bubble.replaceChildren(...nodes);
 }
 
 function renderDraft() {
@@ -352,6 +363,8 @@ function renderDraft() {
   const body = state.editedBody ?? generated.body;
   const subject = state.editedSubject ?? generated.subject;
   if (ui.body.value !== body) ui.body.value = body;
+  ui.draftPreview.hidden = isEmail || !ui.body.value.trim();
+  renderWhatsAppPreview(ui.draftBubble, ui.draftPreview.hidden ? '' : ui.body.value);
   if (ui.subject.value !== subject) ui.subject.value = subject;
   byId('copyDraft').disabled = !ui.body.value.trim();
   byId('openWhatsApp').disabled = !ui.body.value.trim();
@@ -393,29 +406,36 @@ function renderDetails() {
     ...[['page', item.page], ['video', item.video]].filter(([, url]) => url)
       .map(([type, url]) => [label[type], `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`]),
   ].filter(Boolean);
-  const preview = replyForItem(item).body;
+  const {body} = replyForItem(item);
+  const isEmail = state.channel === 'email';
   const selected = state.selected.includes(item.id);
   const internal = item.staffNotes
     ? `<details class="staffInternal"><summary>${label.staffNotes}</summary><p class="staffInternalNote">${escapeHtml(item.staffNotes)}</p></details>` : '';
   ui.detailsBody.innerHTML = `
+    <div class="staffFormats" data-formats></div>
+    <section class="staffPreviewSection" aria-labelledby="staffItemPreviewHeading">
+      <h3 id="staffItemPreviewHeading">${isEmail ? label.guestPreview : label.whatsAppPreview}</h3>
+      ${isEmail ? `<p class="staffGuestPreview">${escapeHtml(body)}</p>`
+        : '<div class="staffMessageStage"><p class="staffMessageBubble" dir="auto"></p></div>'}
+    </section>
     <div class="staffDetailActions">
       ${button(label.copyReply, 'copy', {primary: true})}
-      ${state.channel === 'email' ? button(label.copySubject, 'subject') : ''}
+      ${isEmail ? button(label.copySubject, 'subject') : ''}
       ${button(selected ? label.added : label.add, 'add', {pressed: selected})}
     </div>
-    <div class="staffFormats" data-formats></div>
-    <h3>${label.guestPreview}</h3><p class="staffGuestPreview">${escapeHtml(preview)}</p>
     ${item.rateNeedsReview ? `<p class="staffNotice">${label.rateReview}</p>` : ''}
     <dl class="staffDetailFacts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
     ${item.image ? `<section><h3>${label.image}</h3><div class="staffImagePreview">${itemImage(item)}</div>${button(label.copyImage, 'image')}</section>` : ''}
     ${internal}`;
   renderFormatControl(ui.detailsBody.querySelector('[data-formats]'));
+  if (!isEmail) renderWhatsAppPreview(ui.detailsBody.querySelector('.staffMessageBubble'), body);
 }
 
 function openItem(id) {
   state.detailsId = id;
   renderDetails();
   ui.details.showModal();
+  ui.detailsBody.scrollTop = 0;
   remember(id);
 }
 
@@ -529,6 +549,7 @@ ui.openDraft.addEventListener('click', () => {
 byId('closeDraft').addEventListener('click', closeDraft);
 byId('closeDetails').addEventListener('click', () => ui.details.close());
 ui.details.addEventListener('close', () => {
+  ui.details.querySelector('.staffDialogFeedback')?.remove();
   const row = [...ui.items.children].find(item => item.dataset.id === state.detailsId);
   row?.querySelector('[data-action="details"]')?.focus({preventScroll: true});
   state.detailsId = '';
