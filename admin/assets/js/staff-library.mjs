@@ -534,8 +534,8 @@ function renderDraftPhoto() {
   byId('removeDraftPhoto').hidden = !photo;
 
   const download = byId('downloadDraftPhoto');
-  download.hidden = !photo;
-  if (photo) download.href = photoUrl(photo.id);
+  download.hidden = !draftAttachment?.url;
+  if (!download.hidden) download.href = draftAttachment.url;
   else download.removeAttribute('href');
   download.download = 'mbw-tour-photo.jpg';
 
