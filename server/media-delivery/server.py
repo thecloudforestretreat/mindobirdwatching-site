@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 import os,json,uuid,re,hashlib,hmac,subprocess,threading,urllib.parse,plistlib,time
 from reel_uploads import ReelUploads,LOCK,CHUNK_BYTES
+from staff_photos import UUID, approved_photo, approved_previews
 ROOT=Path(os.environ['MBW_MEDIA_ROOT']);KEY=Path(os.environ['MBW_MEDIA_KEY_FILE']).read_text().strip();PREFIX='/media-delivery';BASE='https://n8n.mindobirdwatching.com'+PREFIX;SCRIPT=Path(__file__).with_name('render.py');LIMIT=12*1024*1024;RENDER=threading.Semaphore(1)
 assert len(KEY)>=40
 
@@ -33,6 +34,8 @@ class Handler(BaseHTTPRequestHandler):
  def error(self,status,message):self.send(status,json.dumps({'ok':False,'message':message}).encode())
  def do_POST(self):
   if not hmac.compare_digest(self.headers.get('X-MBW-Media-Key',''),KEY):return self.error(403,'Not authorized')
+  if self.path==PREFIX+'/staff-photos' or self.path.startswith(PREFIX+'/staff-photos/'):
+   return self.staff_photos()
   if self.path==PREFIX+'/download-image':
    try:
     guard();size=int(self.headers.get('Content-Length','0'))
@@ -61,6 +64,18 @@ class Handler(BaseHTTPRequestHandler):
     data=render(raw,fit,gravity);(folder/(fit+'-'+gravity+'.jpg')).write_bytes(data)
    self.send(200,json.dumps({'ok':True,'secure_url':BASE+'/v1/'+ident+'/original.'+ext,'original_url':BASE+'/v1/'+ident+'/original.'+ext,'width':info['width'],'height':info['height'],'sha256':meta['sha256'],'public_id':ident}).encode())
   except (ValueError,AssertionError,subprocess.SubprocessError,OSError):self.error(503,'Media server unavailable or image could not be prepared. No carousel was submitted.')
+ def staff_photos(self):
+  match=re.fullmatch(PREFIX+r'/staff-photos(?:/('+UUID+'))?',self.path)
+  if not match:return self.error(404,'Not found')
+  try:
+   guard()
+   asset_id=match.group(1)
+   if not asset_id:return self.send(200,json.dumps({'ids':sorted(approved_previews())}).encode())
+   data=approved_photo(asset_id)
+   if data is None:return self.error(404,'Photo unavailable')
+   return self.send(200,data,'image/jpeg')
+  except (ValueError,AssertionError,subprocess.SubprocessError,OSError):
+   return self.error(503,'Approved photos unavailable')
  def reel_upload(self):
   try:
    size=int(self.headers.get('Content-Length','0'));action=self.path.removeprefix(PREFIX+'/reels/')

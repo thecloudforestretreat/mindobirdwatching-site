@@ -25,3 +25,9 @@ Signed-in owner/agent users can choose an MP4 in Add reels. The admin-only `/api
 Temporary uploads are held outside Immich's library in `.Reel-Uploads` and expire after 24 hours; there are at most ten sessions. Only completed objects are publicly addressable. When the known backup disk is mounted, the complete publishing object is copied and checksum-verified there before returning success. If disconnected, UI clearly reports backup pending; never remove originals until independent backup is verified.
 
 Uploading does not call n8n or create/approve/schedule a post. The user then supplies a description and date and explicitly generates a draft using the existing review flow. Existing URL intake and scheduled records remain supported. Changing a scheduled reel's media remains a separate explicit action.
+
+### Staff Info photos
+
+The protected Staff Info route uses the existing admin identity and media-delivery key. It reads the **MBW - WhatsApp** album on the Mac mini and returns Immich JPEG previews for the photos mapped in `functions/lib/staff-whatsapp-photos.mjs`. Matching uses the same product code in English and Spanish. To make a new photo selectable, review it in the album and add its localized labels and product relationship to that mapping. The local service checks membership again on every file read.
+
+Staff Info keeps one photo with the draft. Supported devices can share the JPEG and reply text through the system share menu. Staff can also download the photo and attach it in WhatsApp using the existing text-copy action.

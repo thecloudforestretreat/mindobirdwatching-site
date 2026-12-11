@@ -3,6 +3,7 @@ import {activityBookingCount, buildGuestReply, calculateGroupTotal, excerpt, gro
 
 const FEED_URL = 'https://script.google.com/macros/s/AKfycbzPORSX9WyGwLkBs3BIrkSmdHSPpmPTSQg1CtpGw-8Ak2q9vBEbx8qQ9UdRBCSyrDg/exec';
 const FALLBACK_URL = '/assets/data/staff-content.json';
+const APPROVED_PHOTOS_URL = '/api/admin/staff-photos';
 const SETTINGS_KEY = 'mbwStaffLibrarySettings';
 const DRAFT_KEY = 'mbwStaffLibraryDrafts';
 const RECENT_KEY = 'mbwStaffRecent';
@@ -17,6 +18,7 @@ const ui = {
   draftDialog: byId('staffDraftDialog'), details: byId('staffDetails'), detailsBody: byId('staffDetailBody'),
   guest: byId('staffGuestName'), subject: byId('staffSubject'), body: byId('staffPreview'),
   draftPreview: byId('staffDraftPreview'), draftBubble: byId('staffDraftBubble'),
+  photoDialog: byId('staffPhotoDialog'), photoItems: byId('staffPhotoItems'), photoStatus: byId('staffPhotoStatus'),
   draftQuote: byId('staffDraftQuote'),
   notice: byId('staffDraftNotice'), openDraft: byId('openDraft'), toast: byId('staffToast'),
   clipboard: byId('staffClipboard'), clipboardText: byId('staffClipboardText'),
@@ -52,6 +54,15 @@ const EN = {
   edited: 'Your edits are kept in this draft. Rebuild to use the current items and format.',
   missingTranslations: 'Some selected items have no linked translation. Your original draft is still saved in its language.',
   savedReply: 'Reply copied', count: n => `${n} ${n === 1 ? 'result' : 'results'}`,
+  draftPhoto: 'Draft photo', choosePhoto: 'Choose approved photo', replacePhoto: 'Replace photo', removePhoto: 'Remove photo',
+  copyReplyText: 'Copy reply text', sharePhoto: 'Share photo and reply', downloadPhoto: 'Download photo',
+  openWhatsAppText: 'Open WhatsApp with text',
+  photosLoading: 'Loading approved Immich photos…', photosFailed: 'Immich photos couldn’t be loaded.',
+  photosEmpty: 'There are no WhatsApp-approved photos for this selection.',
+  photoLoading: 'Preparing photo…', photoFailed: 'The photo couldn’t be prepared. Choose it again to retry.',
+  photoShareFailed: 'Download the photo and attach it in WhatsApp.',
+  photoShareNote: 'Choose WhatsApp in the share menu. If it leaves out the reply, paste the copied text.',
+  photoAttachNote: 'Download and attach the photo in WhatsApp, then paste the reply text.',
   groupTotal: 'Group total', confirmedGuests: 'Confirmed guests', confirmedQuads: 'Confirmed quads',
   confirmQuoteRate: 'I’ve confirmed the rate', confirmQuoteRates: 'I’ve confirmed these rates',
   personRate: 'per person', quadRate: 'per quad', minimumGuests: n => `Minimum ${n} guests`,
@@ -96,6 +107,15 @@ const ES = {
   edited: 'El borrador conserva tus cambios. Vuelve a generar la respuesta para aplicar la selección y el formato actuales.',
   missingTranslations: 'Algunos elementos no tienen una traducción vinculada. El borrador original se conserva en su idioma.',
   savedReply: 'Respuesta copiada', count: n => `${n} ${n === 1 ? 'resultado' : 'resultados'}`,
+  draftPhoto: 'Foto del borrador', choosePhoto: 'Elegir foto aprobada', replacePhoto: 'Cambiar foto', removePhoto: 'Quitar foto',
+  copyReplyText: 'Copiar texto de la respuesta', sharePhoto: 'Compartir foto y respuesta', downloadPhoto: 'Descargar foto',
+  openWhatsAppText: 'Abrir WhatsApp con el texto',
+  photosLoading: 'Cargando las fotos aprobadas de Immich…', photosFailed: 'No se pudieron cargar las fotos de Immich.',
+  photosEmpty: 'No hay fotos aprobadas para WhatsApp para esta selección.',
+  photoLoading: 'Preparando la foto…', photoFailed: 'No se pudo preparar la foto. Vuelve a seleccionarla para reintentar.',
+  photoShareFailed: 'Descarga la foto y adjúntala en WhatsApp.',
+  photoShareNote: 'Elige WhatsApp en el menú para compartir. Si falta la respuesta, pega el texto copiado.',
+  photoAttachNote: 'Descarga la foto y adjúntala en WhatsApp. Luego pega el texto de la respuesta.',
   groupTotal: 'Total del grupo', confirmedGuests: 'Personas confirmadas', confirmedQuads: 'Cuadrones confirmados',
   confirmQuoteRate: 'Confirmé la tarifa', confirmQuoteRates: 'Confirmé estas tarifas',
   personRate: 'por persona', quadRate: 'por cuadrón', minimumGuests: n => `Mínimo ${n} personas`,
@@ -141,7 +161,12 @@ const state = {
   sort: 'library', bookingData: null, bookingLoading: false,
   editedBody: null, editedSubject: null, loading: true, loadError: false, cached: false,
   draftQuote: emptyQuote(), itemQuote: emptyQuote(),
+  photoId: '',
 };
+let approvedPhotos;
+let photoCatalogRequest;
+let photoPicker;
+let draftAttachment;
 const text = () => state.language === 'es' ? ES : EN;
 const languageItems = () => state.items.filter(item => item.language === state.language);
 const recordFor = id => state.items.find(item => item.language === state.language && item.id === id);
@@ -199,7 +224,7 @@ function saveSettings() {
 function saveDraft() {
   drafts[state.language] = {
     selected: state.selected, links: state.links, guest: ui.guest.value,
-    body: state.editedBody, subject: state.editedSubject, quote: state.draftQuote,
+    body: state.editedBody, subject: state.editedSubject, quote: state.draftQuote, photoId: state.photoId,
   };
   writeStored('sessionStorage', DRAFT_KEY, drafts);
 }
@@ -209,6 +234,7 @@ function restoreDraft(draft = {}) {
   state.links = draft.links && typeof draft.links === 'object' ? draft.links : {};
   state.editedBody = typeof draft.body === 'string' ? draft.body : null;
   state.editedSubject = typeof draft.subject === 'string' ? draft.subject : null;
+  state.photoId = typeof draft.photoId === 'string' ? draft.photoId : '';
   state.draftQuote = emptyQuote();
   for (const key of Object.keys(state.draftQuote)) {
     if (typeof draft.quote?.[key] === 'string') state.draftQuote[key] = draft.quote[key];
@@ -264,7 +290,10 @@ function toggleItem(id, {addOnly = false, quote} = {}) {
   if (isSelected && addOnly) return;
   if (!state.selected.length && quote) state.draftQuote = {...quote};
   state.selected = isSelected ? state.selected.filter(itemId => itemId !== id) : [...state.selected, id];
-  if (!state.selected.length) state.draftQuote = emptyQuote();
+  if (!state.selected.length) {
+    state.draftQuote = emptyQuote();
+    state.photoId = '';
+  }
   if (!isSelected) remember(id);
   saveDraft();
   renderResults();
@@ -422,6 +451,142 @@ function renderQuotePanel(panel, entries, quote) {
   if (results.innerHTML !== messages) results.innerHTML = messages;
 }
 
+function isPhotoExperience(item) {
+  return item.category === 'tours' || item.category === 'activities';
+}
+
+function photosFor(items) {
+  return (approvedPhotos || []).filter(photo => items.some(item =>
+    isPhotoExperience(item) && (photo.items.includes(item.id) || photo.products.includes(item.productCode))));
+}
+
+function photoUrl(id) {
+  return `${APPROVED_PHOTOS_URL}?id=${encodeURIComponent(id)}`;
+}
+
+function loadApprovedPhotos() {
+  if (!photoCatalogRequest) {
+    approvedPhotos ??= null;
+    photoCatalogRequest = (async () => {
+      try {
+        const response = await fetch(APPROVED_PHOTOS_URL, {cache: 'no-store', signal: AbortSignal.timeout(22000)});
+        if (!response.ok) throw new Error('Approved photos unavailable');
+        const {photos} = await response.json();
+        if (!Array.isArray(photos)) throw new Error('Invalid photo catalog');
+        approvedPhotos = photos;
+      } catch {
+        approvedPhotos = null;
+      } finally {
+        photoCatalogRequest = null;
+        renderDraftPhoto();
+      }
+    })();
+  }
+  return photoCatalogRequest;
+}
+
+function clearAttachment() {
+  draftAttachment?.controller.abort();
+  if (draftAttachment?.url) URL.revokeObjectURL(draftAttachment.url);
+  draftAttachment = null;
+}
+
+async function prepareAttachment(id) {
+  clearAttachment();
+  const attachment = {id, controller: new AbortController()};
+  draftAttachment = attachment;
+  try {
+    const response = await fetch(photoUrl(id), {cache: 'no-store', signal: attachment.controller.signal});
+    if (!response.ok || response.headers.get('content-type') !== 'image/jpeg') throw new Error('Photo unavailable');
+    const blob = await response.blob();
+    if (draftAttachment !== attachment) return;
+    attachment.file = new File([blob], 'mbw-tour-photo.jpg', {type: 'image/jpeg'});
+    attachment.url = URL.createObjectURL(blob);
+  } catch {
+    attachment.failed = true;
+  } finally {
+    if (draftAttachment === attachment) renderDraftPhoto();
+  }
+}
+
+function renderDraftPhoto() {
+  const label = text();
+  const items = selectedItems();
+  const section = byId('staffDraftPhoto');
+  section.hidden = state.channel !== 'whatsapp' || !items.some(isPhotoExperience);
+  const photo = section.hidden ? null : photosFor(items).find(entry => entry.id === state.photoId);
+  if (!section.hidden && state.photoId && approvedPhotos === undefined) void loadApprovedPhotos();
+  if (!section.hidden && state.photoId && approvedPhotos && !photo) {
+    state.photoId = '';
+    saveDraft();
+  }
+  if (photo && draftAttachment?.id !== photo.id) void prepareAttachment(photo.id);
+  if (!photo && draftAttachment) clearAttachment();
+
+  const image = byId('staffDraftPhotoPreview');
+  const name = byId('staffDraftPhotoName');
+  image.hidden = !draftAttachment?.url;
+  if (image.hidden) image.removeAttribute('src');
+  else if (image.getAttribute('src') !== draftAttachment.url) image.src = draftAttachment.url;
+  image.alt = name.textContent = photo?.title[state.language] || '';
+  name.hidden = !photo;
+  byId('chooseDraftPhoto').textContent = photo ? label.replacePhoto : label.choosePhoto;
+  byId('removeDraftPhoto').hidden = !photo;
+
+  const download = byId('downloadDraftPhoto');
+  download.hidden = !photo;
+  if (photo) download.href = photoUrl(photo.id);
+  else download.removeAttribute('href');
+  download.download = 'mbw-tour-photo.jpg';
+
+  const share = byId('shareDraftPhoto');
+  const shareable = Boolean(draftAttachment?.file && navigator.canShare?.({files: [draftAttachment.file]}));
+  share.hidden = !shareable;
+  share.disabled = !ui.body.value.trim();
+  byId('copyDraft').textContent = photo ? label.copyReplyText
+    : state.channel === 'email' ? label.copyEmail : label.copyWhatsApp;
+  byId('openWhatsApp').textContent = photo ? label.openWhatsAppText : label.openWhatsApp;
+  const note = byId('staffPhotoNote');
+  note.hidden = !photo;
+  const message = !photo ? '' : draftAttachment?.failed ? label.photoFailed
+    : !draftAttachment?.file ? label.photoLoading : shareable ? label.photoShareNote : label.photoAttachNote;
+  if (note.textContent !== message) note.textContent = message;
+}
+
+async function openPhotoPicker(item) {
+  const picker = {item, opener: document.activeElement};
+  photoPicker = picker;
+  if (!ui.photoDialog.open) ui.photoDialog.showModal();
+  ui.photoItems.replaceChildren();
+  ui.photoStatus.textContent = text().photosLoading;
+  byId('retryStaffPhotos').hidden = true;
+  await loadApprovedPhotos();
+  if (photoPicker !== picker || !ui.photoDialog.open) return;
+
+  const photos = photosFor(item ? [item] : selectedItems());
+  ui.photoStatus.textContent = approvedPhotos ? (photos.length ? '' : text().photosEmpty) : text().photosFailed;
+  byId('retryStaffPhotos').hidden = Boolean(approvedPhotos);
+  ui.photoItems.innerHTML = photos.map(photo => {
+    const title = escapeHtml(photo.title[state.language]);
+    return `<li><button class="staffButton staffPhotoOption" type="button" data-photo-id="${escapeHtml(photo.id)}" aria-pressed="${photo.id === state.photoId}">
+      <img src="${escapeHtml(photoUrl(photo.id))}" alt="" loading="lazy" decoding="async"><span>${title}</span>
+    </button></li>`;
+  }).join('');
+}
+
+function selectDraftPhoto(id) {
+  const item = photoPicker?.item;
+  if (!photosFor(item ? [item] : selectedItems()).some(photo => photo.id === id)) return;
+  if (item) toggleItem(item.id, {addOnly: true, quote: state.itemQuote});
+  if (draftAttachment?.failed) clearAttachment();
+  state.photoId = id;
+  saveDraft();
+  renderDraftPhoto();
+  ui.photoDialog.close();
+  if (item && ui.details.open) ui.details.close();
+  if (item && mobile.matches) openMobileDraft();
+}
+
 function renderDraft() {
   const label = text();
   const items = selectedItems();
@@ -447,6 +612,7 @@ function renderDraft() {
   const body = state.editedBody ?? generated.body;
   const subject = state.editedSubject ?? generated.subject;
   if (ui.body.value !== body) ui.body.value = body;
+  renderDraftPhoto();
   ui.draftPreview.hidden = isEmail || !ui.body.value.trim();
   renderWhatsAppPreview(ui.draftBubble, ui.draftPreview.hidden ? '' : ui.body.value);
   if (ui.subject.value !== subject) ui.subject.value = subject;
@@ -506,6 +672,7 @@ function renderDetails() {
       ${button(label.copyReply, 'copy', {primary: true})}
       ${isEmail ? button(label.copySubject, 'subject') : ''}
       ${button(selected ? label.added : label.add, 'add', {pressed: selected})}
+      ${!isEmail && isPhotoExperience(item) ? button(label.choosePhoto, 'choose-photo') : ''}
     </div>
     ${item.rateNeedsReview ? `<p class="staffNotice">${label.rateReview}</p>` : ''}
     <dl class="staffDetailFacts">${facts.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>
@@ -561,6 +728,7 @@ function changeLanguage(language) {
       selected: matched.map(([, item]) => item.id), guest: ui.guest.value,
       links: Object.fromEntries(matched.map(([old, item]) => [item.id, state.links[old.id] || {}])),
       quote: {...state.draftQuote, rateKey: ''},
+      photoId: state.photoId,
     });
   }
   saveSettings();
@@ -636,10 +804,36 @@ ui.draftDialog.addEventListener('close', () => {
 });
 mobile.addEventListener('change', () => { if (!mobile.matches) closeDraft(); });
 
-ui.openDraft.addEventListener('click', () => {
+function openMobileDraft() {
+  if (ui.draftDialog.open) return;
   ui.draftDialog.append(ui.composer);
   ui.draftDialog.showModal();
   byId('closeDraft').focus();
+}
+
+ui.openDraft.addEventListener('click', openMobileDraft);
+byId('chooseDraftPhoto').addEventListener('click', () => void openPhotoPicker());
+byId('closeStaffPhotos').addEventListener('click', () => ui.photoDialog.close());
+byId('retryStaffPhotos').addEventListener('click', () => void openPhotoPicker(photoPicker?.item));
+ui.photoDialog.addEventListener('close', () => {
+  if (photoPicker?.opener?.isConnected && (!photoPicker.item || ui.details.open)) {
+    photoPicker.opener.focus({preventScroll: true});
+  }
+  photoPicker = null;
+});
+byId('removeDraftPhoto').addEventListener('click', () => {
+  state.photoId = '';
+  saveDraft();
+  renderDraftPhoto();
+  byId('chooseDraftPhoto').focus({preventScroll: true});
+});
+byId('shareDraftPhoto').addEventListener('click', async () => {
+  if (!draftAttachment?.file || !ui.body.value.trim()) return;
+  try {
+    await navigator.share({files: [draftAttachment.file], text: ui.body.value});
+  } catch (error) {
+    if (error.name !== 'AbortError') byId('staffPhotoNote').textContent = text().photoShareFailed;
+  }
 });
 byId('closeDraft').addEventListener('click', closeDraft);
 byId('closeDetails').addEventListener('click', () => ui.details.close());
@@ -677,6 +871,10 @@ ui.language.addEventListener('change', () => changeLanguage(ui.language.value));
 document.querySelector('.staffLibrary').addEventListener('click', event => {
   const target = event.target.closest('button');
   if (!target) return;
+  if (target.dataset.photoId) {
+    selectDraftPhoto(target.dataset.photoId);
+    return;
+  }
   if (target.dataset.view) {
     state.view = target.dataset.view;
     saveSettings();
@@ -695,6 +893,7 @@ document.querySelector('.staffLibrary').addEventListener('click', event => {
   const itemQuote = target.closest('#staffDetailBody') ? state.itemQuote : undefined;
   if (action === 'copy') copyItem(item, itemQuote && confirmedQuote(itemQuote, quoteRates([item])));
   if (action === 'details') openItem(item.id);
+  if (action === 'choose-photo') void openPhotoPicker(item);
   if (action === 'image') { copy(item.image); remember(item.id); }
   if (action === 'subject') copy(replyForItem(item).subject);
   if (action === 'add' || action === 'remove') {
