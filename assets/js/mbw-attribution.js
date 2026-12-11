@@ -609,7 +609,7 @@
     // QA traffic still skips visitor storage, contact intents, and analytics.
     if (qaTraffic && formPath === "/api/contact") {
       var params = new URLSearchParams(window.location.search || "");
-      var campaign = "internal-booking-router-verification";
+      var campaign = "internal-contact-router-verification";
       if (params.get("mbw_qa") === "1" && params.get("utm_campaign") === campaign &&
           params.get("utm_source") === "qa_contact" && params.get("utm_medium") === "referral") {
         var accepted = privacyChoice() === "accepted";

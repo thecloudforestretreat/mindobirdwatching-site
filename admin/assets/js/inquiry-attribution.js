@@ -24,11 +24,15 @@ function isQaBooking(record){
  return /^mindobirdwatching\+bookingqa(?:declined|accepted|tracked|campaign)@gmail\.com$/i.test(clean(record.email||record.email_normalized)) ||
   [record.utm_campaign,record.first_touch_campaign,record.last_touch_campaign].some(value=>clean(value).toLowerCase()===internalCampaign);
 }
+function isQaContact(record){
+ return /^mindobirdwatching\+contactqa(?:declined|accepted)[a-z0-9]+@gmail\.com$/i.test(clean(record.email||record.email_normalized)) ||
+  [record.utm_campaign,record.first_touch_campaign,record.last_touch_campaign].some(value=>clean(value).toLowerCase()==='internal-contact-router-verification');
+}
 function countOutcomes(records, dimensions, includeConfirmationDate = true){
  const tables=dimensions.map(()=>new Map()), seen=new Set();
  for(const record of records){
   const status=clean(record.status).toLowerCase(), id=clean(record.inquiry_id);
-  if(isQaBooking(record)||['spam','duplicate'].includes(status)||/^(yes|true|1)$/i.test(clean(record.is_archived))||(id&&seen.has(id)))continue;
+  if(isQaBooking(record)||isQaContact(record)||['spam','duplicate'].includes(status)||/^(yes|true|1)$/i.test(clean(record.is_archived))||(id&&seen.has(id)))continue;
   if(id)seen.add(id);
   const booked=['booked','completed'].includes(status)||(includeConfirmationDate&&Boolean(clean(record.confirmed_date)));
   const quoted=Boolean(clean(record.quote_sent_at))||status==='quoted'||['sent','accepted','declined','rejected'].includes(clean(record.quote_status).toLowerCase());

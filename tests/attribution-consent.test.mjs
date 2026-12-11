@@ -207,7 +207,7 @@ for(const failure of [false,true])test(`real collector and WhatsApp handler inte
 });
 
 test("isolated Contact campaign QA submits synthetic fields only after consent", () => {
-  const landingUrl = "https://mindobirdwatching.com/contact/?mbw_qa=1&utm_source=qa_contact&utm_medium=referral&utm_campaign=internal-booking-router-verification";
+  const landingUrl = "https://mindobirdwatching.com/contact/?mbw_qa=1&utm_source=qa_contact&utm_medium=referral&utm_campaign=internal-contact-router-verification";
   for (const gpc of [false, true]) {
     const { calls, choose, listeners, storage } = loadAttribution({ landingUrl, gpc });
     const fields = new Map();
@@ -220,7 +220,7 @@ test("isolated Contact campaign QA submits synthetic fields only after consent",
     choose("accepted");
     listeners.get("submit")({ target: form });
     assert.equal(fields.get("consent_status").value, gpc ? "rejected" : "accepted");
-    assert.equal(fields.get("utm_campaign").value, gpc ? "" : "internal-booking-router-verification");
+    assert.equal(fields.get("utm_campaign").value, gpc ? "" : "internal-contact-router-verification");
     assert.match(fields.get("contact_intent_id").value, gpc ? /^$/ : /^ci_[a-z0-9]+$/);
     assert.equal(fields.has("website_visitor_id"), false);
     choose("rejected");
