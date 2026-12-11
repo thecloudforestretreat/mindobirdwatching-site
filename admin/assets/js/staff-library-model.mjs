@@ -55,6 +55,17 @@ const BUTTERFLY_GUIDANCE = {
   },
 };
 
+// Localize source paragraphs that were carried over from the English catalog.
+const SPANISH_DETAIL_LOCALIZATION = {
+  'es-0043': [
+    'Discover the cloud forest after dark on this guided night walk in Mindo. As the forest changes at night, many fascinating creatures become active.',
+    'Explora el bosque nublado de Mindo en una caminata nocturna guiada. Al caer la noche, muchos animales salen de sus refugios y se vuelven activos.',
+  ],
+  // The following Spanish paragraphs already carry the same terms.
+  'es-mbw002': ['Cloud Forest Icons Tour. Confirm availability and final itinerary with staff.'],
+  'es-mbw009': ['Half-day Flora Excursion. Base price $50 per person\n• final quote depends on duration confirmed by staff.'],
+};
+
 export function searchText(value) {
   return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 }
@@ -92,10 +103,16 @@ function normalizedItem(row, language, subject) {
     ? explicitCode : legacy?.code || '';
   const price = String(row.cost ?? '').trim();
   const guidance = Object.hasOwn(BUTTERFLY_GUIDANCE, id) ? BUTTERFLY_GUIDANCE[id] : null;
-  const short = guidance?.short || String(row.copy_short || row.message_short || row.whatsapp_ready || '').trim();
-  const detailedSource = guidance?.detailed || String(row.copy_long || row.message_long || short).trim();
-  const detailed = id === 'es-act021'
-    ? detailedSource.replace(/^Private insect and macro wildlife search\. \$110 per person per private session\.\n+/m, '')
+  // These Level II rows have a legacy Level I template in the copy fields.
+  const cintoReply = ['en-0035', 'es-0036'].includes(id) && /cinto/i.test(row.whatsapp_ready || '') ? row.whatsapp_ready : '';
+  const short = guidance?.short || String(cintoReply || row.copy_short || row.message_short || row.whatsapp_ready || '').trim();
+  const longSource = productCode === 'MBW019' && row.message_long
+    ? String(row.message_long).replace(/[ \t]+\|[ \t]+/g, '\n')
+    : row.copy_long || row.message_long;
+  const detailedSource = guidance?.detailed || String(cintoReply || longSource || short).trim();
+  const localized = SPANISH_DETAIL_LOCALIZATION[id];
+  const detailed = localized ? detailedSource.replace(localized[0], localized[1] || '')
+    : productCode === 'ACT021' ? detailedSource.replace(/^Private insect and macro wildlife search\. \$110 per person per private session\.\n+/m, '')
     : detailedSource;
   const social = category === 'social';
   const image = httpUrl(row.image_full_url || row.image_url) || (IMAGE_EXTENSION.test(source) ? source : '');
@@ -147,8 +164,10 @@ export function excerpt(value) {
 
 function bodyFor(item, length, channel) {
   const source = (length === 'detailed' ? item.detailed : item.short) || item.title;
-  let clean = source.replace(LINK, '')
-    .replace(/\s*\*?(?:more info|details|más información|detalles|enlace)[ \t]*:[ \t]*\*?[ \t]*(?=\n|$)/gi, '')
+  let clean = source
+    .replace(/\*?(?:more info|details|m[aá]s info(?:rmaci[oó]n)?|detalles|enlace)[ \t]*:[ \t]*\*?[ \t]*https?:\/\/[^\s<>]+[ \t]*/gi, '')
+    .replace(LINK, '')
+    .replace(/[ \t]+\n/g, '\n')
     .replace(/[ \t]+(?=•[ \t])/g, '\n')
     .replace(/\n{3,}/g, '\n\n').trim();
   if (item.category === 'questions') {
@@ -173,45 +192,61 @@ function takeInclusions(body) {
 }
 
 function takeIncludedSentence(body) {
-  const sentence = /(^|[.!?][ \t]+|\n)(?:includes|incluye)[ \t]+([^\n]+?)(?=\.(?:[ \t]|$)|\n|$)/i.exec(body);
+  const sentence = /(^|[.!?][ \t]+|\n)(?:(?:includes|incluye)[ \t]+([^\n]+?)|(Transportation from Mindo, entrance fees, and guide) (?:are )?included)(?=\.(?:[ \t]|$)|\n|$)/i.exec(body);
   if (!sentence) return {body, value: ''};
   const end = sentence.index + sentence[0].length;
   const before = body.slice(0, sentence.index) + sentence[1];
   const after = body.slice(end).replace(/^\.[ \t]*/, '');
-  return {body: (before + after).trim(), value: sentence[2].trim()};
+  return {body: (before + after).trim(), value: (sentence[2] || sentence[3]).trim()};
 }
 
-function moveShortPrice(body, label) {
-  const inlineLabel = /[ \t]+(?:price|precio):[ \t]+([^\n]+)$/i.exec(body);
-  if (inlineLabel) return `${label}: ${inlineLabel[1]}\n${body.slice(0, inlineLabel.index).trimEnd()}`;
-  const firstAmount = /^(\$\d[^\n]+?)(?:\.(?=[ \t]|$)|(?=\n|$))/.exec(body);
-  if (firstAmount) return [`${label}: ${firstAmount[1]}`, body.slice(firstAmount[0].length).trimStart()].filter(Boolean).join('\n');
-  return body;
-}
-
-function shortWhatsAppDetails(body, included) {
-  const description = [];
-  const prices = [];
-  for (const line of body.split('\n')) {
-    const price = plainText(line).trim().replace(/^-[ \t]*/, '');
-    if (/^(?:price|precio):[ \t]*\S/i.test(price)) prices.push(`-${price}`);
-    else description.push(line);
+function takePrice(body, title) {
+  const label = /(?:^|[ \t\n])[-–]?[ \t]*\*?(?:price|precio):\*?[ \t]*(?:\n[ \t]*)?/i.exec(body);
+  const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const titledAmount = new RegExp(`(?:^|\\n)${escapedTitle}(?: / Ziplining)?(?: (?:in|en) Mindo)?:[ \\t]+(?=\\$\\d)`, 'i').exec(body);
+  const openingAmount = /^\$\d/.test(body);
+  const marker = label || titledAmount;
+  if (marker || openingAmount) {
+    const start = marker ? marker.index + marker[0].length : 0;
+    const source = body.slice(start);
+    const value = source.split(/\.(?=[ \t]|$)|\n/)[0].trim();
+    if (value) {
+      const before = marker ? body.slice(0, marker.index).trimEnd() : '';
+      const after = source.slice(value.length).replace(/^\.?[ \t]*/, '').trimStart();
+      return {body: [before, after].filter(Boolean).join('\n'), value};
+    }
   }
-  return [description.join('\n').trim(), ...prices, included ? `-${included}` : ''].filter(Boolean).join('\n');
+  const options = /^(?:Two guided Mountain Biking options: |Mountain Biking in Mindo offers |Dos opciones guiadas de ciclismo de montaña: |El ciclismo de montaña en Mindo ofrece )(.+\$\d[^\n]+)$/i.exec(body);
+  if (options) {
+    const spanish = /^(?:Dos|El )/.test(body);
+    return {
+      body: spanish ? 'Hay dos rutas guiadas de ciclismo de montaña en Mindo.' : 'There are two guided mountain biking routes in Mindo.',
+      value: options[1].charAt(0).toUpperCase() + options[1].slice(1),
+    };
+  }
+  // Older descriptions sometimes price each option in place. Keep each such
+  // paragraph intact so rates stay with the route and any add-on terms.
+  const paragraphs = body.split(/\n\s*\n/);
+  const priced = paragraphs.filter(paragraph => /\$\d/.test(paragraph));
+  return {
+    body: paragraphs.filter(paragraph => !priced.includes(paragraph)).join('\n\n'),
+    value: priced.join('\n'),
+  };
 }
 
 function experienceParts(item, content, length, channel) {
   const en = item.language !== 'es';
   let lines = content.split('\n');
   const closing = AVAILABILITY_QUESTIONS[item.language];
-  const hasClosing = plainText(lines.at(-1) || '').trim() === closing;
+  const hasClosing = searchText(plainText(lines.at(-1) || '')) === searchText(closing);
   if (hasClosing) lines.pop();
 
   const first = plainText(lines[0] || '').trim();
   if (searchText(first) === searchText(item.title)) {
     lines.shift();
   } else if (searchText(first).startsWith(`${searchText(item.title)}:`)) {
-    lines[0] = first.slice(first.indexOf(':') + 1).trim();
+    const rest = first.slice(first.indexOf(':') + 1).trim();
+    lines[0] = rest.charAt(0).toLocaleUpperCase(item.language) + rest.slice(1);
   }
 
   const source = lines.join('\n').trim();
@@ -226,13 +261,14 @@ function experienceParts(item, content, length, channel) {
   const pickup = item.category === 'tours' && (item.productCode === 'MBW019'
     || /transportation from mindo|transporte desde mindo/i.test([item.inclusions, reference, parsed.value].join(' ')));
   const main = (parsed.value ? parsed.body : source).trim();
-  const body = length === 'short' ? moveShortPrice(main, en ? 'Price' : 'Precio') : main;
+  const {body, value: price} = item.rateNeedsReview ? {body: main, value: ''} : takePrice(main, item.title);
   const title = channel === 'whatsapp' ? `*${item.title}*` : item.title;
+  const quoteOnly = ['TOUR001', 'TOUR002'].includes(item.productCode);
+  const displayedPrice = price || (quoteOnly ? (en ? 'Based on the approved quote' : 'Según la cotización aprobada') : '');
+  const rate = displayedPrice ? `-${en ? 'Price' : 'Precio'}: ${displayedPrice}` : '';
   const included = inclusions
-    ? `${en ? 'Included' : 'Incluye'}: ${inclusions}${/[.!?]$/.test(inclusions) ? '' : '.'}` : '';
-  const details = length === 'short' && channel === 'whatsapp'
-    ? shortWhatsAppDetails(body, included)
-    : [body, included].filter(Boolean).join(length === 'detailed' ? '\n\n' : '\n');
+    ? `-${en ? 'Included' : 'Incluye'}: ${inclusions}${/[.!?]$/.test(inclusions) ? '' : '.'}` : '';
+  const details = [body, rate, included].filter(Boolean).join('\n');
   return {content: [title, details].filter(Boolean).join('\n\n'), askAvailability, pickup};
 }
 
