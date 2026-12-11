@@ -11,6 +11,7 @@ const mobile = matchMedia('(max-width: 800px)');
 const byId = id => document.getElementById(id);
 const ui = {
   search: byId('staffSearch'), category: byId('staffCategory'), language: byId('staffLanguage'),
+  categoryFilters: byId('staffCategoryFilters'),
   items: byId('staffItems'), resultsState: byId('staffResultsState'),
   sort: byId('staffSort'), bookingMeta: byId('staffBookingMeta'),
   bookingStatus: byId('staffBookingStatus'), bookingRetry: byId('staffBookingRetry'),
@@ -27,7 +28,7 @@ const ui = {
 const EN = {
   title: 'Staff Info Library', intro: 'Find tour facts and quick answers to share with guests.',
   copyBooking: 'Copy booking link', filters: 'Library filters', search: 'Search',
-  searchHint: 'Tour, price, pickup, review…', category: 'Category', all: 'All categories',
+  searchHint: 'Tour, price…', category: 'Category', all: 'All', moreCategories: 'More categories', moreCategoryPrompt: 'More',
   language: 'Reply language', view: 'Results view', list: 'List', cards: 'Cards',
   channel: 'Format', length: 'Length', whatsapp: 'WhatsApp', email: 'Email', short: 'Short', detailed: 'Detailed',
   recent: 'Recently used', clearRecent: 'Clear history', results: 'Library results',
@@ -74,13 +75,13 @@ const EN = {
     maximum: rate => `This rate covers up to ${rate.maxGuests} ${rate.maxGuests === 1 ? 'guest' : 'guests'}.`,
     quantity: () => 'Check the entered quantity.',
   },
-  categories: {tours: 'Tours', activities: 'Activities', questions: 'Questions', transportation: 'Transportation',
+  categories: {tours: 'Tours', activities: 'Activities', questions: 'FAQs', transportation: 'Transportation',
     accommodation: 'Accommodation', social: 'Social & reviews', media: 'Promo images', general: 'General'},
 };
 const ES = {
   title: 'Biblioteca del equipo', intro: 'Encuentra datos de los tours y respuestas para compartir con los visitantes.',
   copyBooking: 'Copiar enlace de reserva', filters: 'Filtros de la biblioteca', search: 'Buscar',
-  searchHint: 'Tour, precio, recogida, reseñas…', category: 'Categoría', all: 'Todas',
+  searchHint: 'Tour, precio…', category: 'Categoría', all: 'Todas', moreCategories: 'Más categorías', moreCategoryPrompt: 'Más',
   language: 'Idioma de la respuesta', view: 'Vista de resultados', list: 'Lista', cards: 'Tarjetas',
   channel: 'Formato', length: 'Extensión', whatsapp: 'WhatsApp', email: 'Correo', short: 'Breve', detailed: 'Detallada',
   recent: 'Usados recientemente', clearRecent: 'Borrar historial', results: 'Resultados de la biblioteca',
@@ -127,7 +128,7 @@ const ES = {
     maximum: rate => `Esta tarifa cubre hasta ${rate.maxGuests} ${rate.maxGuests === 1 ? 'persona' : 'personas'}.`,
     quantity: () => 'Verifica la cantidad ingresada.',
   },
-  categories: {tours: 'Tours', activities: 'Actividades', questions: 'Preguntas', transportation: 'Transporte',
+  categories: {tours: 'Tours', activities: 'Actividades', questions: 'Preguntas frecuentes', transportation: 'Transporte',
     accommodation: 'Alojamiento', social: 'Redes y reseñas', media: 'Imágenes promocionales', general: 'General'},
 };
 
@@ -142,6 +143,9 @@ function writeStored(storage, key, value) {
 function storedIds(value) {
   return Array.isArray(value) ? value.filter(id => typeof id === 'string' || typeof id === 'number').map(String) : [];
 }
+
+const categoryButtons = [...ui.categoryFilters.querySelectorAll('button[data-category]')];
+const quickCategories = new Set(categoryButtons.map(button => button.dataset.category));
 
 const settings = readStored('localStorage', SETTINGS_KEY, {});
 const savedDrafts = readStored('sessionStorage', DRAFT_KEY, null);
@@ -277,12 +281,38 @@ function categoryLabel(item) {
   return Object.hasOwn(text().categories, item.category) ? text().categories[item.category] : item.subject;
 }
 
+function syncCategoryFilters() {
+  for (const button of categoryButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.category === state.category));
+  }
+  ui.category.value = quickCategories.has(state.category) ? '' : state.category;
+  ui.category.classList.toggle('staffCategorySelectActive', Boolean(ui.category.value));
+}
+
 function renderCategories() {
+  const label = text();
   const options = new Map(languageItems().map(item => [item.category, categoryLabel(item)]));
-  if (state.category && !options.has(state.category)) state.category = '';
-  const sorted = [...options].sort((a, b) => a[1].localeCompare(b[1], state.language));
-  ui.category.replaceChildren(new Option(text().all, ''), ...sorted.map(([key, label]) => new Option(label, key)));
-  ui.category.value = state.category;
+  if (state.category && !options.has(state.category)) {
+    state.category = '';
+    ui.sort.value = state.sort = 'library';
+  }
+  for (const button of categoryButtons) {
+    const key = button.dataset.category;
+    button.textContent = key ? label.categories[key] : label.all;
+    button.disabled = Boolean(key && !options.has(key));
+  }
+  const remaining = [...options].filter(([key]) => !quickCategories.has(key))
+    .sort((a, b) => a[1].localeCompare(b[1], state.language));
+  ui.category.replaceChildren(new Option(label.moreCategoryPrompt, ''), ...remaining.map(([key, name]) => new Option(name, key)));
+  ui.category.options[0].disabled = true;
+  ui.category.hidden = !remaining.length;
+  syncCategoryFilters();
+}
+
+function setCategory(category) {
+  state.category = category;
+  if (category !== 'activities') ui.sort.value = state.sort = 'library';
+  syncCategoryFilters();
 }
 
 function toggleItem(id, {addOnly = false, quote} = {}) {
@@ -349,8 +379,9 @@ function renderResults() {
   ui.items.dataset.layout = state.view;
   ui.items.innerHTML = items.map(item => {
     const added = !item.mediaOnly && state.selected.includes(item.id);
-    const kind = item.mediaOnly ? categoryLabel(item)
-      : [categoryLabel(item), item.topic].filter((value, i, list) => value && list.indexOf(value) === i).join(' · ');
+    const categoryName = categoryLabel(item);
+    const topic = !item.mediaOnly && item.topic !== categoryName && !['questions', 'social'].includes(item.category) ? item.topic : '';
+    const bookingCount = ranked(item);
     const reference = item.category === 'questions' || item.category === 'social';
     const rate = reference ? '' : item.rateNeedsReview ? label.confirmRate : item.price;
     const shortLines = item.short.split('\n').map(line => line.trim());
@@ -373,7 +404,14 @@ function renderResults() {
     return `<li class="staffItem" data-category="${escapeHtml(item.category)}" data-id="${escapeHtml(item.id)}" data-added="${added}">
       <div class="staffItemText">
         <div class="staffItemHeader">
-          <div><p class="staffKicker">${escapeHtml(kind)}${ranked(item) ? ` · <span class="staffBookingCount">${label.bookings(ranked(item))}</span>` : ''}</p><h3>${escapeHtml(item.title)}</h3></div>
+          <div>
+            <p class="staffKicker">
+              <span class="staffCategoryTag">${escapeHtml(categoryName)}</span>
+              ${topic ? `<span>${escapeHtml(topic)}</span>` : ''}
+              ${bookingCount ? `<span class="staffBookingCount">${label.bookings(bookingCount)}</span>` : ''}
+            </p>
+            <h3>${escapeHtml(item.title)}</h3>
+          </div>
           ${image}${mobileIcon}
         </div>
         ${rate || timing || socialLink ? `<p class="staffFacts">
@@ -630,7 +668,7 @@ function renderDraft() {
   byId('staffDraftItems').innerHTML = items.map(item => {
     const options = Object.hasOwn(state.links, item.id) ? state.links[item.id] || {} : {};
     const toggle = (key, name, checked) => `<label><input type="checkbox" data-link="${key}" ${checked ? 'checked' : ''}> ${escapeHtml(name)}</label>`;
-    return `<li class="staffDraftRow" data-id="${escapeHtml(item.id)}">
+    return `<li class="staffDraftRow" data-category="${escapeHtml(item.category)}" data-id="${escapeHtml(item.id)}">
       <div><strong>${escapeHtml(item.title)}</strong><div class="staffLinkOptions">
         ${item.page ? toggle('page', item.category === 'social' ? label.link : label.page, options.page !== false) : ''}
         ${item.video ? toggle('video', label.video, options.video === true) : ''}
@@ -858,14 +896,19 @@ document.querySelector('.staffLibrary').addEventListener('error', event => {
 }, true);
 ui.search.addEventListener('input', () => { state.query = ui.search.value; renderResults(); });
 ui.category.addEventListener('change', () => {
-  state.category = ui.category.value;
-  if (state.category !== 'activities') ui.sort.value = state.sort = 'library';
+  setCategory(ui.category.value);
+  renderResults();
+});
+ui.categoryFilters.addEventListener('click', event => {
+  const button = event.target.closest('button[data-category]');
+  if (!button) return;
+  setCategory(button.dataset.category);
   renderResults();
 });
 ui.sort.addEventListener('change', () => {
   state.sort = ui.sort.value;
   if (state.sort === 'booked') {
-    ui.category.value = state.category = 'activities';
+    setCategory('activities');
     if (!state.bookingData) void loadBookingCounts();
   }
   renderResults();
@@ -972,4 +1015,5 @@ byId('rebuildDraft').addEventListener('click', () => {
 });
 restoreDraft(drafts[state.language]);
 translate();
+renderCategories();
 loadLibrary();
