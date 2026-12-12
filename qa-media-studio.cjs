@@ -14,7 +14,7 @@ assert(script.includes("The original preview file is no longer available."), "Re
 assert(page.includes("media-studio-v36.css"), "Media Studio CSS cache key must be current");
 assert(page.includes("media-analytics.js?v=7"), "Media analytics cache key must be current");
 assert(page.includes("media-assurance.js?v=timing-20261211"), "Shared publishing assurance cache key must be current");
-assert(page.includes("media-studio-v49.js?v=calendar-freshness-20261211"), "Media Studio JS cache key must be current");
+assert(page.includes("media-studio-v49.js?v=20261212-analytics"), "Media Studio JS cache key must be current");
 assert(page.includes('aria-hidden="true">⭐️</b> Guest Review') && script.includes('item.guestReview?"⭐️"') && script.includes("⭐️ Guest Review"), "Guest Review markers must request color emoji presentation");
 assert(script.includes("function publishingAssurance(row,type)"), "Reels and carousels must use one assurance evaluator");
 assert(script.includes("assurance.partial&&!assurance.deferred||assurance.ambiguous||assurance.verification_overdue"), "Partial cross-post results must need attention");
@@ -26,8 +26,8 @@ assert(script.includes("result.next_action"), "Each post must show the next safe
 assert(styles.includes(".assuranceHistory"), "Publication history must be styled responsively");
 assert(script.includes("data.observed_patterns||[]"), "Observed guidance must come from the evidence-gated workflow payload");
 assert(!script.match(/function renderObservedPatterns\([^)]*\)\{[^\n]*analyticsEngine\(\)\.observedPatterns/), "Observed guidance must not be recomputed from lifetime totals in the browser");
-assert(script.includes("Action required: reconnect Meta analytics"), "Expired Meta credentials must be surfaced as an action, not as incomplete coverage");
-assert(script.includes("reason?'Reconnect required':'Connection required'"), "Platform cards must distinguish an expired credential from a missing connection");
+assert(script.includes("reason?'Action required':'Connection required'"), "Platform cards must show a platform-specific action when the report supplies a reason");
+assert(script.includes("reporting_status===\"unavailable\"?'Status unavailable'") && page.includes('id="retryAnalytics"'), "Unavailable reporting must offer a retry without implying disconnected platforms");
 assert(script.includes("function fetchInsights(period)")&&script.includes("50000"), "Analytics requests must allow the reporting workflow to finish");
 assert(styles.includes(".youtubeFallback"), "YouTube fallback player must be styled");
 assert(script.includes('function editorLabel(item){return item.type==="reel"?"Edit Reel":"Edit Carousel"}'), "Editor links must identify the correct media type");
