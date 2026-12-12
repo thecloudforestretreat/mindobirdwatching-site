@@ -11,6 +11,9 @@ const {chromium}=require('playwright');
     {inquiry_id:'INQ-DEMO-001',guest_id:'G-DEMO',full_name:'Demo Fixture',status:'new'}
   ])));
   let liveAvailable=false;
+  let allowInquiryRead;
+  const delayedInquiryRead=new Promise(resolve=>{allowInquiryRead=resolve;});
+  let delayNextInquiry=false;
   let savedStatus='new';
   let savedItinerary='';
   let returnFullRow=false;
@@ -29,6 +32,10 @@ const {chromium}=require('playwright');
     if(url.pathname==='/webhook/mbw-crm-admin-api'){
       const payload=JSON.parse(new URLSearchParams(request.postData()).get('payload'));
       actions.push(payload.action);
+      if(payload.action==='list_inquiries'&&delayNextInquiry){
+        delayNextInquiry=false;
+        await delayedInquiryRead;
+      }
       if(payload.action==='list_inquiries'&&!liveAvailable)return route.fulfill({status:503,json:{ok:false}});
       if(payload.action==='list_inquiries'&&returnFullRow)return route.fulfill({json:{ok:true,records:[{...updates.at(-1),updated_at:revision,itinerary_json:savedItinerary}]}});
       if(payload.action==='list_inquiries')return route.fulfill({json:{ok:true,records:[{
@@ -61,15 +68,30 @@ const {chromium}=require('playwright');
   assert.equal(await page.evaluate(()=>localStorage.getItem('mbwCrmRecords')),'[]');
   assert.equal(updates.length,0);
 
+  assert.match(await page.locator('#crmConnectionStatus').textContent(),/Live CRM unavailable/);
+  await page.evaluate(()=>{
+    const write=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){
+      if(this===localStorage&&key==='mbwCrmRecords') throw new DOMException('Storage is full','QuotaExceededError');
+      return write.call(this,key,value);
+    };
+  });
   liveAvailable=true;
+  delayNextInquiry=true;
   await page.locator('#refreshBtn').click();
+  assert.match(await page.locator('#crmConnectionStatus').textContent(),/Connecting to live CRM/);
+  assert.equal(actions.includes('list_assignments'),false);
+  assert.equal(requests.some(request=>request.includes('/api/mobile/plans')),false);
+  allowInquiryRead();
   await page.waitForFunction(()=>document.querySelector('#fullNameInput')?.value==='Robert QA');
+  assert.match(await page.locator('#crmConnectionStatus').textContent(),/Live data loaded/);
   await page.locator('[data-view="intake"]').click();
   await page.locator('#assignedToInput').selectOption('JPG');
   await page.locator('#saveBtn').click();
   await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Guest and service details saved')).catch(async error=>{
     throw new Error(`${error.message} · actions ${actions.join(',')} · ${await page.locator('#toast').textContent()} · ${await page.locator('#crmSaveRecovery').textContent()}`);
   });
+  assert.match(await page.locator('#crmRecordSaveStatus').textContent(),/Inquiry saved to live CRM/);
   assert.equal(updates.length,1);
   assert.equal(updates[0].assigned_to,'JPG');
   assert.equal(actions.filter(action=>action==='lookup_reference'||action==='link_reference').length,0);

@@ -25,13 +25,14 @@ test('confirmation handoff stops before creating a snapshot when an active linke
 test('live refresh renders records when Safari cannot persist settings, snapshot, or timestamp', async () => {
  const refresh=html.slice(html.indexOf('      async function refreshCrm('),html.indexOf('      async function loadGlobalOperationsData('));
  const record={inquiry_id:'sample'};
+ const status={textContent:'',dataset:{}};
  for(const blocked of ['mbwCrmApiUrl','mbwCrmRecords','mbwCrmLastRefresh']){
   const state={records:[],operationsStatus:'ready'};
   const identity=value=>value;
   const writes=new Map();
   let rendered,requested;
   const context={
-   state,els:{modeInput:{value:'update'},apiUrlInput:{value:'/crm'}},
+   state,document:{getElementById:()=>status},formatDateTime:()=>"today",els:{modeInput:{value:'update'},apiUrlInput:{value:'/crm'}},
    refreshInFlight:false,recordSaveInFlight:false,recordSaveGeneration:0,refreshRetryTimer:0,refreshRetryAttempt:0,
    localStorage:{setItem(key,value){if(key===blocked)throw new DOMException('The quota has been exceeded.','QuotaExceededError');writes.set(key,value);}},
    clean:identity,hasUnsavedTourChanges:()=>false,renderPreparationOverview(){},
@@ -42,10 +43,11 @@ test('live refresh renders records when Safari cannot persist settings, snapshot
    loadLocalRecords(){assert.fail('A successful refresh must not fall back to the cached snapshot');},
    isArchivedStatus:()=>false,render(){rendered=state.records[0];},clearTimeout(){},showToast(){},
   };
-  await vm.runInNewContext(source('writeLocalCache')+source('saveLocalRecords')+refresh+'\nrefreshCrm(false)',context);
+  await vm.runInNewContext(source('writeLocalCache')+source('saveLocalRecords')+source('setCrmStatus')+source('needsGlobalOperations')+refresh+'\nrefreshCrm(false)',context);
   assert.equal(requested,'list_inquiries');
   assert.equal(rendered,record);
   assert.ok(state.lastRefresh);
+  assert.equal(status.textContent,'Live data loaded · today');
   assert.equal(writes.has('mbwCrmLastRefresh'),blocked==='mbwCrmApiUrl');
  }
 });
