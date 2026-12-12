@@ -472,8 +472,7 @@
               <div class="field"><label for="promoCodeInput">Promotion</label><select id="promoCodeInput"><option value="">No promotion</option><option value="MINDOFLY">MINDOFLY</option></select></div>
             </div>
             <div id="primaryMealOptions"></div>
-            <section class="tourItemsPanel" aria-label="Request summary"><h3>Requested services</h3><div id="requestedServicesSummary" class="hint"></div><p class="hint">This summarizes the request, not an accepted itinerary. Verify dates, party size and transport coverage before quoting.</p></div>
-            </section>
+            <section class="tourItemsPanel" aria-label="Request summary"><h3>Requested services</h3><div id="requestedServicesSummary" class="hint"></div><p class="hint">This summarizes the request, not an accepted itinerary. Verify dates, party size and transport coverage before quoting.</p></section>
             <section class="tourItemsPanel" aria-labelledby="tourItemsTitle">
               <div class="tourItemsHeader">
                 <div><h3 id="tourItemsTitle">Additional Tours / Activities</h3><p>The main form above is Tour 1. Keep unselected birding alternatives in Tour Quotes Sent below. Requested activities may remain here as New or Planning; they are not booked until confirmed.</p></div>
@@ -501,6 +500,7 @@
                 <div class="quoteOptionActions"><button id="markQuotesSentBtn" type="button">Record Sent Quote &amp; Save</button></div>
               </div>
             </details>
+              </div>
             </section>
             <section class="formSection" aria-labelledby="invoicePaymentTitle">
               <h3 class="formSectionTitle" id="invoicePaymentTitle">Invoice &amp; Payment</h3>
@@ -1906,6 +1906,10 @@
         }
         const editing=els.modeInput.value==="update";
         const baseline=state.inquiryEditBaseline;
+        if(editing&&(!baseline?.id||baseline.id!==state.selectedId||clean(els.inquiryIdDisplay.value)!==baseline.id)){
+          showToast("Reopen the inquiry before saving. The editor and selected inquiry do not match.","caution");
+          return false;
+        }
         if(editing&&baseline?.id===state.selectedId&&!state.forceContactedAt&&!hasUnsavedTourChanges()){
           showToast("No changes to save.");
           return true;
@@ -2312,6 +2316,7 @@
         target.querySelectorAll(".followupBadge[tabindex]").forEach(badge=>badge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectRecord(badge.closest(".record").dataset.id);}}));
       }
       function selectRecord(id,discardDraft=false){
+        if(!state.records.some(record=>record.inquiry_id===id))return false;
         if(recordSaveInFlight){
           showToast("A save is in progress. Open the guest after it finishes.","caution");
           return false;
@@ -2678,6 +2683,7 @@
         state.workspaceGeneration++;state.workspaceLoading=false;state.workspaceError="";
         state.interactions=[];clearInteractionForm();els.saveInteractionBtn.disabled=false;
         if(els.operationsMessage)els.operationsMessage.value="";
+        els.attachStripeInvoiceInput.value="";
       }
       function clearInteractionForm(){ state.interactionRetryRecord=null; els.saveInteractionBtn.dataset.id=""; els.saveInteractionBtn.dataset.pendingFollowupDate=""; if(els.interactionSaveStatus)els.interactionSaveStatus.textContent=""; els.interactionDirection.value="incoming"; els.interactionChannel.value="whatsapp"; els.interactionType.value="guest_message"; els.interactionOccurredAt.value=localDateTimeValue(); els.interactionNote.value=""; els.interactionFollowup.checked=false; els.interactionFollowupAt.value=""; els.interactionFollowupFields.hidden=true; els.saveInteractionBtn.textContent="Save Interaction"; }
       function renderInteractions(){
