@@ -42,7 +42,7 @@
     if (!page.sameTab) { link.target="_blank"; link.rel="noopener noreferrer"; }
     return link;
   }
-  function ensureMobileStyles(){if(document.getElementById("adminMobileStyles"))return;var link=document.createElement("link");link.id="adminMobileStyles";link.rel="stylesheet";link.href="/assets/css/admin-mobile-v3.css?v=menu-top-layer";document.head.appendChild(link)}
+  function ensureMobileStyles(){if(document.getElementById("adminMobileStyles"))return;var link=document.createElement("link");link.id="adminMobileStyles";link.rel="stylesheet";link.href="/assets/css/admin-mobile-v3.css?v=menu-mobile-dialog";document.head.appendChild(link)}
   function render(host) {
     var activeId=currentId(host);
     var active=pages.find(function(page){return page.id===activeId;});
@@ -62,21 +62,47 @@
       pages.filter(function(page){return page.group===group;}).forEach(function(page){section.appendChild(toolLink(page,"adminGlobalNav__menuLink"));}); menu.appendChild(section);
     });
     more.appendChild(menu);
+    menu.addEventListener("click",function(e){
+      if(e.target.closest("a[href]"))setTimeout(function(){more.open=false},0);
+    });
     var mobileMenu=window.matchMedia("(max-width:760px)");
-    function syncMenu(){
-      document.body.classList.toggle("adminMenuOpen",more.open);
-      if(typeof menu.showPopover!=="function")return;
-      if(more.open&&mobileMenu.matches){
-        menu.setAttribute("popover","manual");
-        if(!menu.matches(":popover-open"))menu.showPopover();
-      }else if(menu.hasAttribute("popover")){
-        if(menu.matches(":popover-open"))menu.hidePopover();
-        menu.removeAttribute("popover");
+    var sheet=document.createElement("dialog");
+    if(typeof sheet.showModal==="function"){
+      sheet.className="adminMobileTools";
+      sheet.setAttribute("aria-label","All tools");
+      var bar=document.createElement("div");bar.className="adminMobileTools__bar";
+      var title=document.createElement("strong");title.textContent="All tools";
+      var close=document.createElement("button");close.type="button";close.textContent="Close";
+      bar.append(title,close);
+      var mobileLinks=menu.cloneNode(true);
+      mobileLinks.className="adminMobileTools__links";
+      sheet.append(bar,mobileLinks);
+      document.body.appendChild(sheet);
+      function updateTrigger(){
+        if(mobileMenu.matches)summary.setAttribute("aria-haspopup","dialog");
+        else summary.removeAttribute("aria-haspopup");
+        if(!mobileMenu.matches&&sheet.open)sheet.close();
       }
+      updateTrigger();
+      mobileMenu.addEventListener("change",updateTrigger);
+      summary.addEventListener("click",function(e){
+        if(!mobileMenu.matches)return;
+        e.preventDefault();
+        more.open=false;
+        sheet.showModal();
+        document.body.classList.add("adminMenuOpen");
+      });
+      close.addEventListener("click",function(){sheet.close()});
+      sheet.addEventListener("click",function(e){if(e.target===sheet)sheet.close()});
+      sheet.addEventListener("close",function(){
+        document.body.classList.remove("adminMenuOpen");
+        summary.focus();
+      });
+      mobileLinks.addEventListener("click",function(e){
+        if(e.target.closest("a[href]"))setTimeout(function(){sheet.close()},0);
+      });
     }
-    more.addEventListener("toggle",syncMenu);
-    mobileMenu.addEventListener("change",syncMenu);
-    menu.addEventListener("click",function(e){if(e.target.closest("a[href]"))setTimeout(function(){more.open=false},0)});links.appendChild(more); inner.appendChild(links); nav.appendChild(inner);
+    links.appendChild(more);inner.appendChild(links);nav.appendChild(inner);
     host.replaceChildren(nav); host.dataset.adminNavReady="true";
   }
   function init(){ensureMobileStyles();document.querySelectorAll("[data-admin-nav]").forEach(render);document.addEventListener("click",function(e){document.querySelectorAll(".adminGlobalNav__more[open]").forEach(function(menu){if(!menu.contains(e.target))menu.open=false})});document.addEventListener("keydown",function(e){if(e.key==="Escape")document.querySelectorAll(".adminGlobalNav__more[open]").forEach(function(menu){menu.open=false;menu.querySelector("summary").focus()})})}
