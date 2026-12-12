@@ -9,9 +9,10 @@ export async function onRequestGet({request, waitUntil}) {
   const url = new URL(request.url);
   if (url.origin !== ADMIN) return new Response(null, {status: 404, headers});
 
+  const includeTours = url.searchParams.get('scope') === 'products';
   const window = activityBookingWindow();
   const cache = globalThis.caches?.default;
-  const cacheKey = new Request(`${ADMIN}/api/admin/staff-activity-bookings?aggregate=v1-${window.through}`);
+  const cacheKey = new Request(`${ADMIN}/api/admin/staff-activity-bookings?aggregate=v1-${includeTours ? 'products' : 'activities'}-${window.through}`);
   try {
     const cached = await cache?.match(cacheKey).catch(() => undefined);
     if (cached) return Response.json(await cached.json(), {headers});
@@ -25,7 +26,7 @@ export async function onRequestGet({request, waitUntil}) {
     const result = await upstream.json();
     const payload = result.body || result;
     if (payload.ok !== true || !Array.isArray(payload.records)) throw new Error('Invalid CRM response');
-    const aggregate = countActivityBookings(payload.records, window);
+    const aggregate = countActivityBookings(payload.records, window, {includeTours});
     if (cache) {
       waitUntil(cache.put(cacheKey, Response.json(aggregate, {headers: {'Cache-Control': 'public, max-age=1800'}})).catch(() => {}));
     }

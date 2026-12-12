@@ -3,6 +3,10 @@ const activityCodes = new Set([
   'ACT003', 'ACT004', 'ACT009', 'ACT010', 'ACT011', 'ACT011-L1', 'ACT011-L2', 'ACT011-L3',
   'ACT013', 'ACT015', 'ACT016', 'ACT017', 'ACT017-R2', 'ACT017-BF', 'ACT018', 'ACT019', 'ACT020', 'ACT021',
 ]);
+const tourCodes = new Set([
+  'MBW002', 'MBW004', 'MBW005', 'MBW006', 'MBW007', 'MBW008', 'MBW009', 'MBW010',
+  'MBW017', 'MBW019', 'OSO001', 'OSO002', 'TOUR001', 'TOUR002',
+]);
 const confirmed = new Set(['booked', 'confirmed', 'completed']);
 const excluded = new Set(['cancelled', 'canceled', 'closed', 'did_not_book', 'duplicate', 'spam', 'archived']);
 const datePattern = /^\d{4}-\d{2}-\d{2}(?=$|T| )/;
@@ -23,10 +27,10 @@ export function activityBookingWindow(now = new Date()) {
   return {from: start.toISOString().slice(0, 10), through};
 }
 
-function product(row) {
+function product(row, includeTours) {
   const selected = String(row.product_selected || row.product_code || '').trim();
-  const code = /^(?:MBW|ACT)\d{3}(?:-[A-Z0-9]+)?(?=$|\s)/i.exec(selected)?.[0].toUpperCase();
-  if (!activityCodes.has(code)) return '';
+  const code = /^(?:MBW|ACT|OSO|TOUR)\d{3}(?:-[A-Z0-9]+)?(?=$|\s)/i.exec(selected)?.[0].toUpperCase();
+  if (!activityCodes.has(code) && !(includeTours && tourCodes.has(code))) return '';
   if (code !== 'ACT011') return code;
   // The CRM also uses ACT011 for tubing records with no specified level.
   const level = /\b(?:level|nivel)\s+(III|II|I)\b/i.exec(`${selected} ${row.tour || row.tour_type || ''}`)?.[1]?.length;
@@ -46,7 +50,7 @@ function itineraryItems(row) {
   return [];
 }
 
-export function countActivityBookings(records, window = activityBookingWindow()) {
+export function countActivityBookings(records, window = activityBookingWindow(), {includeTours = false} = {}) {
   const parties = new Set();
   const counts = {};
   const count = (inquiry, code, day) => {
@@ -63,11 +67,11 @@ export function countActivityBookings(records, window = activityBookingWindow())
     if (!inquiry || excluded.has(parentStatus) || row.superseded_by_inquiry_id
       || ['true', 'yes', '1'].includes(status(row.is_archived))) continue;
 
-    const primaryCode = product(row);
+    const primaryCode = product(row, includeTours);
     const primaryDate = dateOnly(row.requested_date_start) || dateOnly(row.requested_date);
     let explicitPrimary = false;
     for (const item of itineraryItems(row)) {
-      const code = product(item);
+      const code = product(item, includeTours);
       const itemDate = dateOnly(item.date) || dateOnly(item.tour_date);
       const primary = item.id === 'primary';
       const sameProduct = code && code === primaryCode;

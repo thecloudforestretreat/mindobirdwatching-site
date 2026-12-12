@@ -1,5 +1,5 @@
-import {activityBookingCount, buildGuestReply, calculateGroupTotal, excerpt, groupMoney, groupRateFor,
-  groupTotalText, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261211-faq-social';
+import {productBookingCount, buildGuestReply, calculateGroupTotal, excerpt, groupMoney, groupRateFor,
+  groupTotalText, matchesSearch, normalizeLibrary, whatsAppPreviewParts} from './staff-library-model.mjs?v=20261212-product-rank';
 
 import {saveStaffHandoff, STAFF_WHATSAPP_HANDOFF_PATH, WHATSAPP_REPLY_LIMIT} from './staff-whatsapp-handoff.mjs?v=20261211-workspace';
 
@@ -35,10 +35,10 @@ const EN = {
   channel: 'Format', length: 'Length', whatsapp: 'WhatsApp', email: 'Email', short: 'Short', detailed: 'Detailed',
   recent: 'Recently used', clearRecent: 'Clear history', results: 'Library results',
   sort: 'Sort', libraryOrder: 'Library order', mostBooked: 'Most booked',
-  bookingLoading: 'Loading confirmed activity bookings…',
+  bookingLoading: 'Loading confirmed bookings…',
   bookingError: 'Booking counts are unavailable. Showing library order.',
-  bookingEmpty: 'No confirmed activity bookings linked to this library in the last 90 days.',
-  bookingPeriod: dates => `Confirmed in CRM by activity date · ${dates}`,
+  bookingEmpty: 'No confirmed tour or activity bookings linked to this library in the last 90 days.',
+  bookingPeriod: dates => `Confirmed in CRM by service date · ${dates}`,
   bookings: n => `${n} ${n === 1 ? 'booking' : 'bookings'}`,
   loading: 'Loading library…', loadError: 'Couldn’t load the library.', retry: 'Try again',
   noResults: 'No matching items. Try a different search or category.',
@@ -92,10 +92,10 @@ const ES = {
   channel: 'Formato', length: 'Extensión', whatsapp: 'WhatsApp', email: 'Correo', short: 'Breve', detailed: 'Detallada',
   recent: 'Usados recientemente', clearRecent: 'Borrar historial', results: 'Resultados de la biblioteca',
   sort: 'Orden', libraryOrder: 'Orden de la biblioteca', mostBooked: 'Más reservadas',
-  bookingLoading: 'Cargando las reservas confirmadas de actividades…',
+  bookingLoading: 'Cargando las reservas confirmadas…',
   bookingError: 'No se pudieron cargar las reservas. Se muestra el orden de la biblioteca.',
-  bookingEmpty: 'No hay reservas confirmadas vinculadas a actividades de esta biblioteca en los últimos 90 días.',
-  bookingPeriod: dates => `Reservas confirmadas en el CRM por fecha de actividad · ${dates}`,
+  bookingEmpty: 'No hay reservas confirmadas vinculadas a tours o actividades de esta biblioteca en los últimos 90 días.',
+  bookingPeriod: dates => `Reservas confirmadas en el CRM por fecha de servicio · ${dates}`,
   bookings: n => `${n} ${n === 1 ? 'reserva' : 'reservas'}`,
   loading: 'Cargando la biblioteca…', loadError: 'No se pudo cargar la biblioteca.', retry: 'Reintentar',
   noResults: 'No hay coincidencias. Prueba otra búsqueda u otra categoría.',
@@ -172,7 +172,7 @@ const state = {
   channel: settings.channel === 'email' ? 'email' : 'whatsapp',
   length: (settings.length || olderDraft.length) === 'detailed' ? 'detailed' : 'short',
   items: [], category: '', query: '', selected: [], links: {}, detailsId: '',
-  sort: 'library', bookingData: null, bookingLoading: false,
+  sort: 'booked', bookingData: null, bookingLoading: false,
   editedBody: null, editedSubject: null, loading: true, loadError: false, cached: false,
   draftQuote: emptyQuote(), itemQuote: emptyQuote(),
   photoId: '',
@@ -304,7 +304,6 @@ function renderCategories() {
   const options = new Map(languageItems().map(item => [item.category, categoryLabel(item)]));
   if (state.category && !options.has(state.category)) {
     state.category = '';
-    ui.sort.value = state.sort = 'library';
   }
   for (const button of categoryButtons) {
     const key = button.dataset.category;
@@ -321,7 +320,6 @@ function renderCategories() {
 
 function setCategory(category) {
   state.category = category;
-  if (category !== 'activities') ui.sort.value = state.sort = 'library';
   syncCategoryFilters();
 }
 
@@ -368,16 +366,16 @@ function renderResults() {
   const items = languageItems().filter(item => (!state.category || item.category === state.category) && matchesSearch(item, state.query));
   const showBookings = state.sort === 'booked';
   const bookingCounts = showBookings ? state.bookingData?.counts : null;
-  const ranked = item => bookingCounts ? activityBookingCount(item, bookingCounts) : 0;
+  const ranked = item => bookingCounts ? productBookingCount(item, bookingCounts) : 0;
   if (bookingCounts) items.sort((a, b) => ranked(b) - ranked(a));
   ui.bookingMeta.hidden = !showBookings;
   ui.bookingRetry.hidden = !showBookings || state.bookingLoading || Boolean(state.bookingData);
   if (showBookings) {
-    const hasRankedActivity = languageItems().some(item => ranked(item) > 0);
+    const hasRankedProduct = languageItems().some(item => ranked(item) > 0);
     const format = new Intl.DateTimeFormat(state.language, {dateStyle: 'medium', timeZone: 'UTC'});
     ui.bookingStatus.textContent = state.bookingLoading ? label.bookingLoading
       : !state.bookingData ? label.bookingError
-        : !hasRankedActivity ? label.bookingEmpty
+        : !hasRankedProduct ? label.bookingEmpty
           : label.bookingPeriod(`${format.format(new Date(state.bookingData.from))} – ${format.format(new Date(state.bookingData.through))}`);
   } else ui.bookingStatus.textContent = '';
   const status = state.loading ? label.loading : state.loadError ? label.loadError : !items.length ? label.noResults : state.cached ? label.cached : '';
@@ -801,7 +799,7 @@ async function loadBookingCounts() {
   state.bookingLoading = true;
   renderResults();
   try {
-    const response = await fetch('/api/admin/staff-activity-bookings', {cache: 'no-store', signal: AbortSignal.timeout(17000)});
+    const response = await fetch('/api/admin/staff-activity-bookings?scope=products', {cache: 'no-store', signal: AbortSignal.timeout(17000)});
     if (!response.ok) throw new Error('Activity booking counts unavailable');
     const data = await response.json();
     const isDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -920,7 +918,6 @@ ui.categoryFilters.addEventListener('click', event => {
 ui.sort.addEventListener('change', () => {
   state.sort = ui.sort.value;
   if (state.sort === 'booked') {
-    setCategory('activities');
     if (!state.bookingData) void loadBookingCounts();
   }
   renderResults();
@@ -1044,3 +1041,4 @@ restoreDraft(drafts[state.language]);
 translate();
 renderCategories();
 loadLibrary();
+void loadBookingCounts();

@@ -168,10 +168,14 @@ const TUBING_BOOKING_KEYS = {
   'en-0037': 'ACT011-L3', 'es-0038': 'ACT011-L3',
 };
 
-export function activityBookingCount(item, counts) {
-  if (item.category !== 'activities') return 0;
+export function productBookingCount(item, counts) {
+  if (!['tours', 'activities'].includes(item.category)) return 0;
   const code = item.productCode === 'ACT011' ? TUBING_BOOKING_KEYS[item.id] : item.productCode;
   return Object.hasOwn(counts, code) ? counts[code] : 0;
+}
+
+export function activityBookingCount(item, counts) {
+  return item.category === 'activities' ? productBookingCount(item, counts) : 0;
 }
 
 export function matchesSearch(item, query) {

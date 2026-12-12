@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {activityBookingWindow, countActivityBookings} from '../functions/lib/activity-bookings.mjs';
-import {activityBookingCount} from '../admin/assets/js/staff-library-model.mjs';
+import {activityBookingCount, productBookingCount} from '../admin/assets/js/staff-library-model.mjs';
 import {onRequestGet} from '../functions/api/admin/staff-activity-bookings.js';
 
 const window = {from: '2026-09-13', through: '2026-12-11'};
@@ -65,4 +65,18 @@ test('the activity count route only serves aggregates on the admin host', async 
   assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
   assert.deepEqual(await response.json(), {...activityBookingWindow(), counts: {MBW016: 1}});
   assert.equal(globalThis.fetch.mock.callCount(), 1);
+});
+
+test('product ranking counts confirmed tours with the existing activity rules', () => {
+  const records = [
+    record,
+    {...record, inquiry_id: 'tour', product_selected: 'MBW005 - Dance of the Andean Cock-of-the-Rock'},
+    {...record, inquiry_id: 'bear', product_selected: 'OSO001 - Spectacled Bear', status: 'completed'},
+    {...record, inquiry_id: 'not-booked', product_selected: 'TOUR001 - Custom Half-Day Tour', status: 'quoted'},
+  ];
+  const {counts} = countActivityBookings(records, window, {includeTours: true});
+  assert.deepEqual(counts, {MBW016: 1, MBW005: 1, OSO001: 1});
+  assert.equal(productBookingCount({category: 'tours', productCode: 'MBW005'}, counts), 1);
+  assert.equal(productBookingCount({category: 'questions', productCode: 'MBW005'}, counts), 0);
+  assert.deepEqual(countActivityBookings(records, window).counts, {MBW016: 1});
 });

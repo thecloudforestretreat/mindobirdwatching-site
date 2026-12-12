@@ -17,6 +17,8 @@ const path=require("node:path");
         return route.fulfill({body:fs.readFileSync(file),contentType:relative.endsWith(".js")?"application/javascript":relative.endsWith(".css")?"text/css":"text/html"});
       });
       await page.goto("http://localhost/media/?demo=1&view=analytics&month=2026-10&range=month");
+      const topics = page.locator("details").filter({has: page.locator(".platformTagTable")}).last();
+      if (!(await topics.getAttribute("open"))) await topics.locator(":scope > summary").click();
       await page.locator(".platformTagTable").waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${width}px document overflow`);
       assert.equal(await page.locator('.platformComparisonSet[data-layout="stacked"] .platformComparisonGrid').count(),4);

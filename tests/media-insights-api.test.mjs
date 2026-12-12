@@ -39,7 +39,8 @@ test("media insights proxy allows the analytics workflow to complete",async()=>{
   globalThis.fetch=async(_url,options)=>{timeout=options.signal;return new Response("{}",{status:200})};
   try{
     const request=new Request("https://mindobirdwatching.com/api/admin/media-insights?period=28d");
-    await onRequestGet({request,env:{N8N_ADMIN_MEDIA_INSIGHTS_WEBHOOK_URL:"https://example.test/insights"}});
+    const response=await onRequestGet({request,env:{N8N_ADMIN_MEDIA_INSIGHTS_WEBHOOK_URL:"https://example.test/insights"}});
+    assert.equal((await response.json()).reporting_status,"unavailable");
     assert.ok(timeout instanceof AbortSignal);
     assert.equal(timeout.aborted,false);
   }finally{globalThis.fetch=original}
