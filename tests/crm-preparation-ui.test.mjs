@@ -21,3 +21,31 @@ test('confirmation handoff stops before creating a snapshot when an active linke
  const c={state:{operationsStatus:'ready'},hasUnsavedTourChanges:()=>false,getSelected:()=>({}),preparationServices:()=>[{date:'2026-11-20',itineraryDate:'2026-11-22',status:'booked'}],showToast:message=>c.message=message};
  vm.createContext(c);vm.runInContext(source('openConfirmationTool'),c);c.openConfirmationTool();assert.match(c.message,/Review assignment dates/);
 });
+
+test('live refresh renders records when Safari cannot persist settings, snapshot, or timestamp', async () => {
+ const refresh=html.slice(html.indexOf('      async function refreshCrm('),html.indexOf('      async function loadGlobalOperationsData('));
+ const record={inquiry_id:'sample'};
+ for(const blocked of ['mbwCrmApiUrl','mbwCrmRecords','mbwCrmLastRefresh']){
+  const state={records:[],operationsStatus:'ready'};
+  const identity=value=>value;
+  const writes=new Map();
+  let rendered,requested;
+  const context={
+   state,els:{modeInput:{value:'update'},apiUrlInput:{value:'/crm'}},
+   refreshInFlight:false,recordSaveInFlight:false,recordSaveGeneration:0,refreshRetryTimer:0,refreshRetryAttempt:0,
+   localStorage:{setItem(key,value){if(key===blocked)throw new DOMException('The quota has been exceeded.','QuotaExceededError');writes.set(key,value);}},
+   clean:identity,hasUnsavedTourChanges:()=>false,renderPreparationOverview(){},
+   async api(action){requested=action;return [record];},
+   applyDuplicateFamilyArchives:identity,extractRecords:identity,hasMeaningfulCrmData:()=>true,
+   normalizeCrmRecord:identity,dedupeRecords:identity,mergeLiveWithLocal:identity,
+   async loadGlobalOperationsData(){},fillForm(){},getSelected:()=>record,
+   loadLocalRecords(){assert.fail('A successful refresh must not fall back to the cached snapshot');},
+   isArchivedStatus:()=>false,render(){rendered=state.records[0];},clearTimeout(){},showToast(){},
+  };
+  await vm.runInNewContext(source('writeLocalCache')+source('saveLocalRecords')+refresh+'\nrefreshCrm(false)',context);
+  assert.equal(requested,'list_inquiries');
+  assert.equal(rendered,record);
+  assert.ok(state.lastRefresh);
+  assert.equal(writes.has('mbwCrmLastRefresh'),blocked==='mbwCrmApiUrl');
+ }
+});

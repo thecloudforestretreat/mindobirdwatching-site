@@ -807,7 +807,11 @@
       function loadSettings(){ els.apiUrlInput.value=localStorage.getItem("mbwCrmApiUrl")||CRM_API_DEFAULT; const staff=localStorage.getItem("mbwCrmStaff")||"JPG";els.interactionStaff.value=staff;els.assignmentStaff.value=staff; }
       function saveSettings(){ localStorage.setItem("mbwCrmApiUrl",clean(els.apiUrlInput.value)); showToast("Settings saved"); }
       function loadLocalRecords(){ try{ const stored=JSON.parse(localStorage.getItem("mbwCrmRecords")||"[]"); state.records=applyDuplicateFamilyArchives(dedupeRecords(stored.filter(hasMeaningfulCrmData).map(normalizeCrmRecord))); if(state.selectedId&&!state.records.some(record=>record.inquiry_id===state.selectedId)) state.selectedId=""; saveLocalRecords(); }catch(e){ state.records=[]; } }
-      function saveLocalRecords(){ localStorage.setItem("mbwCrmRecords",JSON.stringify(state.records)); }
+      function writeLocalCache(key,value){
+        try{ localStorage.setItem(key,value); return true; }
+        catch{ return false; }
+      }
+      function saveLocalRecords(){ return writeLocalCache("mbwCrmRecords",JSON.stringify(state.records)); }
       function wait(ms){ return new Promise(resolve=>setTimeout(resolve,ms)); }
       function uniqueTexts(values){ const seen=new Set(); return values.map(clean).filter(value=>{ if(!value) return false; const key=value.toLowerCase(); if(seen.has(key)) return false; seen.add(key); return true; }); }
       function dedupeNoteText(value){
@@ -1515,7 +1519,7 @@
         }
         refreshInFlight=true;renderPreparationOverview();
         try{
-          saveSettings();
+          writeLocalCache("mbwCrmApiUrl",clean(els.apiUrlInput.value));
           const result=await api("list_inquiries",{filters:{}});
           const incoming=applyDuplicateFamilyArchives(extractRecords(result).filter(hasMeaningfulCrmData).map(normalizeCrmRecord).filter(r=>r.inquiry_id));
           const records=applyDuplicateFamilyArchives(dedupeRecords(mergeLiveWithLocal(incoming)));
@@ -1526,12 +1530,11 @@
           if(hasUnsavedTourChanges()){showToast("Activity edits kept. Save Record before refreshing CRM.");return;}
           state.records=records;
           state.lastRefresh=new Date().toISOString();
-          localStorage.setItem("mbwCrmLastRefresh",state.lastRefresh);
           if(!hasCreateDraft()){
             if((!state.selectedId||!state.records.some(record=>record.inquiry_id===state.selectedId))&&state.records[0]) state.selectedId=state.records[0].inquiry_id;
             fillForm(getSelected());
           }
-          saveLocalRecords();
+          if(saveLocalRecords()) writeLocalCache("mbwCrmLastRefresh",state.lastRefresh);
           render();
           clearTimeout(refreshRetryTimer);
           refreshRetryAttempt=0;
@@ -1545,7 +1548,7 @@
             state.operationsStatus="error";
             state.operationsError="CRM refresh failed before assignments loaded. Retry Refresh CRM.";
           }
-          loadLocalRecords();
+          if(!state.records.length) loadLocalRecords();
           if(!hasCreateDraft()) fillForm(getSelected());
           render();
           refreshRetryAttempt+=1;
