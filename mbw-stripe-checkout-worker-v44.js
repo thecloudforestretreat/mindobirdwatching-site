@@ -2893,6 +2893,37 @@ async function listCrmInvoicePayments(env, inquiryId) {
   return data.records.filter(row => row.inquiry_id === inquiryId);
 }
 
+async function acceptQuoteForPaidInvoice(env, inquiry, invoice, payment) {
+  if (!inquiry || invoice.livemode !== true || invoice.status !== "paid" ||
+      !(Number(invoice.amount_paid) > 0) || Number(invoice.amount_remaining) !== 0) return false;
+  if (!["sent","revised","not_sent",""].includes(String(inquiry.quote_status || "").toLowerCase()) ||
+      /^(yes|true|1)$/i.test(inquiry.is_archived || "") ||
+      /^(cancelled|canceled|did_not_book|spam|duplicate)$/i.test(inquiry.status || "")) return false;
+
+  const metadata = invoice.metadata || {};
+  const currentInvoice = String(inquiry.invoice_id || inquiry.stripe_invoice_id || inquiry.invoice_no || "").trim();
+  if (!currentInvoice || ![invoice.id, invoice.number].includes(currentInvoice) ||
+      payment.invoice_id !== invoice.id || payment.inquiry_id !== inquiry.inquiry_id ||
+      !inquiry.guest_id || payment.guest_id !== inquiry.guest_id ||
+      metadata.inquiry_id !== inquiry.inquiry_id || metadata.guest_id !== inquiry.guest_id ||
+      !inquiry.updated_at) return false;
+
+  // Use the CRM revision check so a concurrent edit cannot be overwritten.
+  const endpoint = env.CRM_API_URL || "https://n8n.mindobirdwatching.com/webhook/mbw-crm-admin-api";
+  const record = {...inquiry, quote_status:"accepted", updated_at:new Date().toISOString()};
+  const response = await fetch(endpoint, {
+    method:"POST", headers:{"content-type":"application/x-www-form-urlencoded;charset=UTF-8"},
+    body:new URLSearchParams({payload:JSON.stringify({
+      action:"update_inquiry", record, inquiry_row:record,
+      expected_updated_at:inquiry.updated_at, expected_archived:false,
+    })}),
+  });
+  const result = await response.json();
+  if (!response.ok || result.ok !== true || result.record?.quote_status !== "accepted" ||
+      result.record?.inquiry_id !== inquiry.inquiry_id) throw new Error("CRM quote acceptance could not be confirmed");
+  return true;
+}
+
 async function syncNonPayableInvoice(env, invoice, payments) {
   const status = String(invoice.status || "");
   if (!["void", "uncollectible"].includes(status)) return {updated:false};
@@ -4025,13 +4056,19 @@ const worker = {
         const rows=[...new Map(payments.filter(row=>/^in_[A-Za-z0-9]+$/.test(row.invoice_id || "")).map(row=>[row.invoice_id,row])).values()];
         if(rows.length>100)throw Error("Invoice history exceeds review limit");
         const updates=[];
+        let quoteAccepted=false;
         for(const row of rows){
           const invoice=await stripeRequest(env,false,"GET","/v1/invoices/"+encodeURIComponent(row.invoice_id),null);
           if(invoice.livemode === false)throw Error("Sandbox invoice cannot update live CRM");
           const result=await syncNonPayableInvoice(env,invoice,[row]);
           if(result.updated)updates.push(result);
+          if (!quoteAccepted && invoice.livemode === true && invoice.status === "paid" && Number(invoice.amount_paid)>0 && Number(invoice.amount_remaining)===0) {
+            const inquiry = await lookupCrmInquiry(env,inquiryId);
+            if (!inquiry) throw new Error("CRM inquiry lookup failed");
+            quoteAccepted = await acceptQuoteForPaidInvoice(env,inquiry,invoice,row);
+          }
         }
-        return privateReply({ok:true,inquiry_id:inquiryId,checked:rows.length,updates});
+        return privateReply({ok:true,inquiry_id:inquiryId,checked:rows.length,updates,quote_accepted:quoteAccepted});
       } catch(error) { const message=String(error&&error.message||""); const safe=/^(Invoice not found|Invoice reference is not unique|Only a fully paid Stripe invoice can be attached|Invoice belongs to a different CRM booking|Invoice identity is inconsistent)$/.test(message)?message:"Invoice reconciliation incomplete. Retry safely; no invoice was created or sent."; return privateReply({ok:false,error:safe},safe===message?400:503); }
     }
 

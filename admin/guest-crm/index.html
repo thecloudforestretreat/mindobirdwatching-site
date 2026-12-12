@@ -395,8 +395,19 @@
             <section class="guestHistory" id="conversationAssistant" hidden aria-label="Conversation assistant"></section>
             <details class="attributionPanel" id="attributionPanel"><summary><span>Marketing Attribution</span><small id="attributionSummary">No attribution available</small></summary><div class="attributionPanelBody" id="attributionPanelBody"></div></details>
             <div class="formGrid"><label class="field">How the guest found us (guest-reported)<input id="guestReportedSourceInput" maxlength="160" placeholder="Ask the guest; leave blank if unknown"><small>Stored separately from captured marketing attribution.</small></label><label class="field">Page supplied in the guest message<input id="inquiryPageInput" type="url" placeholder="https://mindobirdwatching.com/…"><small>Use the page in their message; it is not proof of acquisition source.</small></label></div>
+            <nav class="mobileInquiryNav" aria-label="Inquiry quick links">
+              <p id="mobileInquirySummary"></p>
+              <div>
+                <button type="button" data-mobile-jump="mobileSection-tour">Tour &amp; Quote</button>
+                <button type="button" data-mobile-jump="mobileSection-invoice">Payment</button>
+                <button type="button" data-mobile-jump="assignmentsSectionBody">Assignments</button>
+                <button type="button" data-mobile-jump="communicationSectionBody">History</button>
+              </div>
+            </nav>
             <section class="formSection" aria-labelledby="guestInquiryTitle">
             <h3 class="formSectionTitle" id="guestInquiryTitle">Guest &amp; Inquiry</h3>
+              <button class="mobileSectionToggle" type="button" aria-controls="mobileSection-guest" aria-expanded="true">Guest &amp; Inquiry</button>
+              <div id="mobileSection-guest" class="mobileSectionBody">
             <div class="referenceIdentityRow">
               <div class="field"><label for="modeInput">Mode</label><select id="modeInput"><option value="create">Create New Guest + Inquiry</option><option value="returning">Create Returning Inquiry</option><option value="update">Update Selected Inquiry</option></select></div>
               <div class="field"><label for="inquiryIdDisplay">Inquiry ID</label><input id="inquiryIdDisplay" readonly placeholder="Save record to generate" /></div>
@@ -435,9 +446,12 @@
               <div class="field"><label for="guestCountInput">Guests</label><select id="guestCountInput"><option></option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10+</option></select></div>
               <div class="field"><label for="dateInput">Tour Date</label><input id="dateInput" type="date" /></div>
             </div>
+            </div>
             </section>
             <section class="formSection" aria-labelledby="tourPlanningTitle">
             <h3 class="formSectionTitle" id="tourPlanningTitle">Tour Planning &amp; Quote</h3>
+              <button class="mobileSectionToggle" type="button" aria-controls="mobileSection-tour" aria-expanded="true">Tour Planning &amp; Quote</button>
+              <div id="mobileSection-tour" class="mobileSectionBody">
             <div class="two">
               <div class="field"><label for="serviceTypeInput">Service Type</label><select id="serviceTypeInput"><option></option><option>Birdwatching</option><option>Activity</option><option>Meal</option><option>Specialty Wildlife</option><option>Transportation</option><option>Accommodation</option><option>Custom</option></select></div>
               <div class="field"><label for="productSelectedInput">Product / Service</label><select id="productSelectedInput"><option></option><option value="MBW002 - Cloud Forest Icons Tour">MBW002 - Cloud Forest Icons Tour</option><option value="MBW004 - Jewels of the Morning Forest">MBW004 - Jewels of the Morning Forest</option><option value="MBW005 - Dance of the Andean Cock-of-the-Rock">MBW005 - Dance of the Andean Cock-of-the-Rock</option><option value="MBW006 - Quest for Five Toucans &amp; the Andean Cock-of-the-Rock">MBW006 - Quest for Five Toucans &amp; the Andean Cock-of-the-Rock</option><option value="MBW007 - Custom Half Day">MBW007 - Custom Half Day</option><option value="MBW008 - Custom Full Day">MBW008 - Custom Full Day</option><option value="MBW009 - Flora Excursion">MBW009 - Flora Excursion</option><option value="MBW010 - Solo Birdwatching Experience">MBW010 - Solo Birdwatching Experience</option><option value="MBW011 - Chocolate Tour">MBW011 - Chocolate Tour</option><option value="MBW012 - Coffee Tour">MBW012 - Coffee Tour</option><option value="MBW013 - Waterfall Hike">MBW013 - Waterfall Hike</option><option value="MBW014 - Canopy/Ziplining">MBW014 - Canopy/Ziplining</option><option value="MBW015 - Butterfly Garden">MBW015 - Butterfly Garden</option><option value="MBW019 - Hummingbird Tour">MBW019 - Hummingbird Tour</option><option value="MBW016 - Night Walk">MBW016 - Night Walk</option><option value="MBW017 - Half-Day to Full-Day Extension">MBW017 - Half-Day to Full-Day Extension</option><option value="TRANS01 - Quito -&gt; Mindo">TRANS01 - Quito -&gt; Mindo</option><option value="TRANS02 - Mindo -&gt; Quito">TRANS02 - Mindo -&gt; Quito</option><option value="TRANS03 - Quito -&gt; Mindo -&gt; Quito">TRANS03 - Quito -&gt; Mindo -&gt; Quito</option><option value="TRANS04 - Airport Pick Up">TRANS04 - Airport Pick Up</option><option value="TRANS05 - Custom">TRANS05 - Custom</option><option value="TRANS06 - Quito -&gt; Mindo -&gt; Quito">TRANS06 - Quito -&gt; Mindo -&gt; Quito</option><option value="DEP001 - Reservation Deposit">DEP001 - Reservation Deposit</option><option value="ACT002 - Waterfalls">ACT002 - Waterfalls</option><option value="ACT003 - Nambillo Waterfall">ACT003 - Nambillo Waterfall</option><option value="ACT004 - Quad Tour">ACT004 - Quad Tour</option><option value="ACT009 - Orchid Garden Tour">ACT009 - Orchid Garden Tour</option><option value="ACT010 - Frog Concert">ACT010 - Frog Concert</option><option value="ACT011 - Mindo River Tubing">ACT011 - Mindo River Tubing</option><option value="ACT013 - Canyoning">ACT013 - Canyoning</option><option value="ACT015 - Paintball">ACT015 - Paintball</option><option value="ACT016 - Horseback Riding">ACT016 - Horseback Riding</option><option value="ACT017 - Mountain Biking">ACT017 - Mountain Biking</option><option value="ACT018 - Double Extreme Swing">ACT018 - Double Extreme Swing</option><option value="ACT019 - Extreme Bike – Sky Bike">ACT019 - Extreme Bike – Sky Bike</option><option value="ACT020 - Sky Ride">ACT020 - Sky Ride</option><option value="ACT021 - Private Insect &amp; Macro Wildlife Search">ACT021 - Private Insect &amp; Macro Wildlife Search</option><option value="OSO001 - Extended Half-Day Spectacled Bear Tour">OSO001 - Extended Half-Day Spectacled Bear Tour</option><option value="OSO002 - Full-Day Spectacled Bear, Condor and Andean Wildlife Tour">OSO002 - Full-Day Spectacled Bear, Condor and Andean Wildlife Tour</option><option value="ACCOM01 - Accommodation Booking">ACCOM01 - Accommodation Booking</option><option value="Other">Other</option></select></div>
@@ -458,7 +472,8 @@
               <div class="field"><label for="promoCodeInput">Promotion</label><select id="promoCodeInput"><option value="">No promotion</option><option value="MINDOFLY">MINDOFLY</option></select></div>
             </div>
             <div id="primaryMealOptions"></div>
-            <section class="tourItemsPanel" aria-label="Request summary"><h3>Requested services</h3><div id="requestedServicesSummary" class="hint"></div><p class="hint">This summarizes the request, not an accepted itinerary. Verify dates, party size and transport coverage before quoting.</p></section>
+            <section class="tourItemsPanel" aria-label="Request summary"><h3>Requested services</h3><div id="requestedServicesSummary" class="hint"></div><p class="hint">This summarizes the request, not an accepted itinerary. Verify dates, party size and transport coverage before quoting.</p></div>
+            </section>
             <section class="tourItemsPanel" aria-labelledby="tourItemsTitle">
               <div class="tourItemsHeader">
                 <div><h3 id="tourItemsTitle">Additional Tours / Activities</h3><p>The main form above is Tour 1. Keep unselected birding alternatives in Tour Quotes Sent below. Requested activities may remain here as New or Planning; they are not booked until confirmed.</p></div>
@@ -488,7 +503,9 @@
             </details>
             </section>
             <section class="formSection" aria-labelledby="invoicePaymentTitle">
-              <h3 class="formSectionTitle" id="invoicePaymentTitle">Invoice &amp; Payment</h3><div id="bookingBalanceSummary" aria-live="polite"></div>
+              <h3 class="formSectionTitle" id="invoicePaymentTitle">Invoice &amp; Payment</h3>
+              <button class="mobileSectionToggle" type="button" aria-controls="mobileSection-invoice" aria-expanded="true">Invoice &amp; Payment</button>
+              <div id="mobileSection-invoice" class="mobileSectionBody"><div id="bookingBalanceSummary" aria-live="polite"></div>
               <p class="hint">These fields summarize the latest payment. Use Edit in the invoice ledger to correct one invoice without replacing another payment.</p>
               <div class="two">
                 <div class="field"><label for="quoteStatusInput">Quote Status</label><select id="quoteStatusInput"><option value="not_sent">Not Sent</option><option value="sent">Sent</option><option value="accepted">Accepted</option><option value="declined">Declined</option></select></div>
@@ -510,6 +527,7 @@
                 <div class="ledgerWarning" id="paymentLedgerWarning" hidden></div>
                 <div class="paymentLedgerAttach"><div class="field"><label for="attachStripeInvoiceInput">Attach an existing paid Stripe invoice</label><input id="attachStripeInvoiceInput" placeholder="MBW-0093 or in_…" autocomplete="off" /></div><button id="attachStripeInvoiceBtn" type="button">Verify &amp; attach</button><p class="hint">Use an exact invoice number or Stripe invoice ID. The invoice must be paid and already identify this CRM inquiry; email alone is never used to attach it.</p></div>
               </div>
+            </div>
             </section>
             <datalist id="countryList"><option value="United States"></option><option value="Canada"></option><option value="United Kingdom"></option><option value="Germany"></option><option value="France"></option><option value="Spain"></option><option value="Netherlands"></option><option value="Switzerland"></option><option value="Denmark"></option><option value="Australia"></option><option value="New Zealand"></option><option value="Ecuador"></option><option value="Colombia"></option><option value="Peru"></option><option value="Chile"></option><option value="Argentina"></option><option value="Brazil"></option><option value="Mexico"></option></datalist>
 
@@ -564,8 +582,14 @@
                 <section class="workspaceCard" style="margin-top:14px"><h3>Provider message</h3><p class="workspaceCardLead">Create ready-to-send guide, driver, or activity-provider messages from scheduled services.</p><div class="operationsToolbar"><select id="messageServiceFilter"><option value="">All scheduled services</option><option>Birdwatching</option><option>Night Walk</option><option>Activity</option><option>Specialty Wildlife</option><option>Transportation</option><option>Accommodation</option><option>Meal</option><option>Free Time</option><option>Pickup</option><option>Drop-off</option><option>Custom</option></select><label class="inlineCheck"><input id="messageIncludeCosts" type="checkbox" checked /> Include costs</label><button id="generateMessageBtn" type="button">Generate preview</button><button id="copyOperationsMessageBtn" class="primary" type="button">Copy message</button></div><textarea id="operationsMessage" class="messageOutput" spellcheck="false" placeholder="Your ready-to-send provider message will appear here"></textarea></section>
               </div></div></div>
             </section>
+            <section class="formSection" aria-labelledby="mobileNotesTitle">
+              <h3 id="mobileNotesTitle" class="formSectionTitle">Notes</h3>
+              <button class="mobileSectionToggle" type="button" aria-controls="mobileSection-notes" aria-expanded="true">Notes</button>
+              <div class="mobileSectionBody" id="mobileSection-notes">
             <div class="field"><label for="notesInput">Guest Notes</label><textarea id="notesInput"></textarea></div>
             <div class="field"><label for="internalInput">Internal Notes</label><textarea id="internalInput"></textarea></div>
+              </div>
+            </section>
             <div class="saveBar"><button id="bottomSaveBtn" class="primary" type="button">Save Record</button></div>
           </div>
           <div class="view" id="balancesView">
@@ -599,6 +623,30 @@
     .crmStatus{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 12px;font-size:.875rem}
     .crmStatus p{margin:0}.crmStatus [data-tone="warning"]{color:#754600}
     .crmStatus [data-tone="success"]{color:#135b31}
+    .mobileSectionToggle,.mobileInquiryNav{display:none}
+    .paymentLedgerHead{flex-wrap:wrap}
+    @media(max-width:760px){
+      #intakeView .field,#intakeView .quoteOptionsBody,#intakeView .formSection,#intakeView .paymentLedger{min-width:0}
+      .quoteMetaGrid,.quoteOptionRow,.quoteOptionRow--other{grid-template-columns:minmax(0,1fr)}
+      #intakeView input[type="date"],#intakeView input[type="datetime-local"]{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;font-size:16px;-webkit-appearance:none;appearance:none}
+      #intakeView input::-webkit-datetime-edit{padding:0}
+      #intakeView input::-webkit-date-and-time-value{text-align:left;margin:0}
+      .paymentLedgerHead{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+      .paymentLedgerHead strong{font-size:16px}
+      .paymentLedgerHead span{grid-row:2}
+      .paymentLedgerHead button{width:100%;min-height:44px;white-space:normal}
+      .paymentLedgerAttach{min-width:0}
+      #intakeView .formSection:has(> .mobileSectionToggle) > .formSectionTitle{margin:0;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      .mobileSectionToggle{display:flex;width:100%;min-height:44px;justify-content:space-between;align-items:center;text-align:left;margin-bottom:8px;font-size:15px;color:var(--green)}
+      .mobileSectionToggle::after{content:"+"}
+      .mobileSectionToggle[aria-expanded="true"]::after{content:"−"}
+      .mobileInquiryNav{display:block;background:#F6FAF0;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:14px}
+      .mobileInquiryNav p{margin:0 0 8px;font-size:13px;font-weight:750;overflow-wrap:anywhere}
+      .mobileInquiryNav div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      .mobileInquiryNav button{min-height:44px;padding:6px;white-space:normal}
+      #intakeView .saveBar{position:sticky;bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--card,#fff);z-index:2}
+      .mobileSectionToggle,.workflowSectionToggle{scroll-margin-top:10px}
+    }
   </style>
   <dialog id="crmDiscardDraft" aria-labelledby="crmDiscardDraftTitle" aria-describedby="crmDiscardDraftMessage">
     <h2 id="crmDiscardDraftTitle">Leave this draft?</h2>
@@ -630,7 +678,7 @@
       const fields = ["guestReportedSourceInput","inquiryPageInput","referenceIdInput","apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","repFilter","inlineSearchInput","inlineStatusFilter","inlineRepFilter","sortInput","sortDirectionInput","modeInput","guestIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
       fields.push("marketingBrandInput","billingBrandDisplay");
       document.addEventListener("DOMContentLoaded", init);
-      function init(){cache();els.zelleToAcctBtn=document.getElementById("zelleToAcctBtn");["assignmentEndTime","repFilter","inlineRepFilter","assignedToInput","statPaymentPending"].forEach(id=>els[id]=document.getElementById(id));renderPrimaryProductOptions();populateAssignmentTimeOptions();bind();clearInteractionForm();clearAssignmentForm();initQuickFilters();loadSettings();els.sortInput.value=localStorage.getItem("mbwCrmSort")||"created_at";els.sortDirectionInput.value=localStorage.getItem("mbwCrmSortDirection")||"desc";els.followupAudienceInput.value=localStorage.getItem("mbwCrmFollowupAudience")||"all";if(window.matchMedia("(max-width:760px)").matches) setView("dashboard");else render();window.addEventListener("online",()=>{refreshRetryAttempt=0;scheduleRefreshRetry(500);});window.addEventListener("storage",event=>{if(event.key==="mbwCrmItinerarySaved"&&event.newValue)syncSavedItineraryFromOtherTab();});window.addEventListener("focus",()=>{if(localStorage.getItem("mbwCrmItinerarySaved"))syncSavedItineraryFromOtherTab();if(state.view==="intake")loadGuidePlans();});window.addEventListener("beforeunload",event=>{if(!hasUnsavedTourChanges())return;event.preventDefault();event.returnValue="";});if(clean(els.apiUrlInput.value)||CRM_API_DEFAULT)refreshCrm();}
+      function init(){cache();els.zelleToAcctBtn=document.getElementById("zelleToAcctBtn");["assignmentEndTime","repFilter","inlineRepFilter","assignedToInput","statPaymentPending"].forEach(id=>els[id]=document.getElementById(id));renderPrimaryProductOptions();populateAssignmentTimeOptions();bind();clearInteractionForm();clearAssignmentForm();initQuickFilters();bindMobileInquirySections();loadSettings();els.sortInput.value=localStorage.getItem("mbwCrmSort")||"created_at";els.sortDirectionInput.value=localStorage.getItem("mbwCrmSortDirection")||"desc";els.followupAudienceInput.value=localStorage.getItem("mbwCrmFollowupAudience")||"all";if(window.matchMedia("(max-width:760px)").matches) setView("dashboard");else render();window.addEventListener("online",()=>{refreshRetryAttempt=0;scheduleRefreshRetry(500);});window.addEventListener("storage",event=>{if(event.key==="mbwCrmItinerarySaved"&&event.newValue)syncSavedItineraryFromOtherTab();});window.addEventListener("focus",()=>{if(localStorage.getItem("mbwCrmItinerarySaved"))syncSavedItineraryFromOtherTab();if(state.view==="intake")loadGuidePlans();});window.addEventListener("beforeunload",event=>{if(!hasUnsavedTourChanges())return;event.preventDefault();event.returnValue="";});if(clean(els.apiUrlInput.value)||CRM_API_DEFAULT)refreshCrm();}
       function cache(){ ["addNewBtn","refreshBtn","saveBtn","bottomSaveBtn","detailTopSaveBtn","advancedBtn","quickFiltersPanel","quickFiltersToggle","quickFiltersContent","priorityRecords","recordList","calendarTitle","calendarGrid","agendaDate","agendaRecords","calendarModeInput","calendarPrevBtn","calendarNextBtn","calendarTodayBtn","calendarMonthViewBtn","calendarListViewBtn","calendarMonthPanel","calendarPipelineListPanel","calendarPipelineRecords","calendarPipelineCount","calendarNavigationRow","calendarLegendToggle","calendarLegends","pipelineStatusFilter","pipelineSortInput","selectedActionsToggle","selectedActionsBody","reportRangeInput","reportStartInput","reportEndInput","reportTypeInput","reportStatusInput","reportRangeHint","reportActivityCount","reportGuestCount","reportBookedCount","reportActionCount","reportTableBody","copyReportBtn","downloadReportBtn","printReportBtn","copyGuideReportBtn","queueNav","queueNavEyebrow","queueNavText","queuePrevBtn","queueNextBtn","lastRefreshText","duplicateNotice","guestHistory","addTourItemBtn","tourItemsList","quoteOptionsPanel","quoteOptionsList","quoteSentAtInput","quoteSentChannelInput","quoteNotesInput","markQuotesSentBtn","statusField","statTotal","statUpcoming","statNew","statContacted","statPlanning","statQualified","statFollowUp","statActivePipeline","statQuoted","statDepositPending","statDepositPaid","statBooked","statCompleted","statCancelled","statDidNotBook","clearFiltersBtn","emailToolBtn","zelleToolBtn","stripeToolBtn","confirmationToolBtn","classicConfirmationToolBtn","copyInvoiceTsvBtn","copyInvoiceBackendTsvBtn","copyDepositLinkBtn","whatsAppBtn","detailEmailToolBtn","detailZelleToolBtn","detailStripeToolBtn","detailConfirmationToolBtn","detailClassicConfirmationToolBtn","detailCopyInvoiceTsvBtn","detailCopyInvoiceBackendTsvBtn","detailCopyDepositLinkBtn","detailWhatsAppBtn","markContactedBtn","markDuplicateBtn","detailMarkDuplicateBtn","copyGuideMessageBtn","copyStatusMessageBtn","generateItineraryBtn","editSavedItineraryBtn","guidePlanWorkflow","guidePlanSummary","reviewGuidePlanBtn","openGuidePlanGeneratorBtn","copyReviewWhatsAppBtn","copyReviewEmailBtn","collaborationToAcctBtn","saveSettingsBtn","importCsvBtn","csvInput","clearLocalBtn","detailTable","actionTable","payloadOutput","advancedPanel","toast","inquiryIdDisplay","activityContext","activityEmpty","activityWorkspace","interactionDirection","interactionChannel","interactionType","interactionStaff","interactionOccurredAt","interactionNote","interactionFollowup","interactionFollowupFields","interactionFollowupAt","clearInteractionBtn","saveInteractionBtn","interactionSaveStatus","interactionCount","interactionTimeline","operationsContext","operationsEmpty","operationsWorkspace","assignmentId","assignmentGroupId","assignmentService","assignmentStatus","assignmentDate","assignmentTime","assignmentProvider","assignmentProviderOtherWrap","assignmentProviderOther","assignmentPickup","assignmentDropoff","assignmentDirection","assignmentCost","assignmentExtraCost","assignmentStaff","assignmentInformed","assignmentNote","clearAssignmentBtn","saveAssignmentBtn","assignmentCount","assignmentList","messageServiceFilter","messageIncludeCosts","generateMessageBtn","copyOperationsMessageBtn","operationsMessage","communicationSectionMeta","assignmentsSectionMeta","communicationSectionBody","assignmentsSectionBody"].concat(fields).forEach(id => els[id]=document.getElementById(id)); }
       ["followupFilter","followupAudienceInput","worklistSummary","copyWorklistBtn","downloadWorklistBtn","attributionPanel","attributionPanelBody","attributionSummary","followupFieldState","paymentLedger","paymentLedgerSummary","paymentLedgerList","paymentLedgerWarning","attachStripeInvoiceInput","attachStripeInvoiceBtn","tradePartnerPanel","moveTradePartnerBtn","moveCollaborationBtn","statTradePartners","statCollaborations"].forEach(id=>els[id]=document.getElementById(id));
       els.assignmentTourItem=document.getElementById("assignmentTourItem");
@@ -757,6 +805,47 @@
         document.querySelectorAll("[data-queue]").forEach(btn=>btn.addEventListener("click",()=>applyQueue(btn.dataset.queue)));
         fields.forEach(id=>{ if(els[id]) els[id].addEventListener("input",()=>{ renderPayload(); renderDuplicateNotice(); }); });
       }
+      function bindMobileInquirySections(){
+        const media=window.matchMedia("(max-width:760px)");
+        const buttons=[...document.querySelectorAll(".mobileSectionToggle")];
+        const setOpen=(button,open)=>{
+          const body=document.getElementById(button.getAttribute("aria-controls"));
+          body.hidden=!open;
+          button.setAttribute("aria-expanded",String(open));
+        };
+        const layout=()=>{
+          buttons.forEach(button=>setOpen(button,!media.matches||button.getAttribute("aria-controls")==="mobileSection-guest"));
+          if(media.matches){
+            const communication=document.querySelector('[aria-controls="communicationSectionBody"]');
+            if(communication)setOpen(communication,false);
+          }
+        };
+        buttons.forEach(button=>button.addEventListener("click",()=>setOpen(button,button.getAttribute("aria-expanded")!=="true")));
+        document.querySelectorAll("[data-mobile-jump]").forEach(link=>link.addEventListener("click",()=>{
+          const button=document.querySelector('[aria-controls="'+link.dataset.mobileJump+'"]');
+          if(!button)return;
+          setOpen(button,true);
+          button.scrollIntoView({block:"start"});
+          button.focus({preventScroll:true});
+        }));
+        document.getElementById("intakeView").addEventListener("invalid",event=>{
+          const body=event.target.closest(".mobileSectionBody");
+          if(body?.hidden){
+            const button=buttons.find(item=>item.getAttribute("aria-controls")===body.id);
+            if(button)setOpen(button,true);
+          }
+        },true);
+        media.addEventListener("change",layout);
+        layout();
+      }
+      function renderMobileInquirySummary(){
+        const node=document.getElementById("mobileInquirySummary");
+        if(!node)return;
+        const record=getSelected();
+        node.textContent=record?[record.full_name,record.requested_date&&displayDate(record.requested_date),
+          "Quote "+labelStatus(record.quote_status||"not_sent"),"Payment "+labelStatus(record.payment_status||"unpaid")].filter(Boolean).join(" · "):"New inquiry";
+      }
+
       function initQuickFilters(){
         if(!els.quickFiltersPanel||!els.quickFiltersToggle) return;
         const mobile=window.matchMedia("(max-width:760px)").matches;
@@ -1832,7 +1921,12 @@
           const isCreate=els.modeInput.value==="create"||els.modeInput.value==="returning";
           if(isCreate&&clean(payload.record.quote_sent_at)&&["","not_sent"].includes(clean(payload.record.quote_status).toLowerCase())){
             if(els.quoteOptionsPanel)els.quoteOptionsPanel.open=true;
-            if(els.quoteSentAtInput)els.quoteSentAtInput.focus();
+            if(els.quoteSentAtInput){
+              const section=els.quoteSentAtInput.closest?.(".mobileSectionBody");
+              const toggle=section?.hidden&&document.querySelector('[aria-controls="'+section.id+'"]');
+              if(toggle)toggle.click();
+              els.quoteSentAtInput.focus();
+            }
             throw new Error("Not saved: this new inquiry is marked Not Sent but has a quote-sent date. Clear the date, or record the quote as Sent only if it was actually sent.");
           }
           if(isCreate&&(clean(els.apiUrlInput.value)||CRM_API_DEFAULT)){
@@ -2053,7 +2147,7 @@
       function parseDateRange(value){ const text=clean(value); const matches=[...text.matchAll(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/g)].map(m=>m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0")); if(matches.length) return {start:matches[0],end:matches[1]||matches[0]}; const us=[...text.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)].map(m=>m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0")); return {start:us[0]||"",end:us[1]||us[0]||""}; }
       function importCsvFile(event){ const file=event.target.files&&event.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ const rows=parseCsv(String(reader.result||"")); state.records=applyDuplicateFamilyArchives(dedupeRecords(rows.filter(hasMeaningfulCrmData).map(normalizeCrmRecord))); state.selectedId=state.records[0]?state.records[0].inquiry_id:""; saveLocalRecords(); fillForm(getSelected()); render(); showToast("Imported "+state.records.length+" CRM records"); event.target.value=""; }; reader.readAsText(file); }
       function parseCsv(text){ const rows=[]; let row=[],cell="",quote=false; for(let i=0;i<text.length;i++){ const ch=text[i],next=text[i+1]; if(ch==='"'&&quote&&next==='"'){ cell+='"'; i++; } else if(ch==='"'){ quote=!quote; } else if(ch===","&&!quote){ row.push(cell); cell=""; } else if((ch==="\n"||ch==="\r")&&!quote){ if(ch==="\r"&&next==="\n") i++; row.push(cell); if(row.some(v=>v!=="")) rows.push(row); row=[]; cell=""; } else { cell+=ch; } } row.push(cell); if(row.some(v=>v!=="")) rows.push(row); const headers=(rows.shift()||[]).map(h=>h.trim().replace(/^\ufeff/,"")); return rows.map(values=>Object.fromEntries(headers.map((h,i)=>[h,values[i]||""]))); }
-      function render(){ renderPreparationOverview(); renderBalances();const filtered=getFiltered(); renderGuestHistory(); renderConversationAssistant(); renderPaymentLedger(); renderAttribution(); renderFollowupFieldState(); renderStats(); renderFollowupSummary(); renderQueueState(); renderWorklistSummary(filtered); renderRecords(els.priorityRecords, getPriorityRecords(filtered).slice(0,6)); if(state.view==="records")renderRecords(els.recordList, filtered); renderQueueNavigator(filtered); if(state.view==="calendar")renderCalendar(); if(state.view==="reports")renderReports(); renderDetail(); renderWorkspaces(); updateItineraryActions(getSelected()); renderPayload(); }
+      function render(){ renderMobileInquirySummary(); renderPreparationOverview(); renderBalances();const filtered=getFiltered(); renderGuestHistory(); renderConversationAssistant(); renderPaymentLedger(); renderAttribution(); renderFollowupFieldState(); renderStats(); renderFollowupSummary(); renderQueueState(); renderWorklistSummary(filtered); renderRecords(els.priorityRecords, getPriorityRecords(filtered).slice(0,6)); if(state.view==="records")renderRecords(els.recordList, filtered); renderQueueNavigator(filtered); if(state.view==="calendar")renderCalendar(); if(state.view==="reports")renderReports(); renderDetail(); renderWorkspaces(); updateItineraryActions(getSelected()); renderPayload(); }
       let preparationShow="all",preparationRep="all",preparationRows=[];
       function preparationCanCopy(model){return Boolean(model?.ready)&&state.operationsStatus==="ready"&&!refreshInFlight&&refreshRetryAttempt===0;}
       function preparationDate(value){const date=toDateValue(value);return date?new Date(date+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"America/Guayaquil",month:"short",day:"numeric",year:"numeric"}):"Not set";}
@@ -2358,7 +2452,14 @@
         try{
           const response=await fetch("/api/crm/invoices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({inquiry_id:id})});
           const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Invoice status check failed.");
-          if(clean(getSelected()?.inquiry_id)===id)await loadGuestWorkspace();
+          if(clean(getSelected()?.inquiry_id)===id){
+            if(result.quote_accepted&&!hasUnsavedTourChanges()) await refreshCrm();
+            else await loadGuestWorkspace();
+          }
+          if(result.quote_accepted){
+            showToast("Stripe payment verified. Quote marked Accepted."+(hasUnsavedTourChanges()?" Your edits are kept.":""));
+            return;
+          }
           showToast(result.updates.length?"Invoice statuses updated. No invoice sent.":"Invoice statuses checked. No changes needed.");
         }catch(error){showToast(error.message||"Invoice status check unavailable. Retry safely.");}
         finally{button.disabled=false;button.textContent="Refresh Stripe invoices";}
