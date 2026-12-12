@@ -230,6 +230,15 @@
             <div class="records" id="priorityRecords"></div>
           </div>
           <div class="view" id="recordsView">
+            <details class="invoiceLookup">
+              <summary>Find a Stripe invoice</summary>
+              <form id="invoiceLookupForm">
+                <label for="invoiceLookupRef">Invoice number or Stripe invoice ID</label>
+                <div><input id="invoiceLookupRef" placeholder="MBW-0186 or in_…" required maxlength="103" autocomplete="off" autocapitalize="off" /><button class="primary" id="invoiceLookupSubmit" type="submit">Look up invoice</button></div>
+                <p id="invoiceLookupStatus" role="status"></p>
+                <button type="button" id="invoiceLookupOpen" hidden>Open matching inquiry</button>
+              </form>
+            </details>
             <h2 class="panelTitle">Records</h2>
             <div class="stats queueStrip">
               <button class="stat queue-new" data-queue="new" type="button"><span>New</span><strong data-stat-key="new">0</strong></button>
@@ -373,7 +382,18 @@
           </div>
           <div class="view" id="intakeView">
             <h2 class="panelTitle">Create / Edit Record</h2>
-            <div class="detailActions">
+            <nav class="mobileInquiryNav" aria-label="Inquiry quick links">
+              <p id="mobileInquirySummary"></p>
+              <button type="button" class="primary" id="mobileStagePrimary" hidden></button>
+              <div>
+                <button type="button" data-mobile-jump="mobileSection-tour">Tour &amp; Quote</button>
+                <button type="button" data-mobile-jump="mobileSection-invoice">Payment</button>
+                <button type="button" data-mobile-jump="assignmentsSectionBody">Assignments</button>
+                <button type="button" data-mobile-jump="communicationSectionBody">History</button>
+              </div>
+              <button type="button" id="mobileMoreActions" aria-expanded="false" aria-controls="inquiryActionGroups">More actions</button>
+            </nav>
+            <div class="detailActions" id="inquiryActionGroups">
               <div class="actionGroup actionGroup--record"><span class="actionGroupTitle">Record actions</span><button id="markContactedBtn" type="button">Mark Contacted Now</button><button id="detailMarkSpamBtn" type="button">Mark Spam</button><button id="detailWhatsAppBtn" class="softGreen" type="button">Open WhatsApp</button><button id="detailTopSaveBtn" class="primary" type="button">Save Record</button><button id="moveTradePartnerBtn" class="softBlue" type="button">Move to Trade Partner</button><button id="moveCollaborationBtn" class="softGold" type="button">Move to Collaboration</button><button id="detailMarkDuplicateBtn" class="dangerBtn" type="button">Mark Duplicate</button></div>
               <div class="actionGroup"><span class="actionGroupTitle">Guest documents</span><button id="detailEmailToolBtn" type="button">Generate Email</button><button id="generateItineraryBtn" type="button">Generate Itinerary</button><button id="editSavedItineraryBtn" type="button" disabled>Edit Saved Itinerary</button></div>
               <div class="actionGroup guidePlanWorkflow" id="guidePlanWorkflow" hidden><span class="actionGroupTitle">Custom itinerary workflow</span><div class="guidePlanSummary" id="guidePlanSummary"></div><button id="reviewGuidePlanBtn" type="button">Review Guide Itinerary</button><button id="openGuidePlanGeneratorBtn" class="primary" type="button">Open Itinerary Generator</button></div>
@@ -395,15 +415,7 @@
             <section class="guestHistory" id="conversationAssistant" hidden aria-label="Conversation assistant"></section>
             <details class="attributionPanel" id="attributionPanel"><summary><span>Marketing Attribution</span><small id="attributionSummary">No attribution available</small></summary><div class="attributionPanelBody" id="attributionPanelBody"></div></details>
             <div class="formGrid"><label class="field">How the guest found us (guest-reported)<input id="guestReportedSourceInput" maxlength="160" placeholder="Ask the guest; leave blank if unknown"><small>Stored separately from captured marketing attribution.</small></label><label class="field">Page supplied in the guest message<input id="inquiryPageInput" type="url" placeholder="https://mindobirdwatching.com/…"><small>Use the page in their message; it is not proof of acquisition source.</small></label></div>
-            <nav class="mobileInquiryNav" aria-label="Inquiry quick links">
-              <p id="mobileInquirySummary"></p>
-              <div>
-                <button type="button" data-mobile-jump="mobileSection-tour">Tour &amp; Quote</button>
-                <button type="button" data-mobile-jump="mobileSection-invoice">Payment</button>
-                <button type="button" data-mobile-jump="assignmentsSectionBody">Assignments</button>
-                <button type="button" data-mobile-jump="communicationSectionBody">History</button>
-              </div>
-            </nav>
+
             <section class="formSection" aria-labelledby="guestInquiryTitle">
             <h3 class="formSectionTitle" id="guestInquiryTitle">Guest &amp; Inquiry</h3>
               <button class="mobileSectionToggle" type="button" aria-controls="mobileSection-guest" aria-expanded="true">Guest &amp; Inquiry</button>
@@ -624,6 +636,13 @@
     .crmStatus p{margin:0}.crmStatus [data-tone="warning"]{color:#754600}
     .crmStatus [data-tone="success"]{color:#135b31}
     .mobileSectionToggle,.mobileInquiryNav{display:none}
+    .invoiceLookup{margin:0 0 12px;padding:10px 12px;background:#F6FAF0;border:1px solid var(--line);border-radius:12px}
+    .invoiceLookup summary{cursor:pointer;font-weight:800;padding:8px 0}
+    #invoiceLookupForm{display:grid;gap:8px}
+    #invoiceLookupForm > div{display:flex;flex-wrap:wrap;gap:8px}
+    #invoiceLookupForm input{flex:1 1 190px;min-width:0}
+    #invoiceLookupStatus{margin:0;overflow-wrap:anywhere}
+    #invoiceLookupStatus:empty,#invoiceLookupOpen[hidden],#mobileStagePrimary[hidden]{display:none!important}
     .paymentLedgerHead{flex-wrap:wrap}
     @media(max-width:760px){
       #intakeView .field,#intakeView .quoteOptionsBody,#intakeView .formSection,#intakeView .paymentLedger{min-width:0}
@@ -643,6 +662,10 @@
       .mobileInquiryNav{display:block;background:#F6FAF0;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:14px}
       .mobileInquiryNav p{margin:0 0 8px;font-size:13px;font-weight:750;overflow-wrap:anywhere}
       .mobileInquiryNav div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      #mobileStagePrimary,#mobileMoreActions{width:100%;margin:8px 0}
+      #inquiryActionGroups:not(.mobileActionsOpen){display:none!important}
+      #invoiceLookupForm button{min-height:44px}
+      #invoiceLookupForm input{font-size:16px;min-height:44px}
       .mobileInquiryNav button{min-height:44px;padding:6px;white-space:normal}
       #intakeView .saveBar{position:sticky;bottom:0;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--card,#fff);z-index:2}
       .mobileSectionToggle,.workflowSectionToggle{scroll-margin-top:10px}
@@ -717,6 +740,19 @@
         els.attachStripeInvoiceBtn.addEventListener("click",attachExistingStripeInvoice);
         document.getElementById("checkStripeDeposits").addEventListener("click",checkStripeDeposits);
         document.getElementById("refreshStripeInvoices").addEventListener("click",refreshStripeInvoices);
+        document.getElementById("invoiceLookupForm").addEventListener("submit",findStripeInvoice);
+        const mobileMore=document.getElementById("mobileMoreActions");
+        mobileMore.addEventListener("click",()=>{
+          const open=mobileMore.getAttribute("aria-expanded")!=="true";
+          mobileMore.setAttribute("aria-expanded",String(open));
+          mobileMore.textContent=open?"Fewer actions":"More actions";
+          document.getElementById("inquiryActionGroups").classList.toggle("mobileActionsOpen",open);
+        });
+        document.getElementById("mobileStagePrimary").addEventListener("click",event=>{
+          const target=document.getElementById(event.currentTarget.dataset.target);
+          if(target)target.click();
+          else document.querySelector('[data-mobile-jump="'+event.currentTarget.dataset.jump+'"]')?.click();
+        });
         els.zelleToAcctBtn.addEventListener("click",postZelleToAccounting);
         els.refreshBtn.addEventListener("click", refreshCrm);
         els.saveBtn.addEventListener("click", saveRecord);
@@ -842,8 +878,28 @@
         const node=document.getElementById("mobileInquirySummary");
         if(!node)return;
         const record=getSelected();
-        node.textContent=record?[record.full_name,record.requested_date&&displayDate(record.requested_date),
+        const status=normalizeStatus(record?.status);
+        node.textContent=record?[record.full_name, labelStatus(status), record.requested_date&&displayDate(record.requested_date),
+          record.followup_date&&"Follow-up "+displayDate(record.followup_date),
           "Quote "+labelStatus(record.quote_status||"not_sent"),"Payment "+labelStatus(record.payment_status||"unpaid")].filter(Boolean).join(" · "):"New inquiry";
+        const primary=document.getElementById("mobileStagePrimary");
+        primary.hidden=!record||isClosedStatus(status);
+        primary.dataset.target="";
+        primary.dataset.jump="";
+        if(primary.hidden)return;
+        if(["new","contacted","planning","qualified"].includes(status)){
+          primary.textContent="Generate Email";
+          primary.dataset.target="detailEmailToolBtn";
+        }else if(["quoted","follow_up"].includes(status)){
+          primary.textContent="Review follow-up";
+          primary.dataset.jump="communicationSectionBody";
+        }else if(["deposit_pending","deposit_paid","payment_pending"].includes(status)){
+          primary.textContent="Review payment";
+          primary.dataset.jump="mobileSection-invoice";
+        }else{
+          primary.textContent="Review assignments";
+          primary.dataset.jump="assignmentsSectionBody";
+        }
       }
 
       function initQuickFilters(){
@@ -2450,6 +2506,50 @@
         finally{if(generation===depositLookupGeneration)button.disabled=false;}
       }
       function invoiceIsNonPayable(item){return ["void","voided","cancelled","canceled","uncollectible"].includes(normalizePayment(item.payment_status));}
+      async function findStripeInvoice(event){
+        event.preventDefault();
+        const input=document.getElementById("invoiceLookupRef");
+        const submit=document.getElementById("invoiceLookupSubmit");
+        const status=document.getElementById("invoiceLookupStatus");
+        const open=document.getElementById("invoiceLookupOpen");
+        if(submit.disabled)return;
+        let invoiceRef=clean(input.value);
+        if(/^mbw-/i.test(invoiceRef))invoiceRef=invoiceRef.toUpperCase();
+        open.hidden=true;
+        open.onclick=null;
+        if(!/^(?:MBW-[0-9]{1,12}|in_[A-Za-z0-9]{1,100})$/.test(invoiceRef)){
+          status.textContent="Enter an exact invoice number or Stripe invoice ID.";
+          return;
+        }
+        submit.disabled=input.disabled=true;
+        status.textContent="Checking Stripe and CRM…";
+        try{
+          const response=await fetch("/api/crm/invoices",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"lookup",invoice_ref:invoiceRef})});
+          const result=await response.json();
+          if(!response.ok||!result.ok)throw Error(result.error||"Invoice lookup failed.");
+          const paidAmount=/^[a-z]{3}$/i.test(result.currency||"")?
+            new Intl.NumberFormat("en-US",{style:"currency",currency:result.currency}).format(result.amount_paid/100):"";
+          status.textContent=[result.invoice_no, "Stripe "+labelStatus(result.stripe_status), paidAmount&&paidAmount+" paid"].filter(Boolean).join(" · ");
+          if(!result.inquiry_id){
+            status.textContent+=". No verified CRM inquiry match.";
+            return;
+          }
+          status.textContent+=". CRM "+result.inquiry_id+
+            " · Quote "+labelStatus(result.quote_status||"not_sent")+
+            " · Payment "+labelStatus(result.payment_status||"unpaid");
+          open.hidden=false;
+          open.onclick=()=>{
+            if(!state.records.some(record=>record.inquiry_id===result.inquiry_id)){
+              status.textContent+=". Refresh CRM to open this inquiry.";
+              open.hidden=true;
+              return;
+            }
+            selectRecord(result.inquiry_id);
+          };
+        }catch(error){status.textContent=error.message||"Invoice lookup failed. Try again shortly.";}
+        finally{submit.disabled=input.disabled=false;}
+      }
+
       async function refreshStripeInvoices(){
         const id=clean(getSelected()?.inquiry_id),button=document.getElementById("refreshStripeInvoices");
         if(!id){showToast("Save or select an inquiry first.");return;}

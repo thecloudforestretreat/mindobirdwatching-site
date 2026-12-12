@@ -4041,6 +4041,44 @@ const worker = {
       } catch { return privateReply({ok:false,error:"Stripe deposit history is unavailable. Retry; no records were changed."},503); }
     }
 
+    if (path === "/api/invoices/lookup" && request.method === "POST") {
+      const reply = (body, status = 200) => Response.json(body, {status, headers:{"Cache-Control":"private, no-store"}});
+      if (!env.CF_SHARED_SECRET || request.headers.get("Authorization") !== "Bearer " + env.CF_SHARED_SECRET) {
+        return reply({ok:false,error:"Staff authentication required."},401);
+      }
+      let ref;
+      try { ref = String((await request.json()).invoice_ref || "").trim(); }
+      catch { return reply({ok:false,error:"Enter an invoice number or Stripe invoice ID."},400); }
+      if (!/^(?:MBW-[0-9]{1,12}|in_[A-Za-z0-9]{1,100})$/.test(ref)) {
+        return reply({ok:false,error:"Enter an invoice number or Stripe invoice ID."},400);
+      }
+      try {
+        const invoice = await findExactStripeInvoice(env,ref);
+        if (invoice.livemode !== true) return reply({ok:false,error:"Only live Stripe invoices are available here."},404);
+        const metadata = invoice.metadata || {};
+        const lines = Array.isArray(invoice.lines?.data) ? invoice.lines.data : [];
+        const tags = [metadata, ...lines.filter(line => isAccountingServiceLine(line,false)).map(line => accountingLineMetadata(line,metadata,false))];
+        const identities = field => [...new Set(tags.map(tag => String(tag[field] || "").trim()).filter(Boolean))];
+        const inquiryIds = identities("inquiry_id"), guestIds = identities("guest_id");
+        let inquiry = null;
+        if (!invoice.lines?.has_more && inquiryIds.length === 1 && guestIds.length === 1 && validInternalId(inquiryIds[0],"INQ")) {
+          const record = await lookupCrmInquiry(env,inquiryIds[0]);
+          if (record && String(record.guest_id || "").trim() === guestIds[0]) inquiry = record;
+        }
+        return reply({
+          ok:true, invoice_no:invoice.number || ref, stripe_status:invoice.status,
+          amount_paid:Number(invoice.amount_paid || 0), currency:invoice.currency,
+          inquiry_id:inquiry?.inquiry_id || "", quote_status:inquiry?.quote_status || "",
+          payment_status:inquiry?.payment_status || "",
+        });
+      } catch (error) {
+        const message = String(error?.message || "");
+        if (message === "Invoice not found") return reply({ok:false,error:message},404);
+        if (message === "Invoice reference is not unique") return reply({ok:false,error:"More than one invoice has that number. Use the Stripe invoice ID."},409);
+        return reply({ok:false,error:"Stripe invoice lookup is unavailable. Try again shortly."},503);
+      }
+    }
+
     if (path === "/api/invoices/reconcile" && request.method === "POST") {
       const privateReply = (body,status=200) => new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"private, no-store"}});
       if (!env.CF_SHARED_SECRET || request.headers.get("Authorization") !== "Bearer " + env.CF_SHARED_SECRET) return privateReply({ok:false,error:"Staff authentication required."},401);
