@@ -1713,7 +1713,7 @@
       async function readInquirySummaries(){
         const response=await fetch("/api/admin/crm-inquiries",{cache:"no-store",signal:AbortSignal.timeout(26000)});
         if(response.status===401||response.status===403)throw Error("API returned "+response.status);
-        if(response.status===404||response.status===405)return api("list_inquiries",{filters:{}});
+        if(response.status===404||response.status===405||response.status>=500)return api("list_inquiries",{filters:{}});
         if(!response.ok)throw Error("API returned "+response.status);
         const result=await response.json();
         if(result.ok!==true||result.summary!==true||!Array.isArray(result.records))throw Error("Invalid inquiry list");
@@ -2492,13 +2492,20 @@
         setCrmStatus("crmConnectionStatus","Loading guest details…");
         try {
           const response=await fetch("/api/admin/crm-inquiries?inquiry_id="+encodeURIComponent(id),{cache:"no-store",signal:AbortSignal.timeout(26000)});
-          if(!response.ok)throw Error("Guest details unavailable");
-          const result=await response.json();
-          if(result.ok!==true||clean(result.record?.inquiry_id)!==id)throw Error("Guest details did not match");
+          let row;
+          if(response.status>=500){
+            const result=await api("list_inquiries",{filters:{inquiry_id:id},verification_only:true});
+            const matches=extractRecords(result).filter(record=>clean(record.inquiry_id)===id);
+            if(matches.length===1)row=matches[0];
+          }else if(response.ok){
+            const result=await response.json();
+            if(result.ok===true)row=result.record;
+          }
+          if(clean(row?.inquiry_id)!==id)throw Error("Guest details did not match");
           const received=performance.now();
           performance.measure("mbw-crm: inquiry detail response",{start:started,end:received});
           if(selection!==inquirySelectionRequest||generation!==recordSaveGeneration)return;
-          const record=normalizeCrmRecord(result.record);
+          const record=normalizeCrmRecord(row);
           selectRecord(id,discardDraft,record);
           setCrmStatus("crmConnectionStatus","Live data loaded · "+formatDateTime(state.lastRefresh),"success");
           performance.measure("mbw-crm: render inquiry detail",{start:received,end:performance.now()});

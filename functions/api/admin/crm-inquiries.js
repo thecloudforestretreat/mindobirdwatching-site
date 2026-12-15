@@ -1,7 +1,6 @@
 import { authorize } from "../whatsapp/index.js";
-import { extractRecords } from "../../lib/mobile-crm.mjs";
+import { crmCall, extractRecords } from "../../lib/mobile-crm.mjs";
 
-const CRM = "https://n8n.mindobirdwatching.com/webhook/mbw-crm-admin-api";
 const idPattern = /^INQ-[A-Za-z0-9-]{3,70}$/i;
 const largeFields = new Set([
   "notes", "message_questions", "special_interests", "internal_notes", "itinerary_json",
@@ -24,26 +23,17 @@ function reply(status, body, timing) {
   return Response.json(body, { status, headers });
 }
 
-export async function onRequestGet({ request }) {
+export async function onRequestGet({ request, env }) {
   const denied = await authorize(request);
   if (denied) return denied;
   const id = new URL(request.url).searchParams.get("inquiry_id");
   if (id !== null && !idPattern.test(id)) return reply(400, { ok: false, error: "Invalid inquiry ID." });
   const started = performance.now();
   try {
-    const upstream = await fetch(CRM, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body: new URLSearchParams({ payload: JSON.stringify({
-        action: "list_inquiries",
-        filters: id ? { inquiry_id: id } : {},
-        ...(id ? { verification_only: true } : {}),
-      }) }),
-      redirect: "error",
-      signal: AbortSignal.timeout(25000),
+    const data = await crmCall(env, "list_inquiries", {
+      filters: id ? { inquiry_id: id } : {},
+      ...(id ? { verification_only: true } : {}),
     });
-    if (!upstream.ok) throw Error("CRM read failed");
-    const data = await upstream.json();
     if (!data || data.ok === false || data.success === false || (!Array.isArray(data) && !["body","records","data","rows","items"].some(key => Object.hasOwn(data,key)))) throw Error("CRM read failed");
     const rows = extractRecords(data);
     const upstreamMs = performance.now() - started;

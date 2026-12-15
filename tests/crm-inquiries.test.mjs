@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestGet } from "../functions/api/admin/crm-inquiries.js";
 
+const env = { N8N_CRM_ADMIN_URL: "https://gateway.example.test/crm", N8N_CRM_ADMIN_TOKEN: "synthetic" };
 const endpoint = "http://localhost/api/admin/crm-inquiries";
 const first = {
   inquiry_id: "INQ-QA-01", full_name: "Synthetic guest", status: "booked",
@@ -16,7 +17,7 @@ test("CRM startup returns compact summaries and details are scoped to one exact 
     Response.json({ ok: true, records: [first, second] })
   );
 
-  const response = await onRequestGet({ request: new Request(endpoint) });
+  const response = await onRequestGet({ env, request: new Request(endpoint) });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
   assert.match(response.headers.get("Server-Timing"), /^crm_upstream;dur=/);
@@ -29,19 +30,20 @@ test("CRM startup returns compact summaries and details are scoped to one exact 
   });
 
   const read = await onRequestGet({
-    request: new Request(endpoint + "?inquiry_id=" + first.inquiry_id),
+    env, request: new Request(endpoint + "?inquiry_id=" + first.inquiry_id),
   });
   assert.deepEqual(await read.json(), { ok: true, record: first });
-  assert.deepEqual(JSON.parse(fetch.mock.calls.at(-1).arguments[1].body.get("payload")), {
+  assert.equal(fetch.mock.calls.at(-1).arguments[1].headers["X-MBW-CRM-Key"], env.N8N_CRM_ADMIN_TOKEN);
+  assert.deepEqual(JSON.parse(new URLSearchParams(fetch.mock.calls.at(-1).arguments[1].body).get("payload")), {
     action: "list_inquiries", filters: { inquiry_id: first.inquiry_id }, verification_only: true,
   });
 
-  const missing = await onRequestGet({ request: new Request(endpoint + "?inquiry_id=INQ-QA-99") });
+  const missing = await onRequestGet({ env, request: new Request(endpoint + "?inquiry_id=INQ-QA-99") });
   assert.equal(missing.status, 404);
-  const invalid = await onRequestGet({ request: new Request(endpoint + "?inquiry_id=invalid") });
+  const invalid = await onRequestGet({ env, request: new Request(endpoint + "?inquiry_id=invalid") });
   assert.equal(invalid.status, 400);
   const unauthorized = await onRequestGet({
-    request: new Request("https://admin.mindobirdwatching.com/api/admin/crm-inquiries"),
+    env, request: new Request("https://admin.mindobirdwatching.com/api/admin/crm-inquiries"),
   });
   assert.equal(unauthorized.status, 401);
   assert.equal(fetch.mock.callCount(), 3);
