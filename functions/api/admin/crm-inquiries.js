@@ -71,7 +71,7 @@ export async function onRequestGet({ request, env }) {
         const [, snapshot] = await Promise.allSettled(writes);
         if (snapshot?.status === "rejected") {
           const message = String(snapshot.reason?.message || "");
-          indexRefresh = /too (big|large)|limit|size/i.test(message) ? "limit" :
+          indexRefresh = /call stack/i.test(message) ? "worker-stack" : /too (big|large)|limit|size/i.test(message) ? "limit" :
             /database|D1_|sqlite/i.test(message) ? "database" : "snapshot";
         }
       }

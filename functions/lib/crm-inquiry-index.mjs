@@ -32,11 +32,9 @@ export async function replaceInquiryIndex(db, revision, records) {
   const bytes = new Uint8Array(await new Response(
     new Blob([JSON.stringify(records)]).stream().pipeThrough(new CompressionStream("gzip"))
   ).arrayBuffer());
-  let binary = "";
-  for (let offset = 0; offset < bytes.length; offset += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-  }
-  const encoded = btoa(binary);
+  const encoded = typeof bytes.toBase64 === "function"
+    ? bytes.toBase64()
+    : btoa(bytes.reduce((output, value) => output + String.fromCharCode(value), ""));
   const statements = [
     db.prepare("UPDATE crm_inquiry_index_state SET revision = ?, refreshed_at = ? WHERE id = 1 AND revision = ?")
       .bind(next, Date.now(), revision),
