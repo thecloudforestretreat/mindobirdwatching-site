@@ -32,3 +32,14 @@ test('automatic approvals remain eligible while prior human approvals stay exemp
  assert.equal(approved({approval_status:'APPROVED',final_copy_source:'HUMAN_REVIEWED'}),true);
  assert.equal(approved({approval_status:'APPROVED',final_copy_source:''}),true);
 });
+test('unpublished test rescheduling retains its arm and updates weekday counts; noon exits cleanly',()=>{
+ const s=JSON.parse(fs.readFileSync('n8n/social-performance-patches.json')).hanQYh1kxgtgIemQ['Plan Reels Action'].jsCode;
+ const block=s.slice(s.indexOf('const syncTimingSchedule'),s.indexOf("if (action === 'update_reel')"));
+ const state={facebook_timing_test_v1:{assignments:{r:{arm:14,weekday:'Thursday',scheduled_date:'12/17/2026'}},weekday_counts:{Thursday:{14:1,17:0}}}};
+ const DateTime={fromFormat(v,f){return f==='h:mm a'?{hour:v==='2:00 PM'?14:12,minute:0}:{isValid:true,toISODate:()=>iso(v),weekdayLong:'Wednesday'};}};
+ const run=new Function('$getWorkflowStaticData','DateTime','clean','truthy',block+'return syncTimingSchedule;')(()=>state,DateTime,clean,v=>v===true);
+ const row={reel_id:'r',scheduled_date:'12/23/2026',scheduled_time:'2:00 PM',post_to_instagram:true,post_to_facebook:true,post_on_youtube:true,supervision_notes:'Reviewed [FB_TIMING_V1 arm=14 weekday=Thursday]'};
+ run(row);run(row);assert.equal(state.facebook_timing_test_v1.weekday_counts.Thursday[14],0);assert.equal(state.facebook_timing_test_v1.weekday_counts.Wednesday[14],1);assert.match(row.supervision_notes,/weekday=Wednesday/);assert.equal(row.facebook_publish_state,'TIMING_TEST_PENDING_14');
+ assert.throws(()=>run({...row,instagram_publish_claim_id:'ambiguous'}),/Reconcile/);
+ row.scheduled_time='12:00 PM';run(row);assert.equal(row.facebook_publish_state,'');assert(!state.facebook_timing_test_v1.assignments.r);assert.equal(state.facebook_timing_test_v1.weekday_counts.Wednesday[14],0);assert(!row.supervision_notes.includes('FB_TIMING'));
+});
