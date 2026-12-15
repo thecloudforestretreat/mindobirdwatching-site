@@ -71,6 +71,7 @@ export async function onRequestGet({ request, env }) {
         const [, snapshot] = await Promise.allSettled(writes);
         if (snapshot?.status === "rejected") {
           const message = String(snapshot.reason?.message || "");
+          console.warn("CRM snapshot publication failed", message.slice(0, 160));
           indexRefresh = /call stack/i.test(message) ? "worker-stack" : /parameter|bind/i.test(message) ? "parameter" : /request|payload/i.test(message) ? "request" : /too (big|large)|limit|size/i.test(message) ? "limit" :
             /database|D1_|sqlite/i.test(message) ? "database" : "snapshot";
         }
