@@ -33,12 +33,24 @@ export async function replaceInquiryIndex(db, revision, records) {
     db.prepare("DELETE FROM crm_inquiry_index_rows WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?").bind(next),
   ];
   // One bind holds each small JSON batch. The transaction publishes all rows together.
-  for (let offset = 0; offset < records.length; offset += 10) {
+  const encoder = new TextEncoder();
+  let offset = 0;
+  while (offset < records.length) {
+    const chunk = [];
+    let bytes = 2;
+    for (const record of records.slice(offset)) {
+      const item = JSON.stringify(record);
+      const size = encoder.encode(item).length + 1;
+      if (chunk.length && bytes + size > 90000) break;
+      chunk.push(item);
+      bytes += size;
+    }
     statements.push(db.prepare(`
       INSERT INTO crm_inquiry_index_rows (position, payload)
       SELECT ? + CAST(key AS INTEGER), value FROM json_each(?)
       WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?
-    `).bind(offset, JSON.stringify(records.slice(offset, offset + 10)), next));
+    `).bind(offset, "[" + chunk.join(",") + "]", next));
+    offset += chunk.length;
   }
   await db.batch(statements);
 }
