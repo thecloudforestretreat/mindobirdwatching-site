@@ -1,5 +1,5 @@
 const ttlMs = 30000;
-export const inquiryIndexDb = env => env?.MBW_PORTFOLIO_DB;
+export const inquiryIndexDb = env => env?.MBW_CRM_INDEX_DB;
 
 export async function initializeInquiryIndex(db) {
   await db.batch([

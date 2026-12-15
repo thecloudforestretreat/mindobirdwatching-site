@@ -39,7 +39,7 @@ test("CRM index replaces rows atomically, rejects an in-flight pre-write snapsho
   await replaceInquiryIndex(db, initial.revision, records);
   const saved = await readInquiryIndex(db);
   assert.deepEqual(saved.records, records);
-  await invalidateInquiryIndex({ MBW_PORTFOLIO_DB: db });
+  await invalidateInquiryIndex({ MBW_CRM_INDEX_DB: db });
   await replaceInquiryIndex(db, saved.revision, [{ inquiry_id: "INQ-STALE" }]);
   const invalid = await readInquiryIndex(db);
   assert.equal(invalid.records, null);
