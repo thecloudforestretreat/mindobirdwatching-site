@@ -17,40 +17,36 @@ export async function readInquiryIndex(db) {
     WHERE id = 1 ORDER BY position
   `).bind(Date.now() - ttlMs).all();
   const state = results[0];
-  return {
-    revision: state.revision,
-    records: state.refreshed_at >= Date.now() - ttlMs
-      ? results.filter(row => row.payload !== null).map(row => JSON.parse(row.payload))
-      : null,
-  };
+  const fresh = state.refreshed_at >= Date.now() - ttlMs;
+  const encoded = fresh ? results.map(row => row.payload || "").join("") : "";
+  let records = null;
+  if (fresh && state.revision.startsWith("gzip:") && encoded) {
+    const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+    records = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+  }
+  return { revision: state.revision, records };
 }
 
 export async function replaceInquiryIndex(db, revision, records) {
-  const next = crypto.randomUUID();
+  const next = "gzip:" + crypto.randomUUID();
+  const bytes = new Uint8Array(await new Response(
+    new Blob([JSON.stringify(records)]).stream().pipeThrough(new CompressionStream("gzip"))
+  ).arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
+  const encoded = btoa(binary);
   const statements = [
     db.prepare("UPDATE crm_inquiry_index_state SET revision = ?, refreshed_at = ? WHERE id = 1 AND revision = ?")
       .bind(next, Date.now(), revision),
     db.prepare("DELETE FROM crm_inquiry_index_rows WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?").bind(next),
   ];
-  // One bind holds each small JSON batch. The transaction publishes all rows together.
-  const encoder = new TextEncoder();
-  let offset = 0;
-  while (offset < records.length) {
-    const chunk = [];
-    let bytes = 2;
-    for (const record of records.slice(offset)) {
-      const item = JSON.stringify(record);
-      const size = encoder.encode(item).length + 1;
-      if (chunk.length && bytes + size > 90000) break;
-      chunk.push(item);
-      bytes += size;
-    }
+  for (let offset = 0; offset < encoded.length; offset += 60000) {
     statements.push(db.prepare(`
       INSERT INTO crm_inquiry_index_rows (position, payload)
-      SELECT ? + CAST(key AS INTEGER), value FROM json_each(?)
-      WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?
-    `).bind(offset, "[" + chunk.join(",") + "]", next));
-    offset += chunk.length;
+      SELECT ?, ? WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?
+    `).bind(offset, encoded.slice(offset, offset + 60000), next));
   }
   await db.batch(statements);
 }
