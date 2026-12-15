@@ -18,6 +18,8 @@ on:
       - 'tests/calendar-freshness.test.cjs'
       - 'n8n/social-performance-patches.json'
       - 'n8n/apply_social_performance_update.mjs'
+      - 'n8n/sheets-read-backoff.mjs'
+      - 'tests/sheets-read-backoff.test.mjs'
       - 'admin/assets/js/reels-studio.js'
       - 'admin/assets/js/carousel-studio.js'
       - 'tests/publishing-cadence.test.mjs'
@@ -41,6 +43,8 @@ on:
       - 'tests/calendar-freshness.test.cjs'
       - 'n8n/social-performance-patches.json'
       - 'n8n/apply_social_performance_update.mjs'
+      - 'n8n/sheets-read-backoff.mjs'
+      - 'tests/sheets-read-backoff.test.mjs'
       - 'admin/assets/js/reels-studio.js'
       - 'admin/assets/js/carousel-studio.js'
       - 'tests/publishing-cadence.test.mjs'
@@ -67,7 +71,7 @@ jobs:
         with:
           node-version: 22
       - name: Run publishing safety tests
-        run: node --test tests/media-assurance.test.cjs tests/publishing-cadence.test.mjs tests/carousel-publish-guard.test.mjs tests/reels-gateway-approval.test.mjs tests/facebook-timing.test.cjs tests/social-measurement.test.cjs tests/social-timing-publisher.test.cjs tests/social-defaults.test.cjs tests/facebook-identity.test.cjs tests/calendar-freshness.test.cjs
+        run: node --test tests/sheets-read-backoff.test.mjs tests/media-assurance.test.cjs tests/publishing-cadence.test.mjs tests/carousel-publish-guard.test.mjs tests/reels-gateway-approval.test.mjs tests/facebook-timing.test.cjs tests/social-measurement.test.cjs tests/social-timing-publisher.test.cjs tests/social-defaults.test.cjs tests/facebook-identity.test.cjs tests/calendar-freshness.test.cjs
       - name: Run Media Studio regression checks
         run: node qa-media-studio.cjs
       - name: Validate generated workflow cadence
