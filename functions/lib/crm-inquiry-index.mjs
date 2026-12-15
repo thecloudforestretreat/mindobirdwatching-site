@@ -40,11 +40,11 @@ export async function replaceInquiryIndex(db, revision, records) {
       .bind(next, Date.now(), revision),
     db.prepare("DELETE FROM crm_inquiry_index_rows WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?").bind(next),
   ];
-  for (let offset = 0; offset < encoded.length; offset += 60000) {
+  for (let offset = 0; offset < encoded.length; offset += 8000) {
     statements.push(db.prepare(`
       INSERT INTO crm_inquiry_index_rows (position, payload)
       SELECT ?, ? WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?
-    `).bind(offset, encoded.slice(offset, offset + 60000), next));
+    `).bind(offset, encoded.slice(offset, offset + 8000), next));
   }
   await db.batch(statements);
 }
