@@ -4,7 +4,7 @@ export const inquiryIndexDb = env => env?.MBW_CRM_INDEX_DB;
 export async function initializeInquiryIndex(db) {
   await db.batch([
     db.prepare("CREATE TABLE IF NOT EXISTS crm_inquiry_index_state (id INTEGER PRIMARY KEY, revision TEXT NOT NULL, refreshed_at INTEGER NOT NULL)"),
-    db.prepare("CREATE TABLE IF NOT EXISTS crm_inquiry_index_rows (position INTEGER PRIMARY KEY, payload TEXT NOT NULL)"),
+    db.prepare("CREATE TABLE IF NOT EXISTS crm_inquiry_index_chunks (snapshot TEXT NOT NULL, position INTEGER NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (snapshot, position))"),
     db.prepare("CREATE TABLE IF NOT EXISTS crm_inquiry_gateway_samples (id INTEGER PRIMARY KEY, duration_ms INTEGER NOT NULL)"),
     db.prepare("INSERT OR IGNORE INTO crm_inquiry_index_state VALUES (1, 'initial', 0)"),
   ]);
@@ -13,7 +13,7 @@ export async function initializeInquiryIndex(db) {
 export async function readInquiryIndex(db) {
   const { results } = await db.prepare(`
     SELECT revision, refreshed_at, payload FROM crm_inquiry_index_state
-    LEFT JOIN crm_inquiry_index_rows ON refreshed_at >= ?
+    LEFT JOIN crm_inquiry_index_chunks ON snapshot = revision AND refreshed_at >= ?
     WHERE id = 1 ORDER BY position
   `).bind(Date.now() - ttlMs).all();
   const state = results[0];
@@ -35,18 +35,23 @@ export async function replaceInquiryIndex(db, revision, records) {
   const encoded = typeof bytes.toBase64 === "function"
     ? bytes.toBase64()
     : btoa(bytes.reduce((output, value) => output + String.fromCharCode(value), ""));
-  const statements = [
+  const createdAt = Date.now();
+  const chunks = [];
+  for (let offset = 0; offset < encoded.length; offset += 8000) {
+    chunks.push(db.prepare("INSERT INTO crm_inquiry_index_chunks VALUES (?, ?, ?, ?)")
+      .bind(next, offset, encoded.slice(offset, offset + 8000), createdAt));
+  }
+  // Commit bounded requests, then switch the active snapshot only after every
+  // chunk exists. A concurrent refresh or write changes the expected revision.
+  for (let start = 0; start < chunks.length; start += 4) {
+    await db.batch(chunks.slice(start, start + 4));
+  }
+  await db.batch([
     db.prepare("UPDATE crm_inquiry_index_state SET revision = ?, refreshed_at = ? WHERE id = 1 AND revision = ?")
       .bind(next, Date.now(), revision),
-    db.prepare("DELETE FROM crm_inquiry_index_rows WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?").bind(next),
-  ];
-  for (let offset = 0; offset < encoded.length; offset += 8000) {
-    statements.push(db.prepare(`
-      INSERT INTO crm_inquiry_index_rows (position, payload)
-      SELECT ?, ? WHERE (SELECT revision FROM crm_inquiry_index_state WHERE id = 1) = ?
-    `).bind(offset, encoded.slice(offset, offset + 8000), next));
-  }
-  await db.batch(statements);
+    db.prepare("DELETE FROM crm_inquiry_index_chunks WHERE created_at < ? AND snapshot != (SELECT revision FROM crm_inquiry_index_state WHERE id = 1)")
+      .bind(createdAt - 120000),
+  ]);
 }
 
 export async function invalidateInquiryIndex(env) {
