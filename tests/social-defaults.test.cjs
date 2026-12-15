@@ -22,3 +22,13 @@ test('experiment assignments are stable, alternate within weekdays, and exclude 
  let old=row(84);run(old,true,[true,true,true],'now',DateTime,()=>state,clean);assert(!old.facebook_publish_state);
  let explicit={...row(85),scheduled_time:'12:00 PM'};run(explicit,false,[true,true,true],'now',DateTime,()=>state,clean);assert(!explicit.facebook_publish_state);
 });
+
+test('automatic approvals remain eligible while prior human approvals stay exempt',()=>{
+ const s=JSON.parse(fs.readFileSync('n8n/social-performance-patches.json')).hanQYh1kxgtgIemQ['Plan Reels Action'].jsCode;
+ const expression=s.match(/const timingWasApproved=(.*);/)[1];
+ const approved=row=>new Function('row','clean','return '+expression)(row,clean);
+ assert.equal(approved({approval_status:'APPROVED',final_copy_source:'LOCAL_DOUBLE_PASS_VALIDATED'}),false);
+ assert.equal(approved({approval_status:'APPROVED',final_copy_source:'LOCAL_AI_AUTO'}),false);
+ assert.equal(approved({approval_status:'APPROVED',final_copy_source:'HUMAN_REVIEWED'}),true);
+ assert.equal(approved({approval_status:'APPROVED',final_copy_source:''}),true);
+});
