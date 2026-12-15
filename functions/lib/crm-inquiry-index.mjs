@@ -46,12 +46,11 @@ export async function replaceInquiryIndex(db, revision, records) {
   for (let start = 0; start < chunks.length; start += 4) {
     await db.batch(chunks.slice(start, start + 4));
   }
-  await db.batch([
-    db.prepare("UPDATE crm_inquiry_index_state SET revision = ?, refreshed_at = ? WHERE id = 1 AND revision = ?")
-      .bind(next, Date.now(), revision),
-    db.prepare("DELETE FROM crm_inquiry_index_chunks WHERE created_at < ? AND snapshot != (SELECT revision FROM crm_inquiry_index_state WHERE id = 1)")
-      .bind(createdAt - 120000),
-  ]);
+  await db.prepare("UPDATE crm_inquiry_index_state SET revision = ?, refreshed_at = ? WHERE id = 1 AND revision = ?")
+    .bind(next, Date.now(), revision).run();
+  // Cleanup is independent of publication. Failed cleanup is retried on the next fill.
+  await Promise.resolve(db.prepare("DELETE FROM crm_inquiry_index_chunks WHERE created_at < ? AND snapshot != (SELECT revision FROM crm_inquiry_index_state WHERE id = 1)")
+    .bind(createdAt - 120000).run()).catch(() => {});
 }
 
 export async function invalidateInquiryIndex(env) {
