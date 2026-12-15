@@ -49,7 +49,7 @@
     var nav=document.createElement("nav"); nav.className="adminGlobalNav adminGlobalNav--compact"; nav.setAttribute("aria-label","Admin navigation");
     var inner=document.createElement("div"); inner.className="adminGlobalNav__inner";
     var brand=document.createElement("a"); brand.className="adminGlobalNav__label"; brand.href=hub;
-    brand.innerHTML='<img class="adminGlobalNav__logo" src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt=""><span>'+(activeId==="admin"?"MBW Admin":"← Admin Hub")+"</span>";
+    brand.innerHTML='<img class="adminGlobalNav__logo" src="/apple-touch-icon.png" alt=""><span>'+(activeId==="admin"?"MBW Admin":"← Admin Hub")+"</span>";
     inner.appendChild(brand);
     if (active && activeId!=="admin") { var current=document.createElement("span"); current.className="adminGlobalNav__current"; current.textContent=active.label; inner.appendChild(current); }
     var links=document.createElement("div"); links.className="adminGlobalNav__links";
