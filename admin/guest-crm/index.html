@@ -989,9 +989,14 @@
           return true;
         }).join("\n\n");
       }
-      function mergeLiveWithLocal(incoming){ const local=safeLocalRecords(); return incoming.map(record=>mergeRecordPreservingLocal(record,findLocalMatch(record,local))); }
+      function mergeLiveWithLocal(incoming){
+        const localByInquiry=new Map();
+        for(const record of safeLocalRecords()){
+          if(!localByInquiry.has(record.inquiry_id))localByInquiry.set(record.inquiry_id,record);
+        }
+        return incoming.map(record=>mergeRecordPreservingLocal(record,localByInquiry.get(record.inquiry_id)));
+      }
       function safeLocalRecords(){ try{ return JSON.parse(localStorage.getItem("mbwCrmRecords")||"[]").filter(hasMeaningfulCrmData).map(normalizeCrmRecord); }catch(e){ return []; } }
-      function findLocalMatch(record,local){ const id=record.inquiry_id||""; if(id) return local.find(item=>item.inquiry_id===id); const email=clean(record.email).toLowerCase(); const phone=clean(record.phone_normalized||record.phone_number); return local.find(item=>(email&&clean(item.email).toLowerCase()===email)||(phone&&clean(item.phone_normalized||item.phone_number)===phone)); }
       function mergeRecordPreservingLocal(live,local){ if(!local) return live; const merged=Object.assign({},live); ["country","home_country","tour_items","tour_items_json","tour_count","tour_content","itinerary_json","itinerary_updated_at","itinerary_version","itinerary_status"].forEach(key=>{ if(!clean(merged[key])&&clean(local[key])) merged[key]=local[key]; }); const localCountry=clean(local.country||local.home_country); const liveCountry=clean(merged.country||merged.home_country); if(!liveCountry&&localCountry){ merged.country=localCountry; merged.home_country=localCountry; } else if(liveCountry){ merged.country=clean(merged.country)||liveCountry; merged.home_country=clean(merged.home_country)||liveCountry; } if((!normalizeTourItems(merged).length)&&normalizeTourItems(local).length){ const items=normalizeTourItems(local); merged.tour_items=serializeTourItems(items); merged.tour_items_json=merged.tour_items; merged.tour_count=String(items.length); merged.tour_content=String(items.length); } return merged; }
       function duplicateFamilyKey(record){
         const guest=clean(record&&record.guest_id).toLowerCase();
@@ -1679,8 +1684,8 @@
       function needsGlobalOperations(view){
         return ["calendar","preparation","reports","intake"].includes(view);
       }
-      function refreshOperations(){
-        void loadGlobalOperationsData().catch(()=>{
+      function refreshOperations(inquiries){
+        void loadGlobalOperationsData(inquiries).catch(()=>{
           state.operationsStatus="error";
           state.operationsError="Assignments could not be refreshed. Try Refresh CRM.";
           render();
@@ -1699,15 +1704,18 @@
           return;
         }
         refreshInFlight=true;
+        const refreshStarted=performance.now();
         setCrmStatus("crmConnectionStatus",state.records.length?"Refreshing live CRM…":"Connecting to live CRM…");
         renderPreparationOverview();
         try{
           writeLocalCache("mbwCrmApiUrl",clean(els.apiUrlInput.value));
           const inquiries=api("list_inquiries",{filters:{}});
           const operationsStarted=needsGlobalOperations(state.view);
-          if(operationsStarted) refreshOperations();
+          if(operationsStarted) refreshOperations(inquiries);
           const result=await inquiries;
-          const incoming=applyDuplicateFamilyArchives(extractRecords(result).filter(hasMeaningfulCrmData).map(normalizeCrmRecord).filter(r=>r.inquiry_id));
+          const responseReady=performance.now();
+          performance.measure("mbw-crm: inquiry response",{start:refreshStarted,end:responseReady});
+          const incoming=extractRecords(result).filter(hasMeaningfulCrmData).map(normalizeCrmRecord).filter(r=>r.inquiry_id);
           const records=applyDuplicateFamilyArchives(dedupeRecords(mergeLiveWithLocal(incoming)));
           if(refreshObsolete()) return;
           if(hasUnsavedTourChanges()){showToast("Activity edits kept. Save Record before refreshing CRM.");return;}
@@ -1722,6 +1730,7 @@
           }
           if(saveLocalRecords()) writeLocalCache("mbwCrmLastRefresh",state.lastRefresh);
           render();
+          performance.measure("mbw-crm: prepare and render inquiries",{start:responseReady,end:performance.now()});
           clearTimeout(refreshRetryTimer);
           refreshRetryAttempt=0;
           const archivedCount=state.records.filter(record=>isArchivedStatus(record)).length;
@@ -1742,21 +1751,27 @@
           if(!isBackground) showToast((state.records.length?"Live CRM unavailable. Showing this device's saved snapshot; automatic retry is active.":e.message));
         }finally{ refreshInFlight=false; renderPreparationOverview(); if(!state.lastLiveRefresh&&state.view==="calendar")renderCalendar(); }
       }
-      async function loadGlobalOperationsData(){
+      async function loadGlobalOperationsData(inquiries){
         if(operationsLoadPromise)return operationsLoadPromise;
         state.operationsStatus="loading";
         operationsLoadPromise=(async()=>{
-          const results=await Promise.allSettled([
-            api("list_assignments",{}),
-            state.providers.length?Promise.resolve({records:state.providers}):api("list_providers",{})
-          ]);
-          if(results[0].status==="fulfilled"){
-            state.allAssignments=extractRecords(results[0].value);
+          try {
+            state.allAssignments=extractRecords(await api("list_assignments",{}));
             state.operationsStatus="ready";state.operationsError="";
-          }else{state.operationsStatus="error";state.operationsError="Assignments could not be refreshed. Displayed services may be incomplete. Retry Refresh CRM.";}
-          if(results[1].status==="fulfilled")state.providers=extractRecords(results[1].value);
-          render();
-        }) /* shared operations request */ ();
+          } catch {
+            state.operationsStatus="error";state.operationsError="Assignments could not be refreshed. Displayed services may be incomplete. Retry Refresh CRM.";
+          }
+          if(state.lastLiveRefresh)render();
+          // Provider choices are used in the editor, not to display calendar entries.
+          // Let the larger inquiry request finish before starting another sheet read.
+          if(inquiries)await inquiries.catch(()=>{});
+          if(!state.providers.length){
+            try{
+              state.providers=extractRecords(await api("list_providers",{}));
+              renderProviderOptions();
+            }catch{}
+          }
+        })();
         try{await operationsLoadPromise;}finally{operationsLoadPromise=null;}
       }
 
@@ -2208,10 +2223,11 @@
         const existingCompleted=pick(row,"tour_completed");
         const tourItems=normalizeTourItems(row);
         const storedPrimary=primaryTourItemFromRecord(row);
+        const serializedTourItems=serializeTourItems(tourItems);
         const explicitProduct=pick(row,"product_selected")||clean(storedPrimary.product_selected).split(" - ")[0];
         const explicitDuration=normalizeDuration(pick(row,"duration_preference")||storedPrimary.duration);
         const explicitService=pick(row,"service_type")||deriveServiceType(storedPrimary.tour||tour);
-        return Object.assign({},row,{inquiry_id:pick(row,"inquiry_id","id","source_record_id")||("INQ-"+stamp()+"-"+lastFour(norm||phone)),guest_id:pick(row,"guest_id")||("G-"+stamp()+"-"+lastFour(norm||phone)),first_name:first,last_name:last,full_name:full||"Guest",phone_number:phone,phone_raw:phone,phone_normalized:norm,email:pick(row,"email","guest_email","Email"),email_normalized:pick(row,"email_normalized")||pick(row,"email","guest_email","Email").toLowerCase(),country:country,home_country:country,source_type:source,source_tab:pick(row,"source_tab")||source,source_page:pick(row,"source_page"),source_row:pick(row,"source_row"),assigned_to:pick(row,"assigned_to"),tour_type:tour,tour_category:tour,interest_category:pick(row,"interest_category","tour_category")||tour,guest_count:pick(row,"guest_count","guest_count_text","number_of_guests"),guest_count_text:pick(row,"guest_count_text","guest_count","number_of_guests"),requested_date:requested,requested_date_start:requested,requested_date_end:requestedEnd,requested_date_text:requestedText||requested,duration_preference:explicitDuration,transportation_needed:normalizeTransportation(pick(row,"transportation_needed")),accommodation_needed:pick(row,"accommodation_needed","accommodation_needs"),pickup_location:pick(row,"pickup_location"),priority:priority,status:status,_source_status:normalizeStatus(pick(row,"status")||"new"),quote_status:pick(row,"quote_status")||"not_sent",payment_status:normalizePayment(pick(row,"payment_status")||"unpaid"),invoice_no:pick(row,"invoice_no","invoice_number"),date_paid:toDateValue(pick(row,"date_paid","payment_received_at")),payment_method:pick(row,"payment_method"),service_type:explicitService,product_selected:explicitProduct||deriveProductCode(storedPrimary.tour),tour_completed:existingCompleted||(status==="completed"?"Yes":"No"),availability_status:pick(row,"availability_status")||"pending",grouping_preference:pick(row,"grouping_preference")||"unknown",grouping_status:pick(row,"grouping_status")||"unmatched",quoted_amount:pick(row,"quoted_amount"),quoted_currency:pick(row,"quoted_currency"),followup_date:toDateValue(pick(row,"followup_date")),notes:notes,internal_notes:internalNotes,tour_items:serializeTourItems(tourItems),tour_items_json:serializeTourItems(tourItems),tour_count:tourItems.length?String(tourItems.length):pick(row,"tour_count","tour_content"),tour_content:tourItems.length?String(tourItems.length):pick(row,"tour_content","tour_count"),stage_changed_at:pick(row,"stage_changed_at"),last_contacted_at:pick(row,"last_contacted_at"),next_action:pick(row,"next_action"),created_at:pick(row,"created_at"),updated_at:pick(row,"updated_at")});
+        return Object.assign({},row,{inquiry_id:pick(row,"inquiry_id","id","source_record_id")||("INQ-"+stamp()+"-"+lastFour(norm||phone)),guest_id:pick(row,"guest_id")||("G-"+stamp()+"-"+lastFour(norm||phone)),first_name:first,last_name:last,full_name:full||"Guest",phone_number:phone,phone_raw:phone,phone_normalized:norm,email:pick(row,"email","guest_email","Email"),email_normalized:pick(row,"email_normalized")||pick(row,"email","guest_email","Email").toLowerCase(),country:country,home_country:country,source_type:source,source_tab:pick(row,"source_tab")||source,source_page:pick(row,"source_page"),source_row:pick(row,"source_row"),assigned_to:pick(row,"assigned_to"),tour_type:tour,tour_category:tour,interest_category:pick(row,"interest_category","tour_category")||tour,guest_count:pick(row,"guest_count","guest_count_text","number_of_guests"),guest_count_text:pick(row,"guest_count_text","guest_count","number_of_guests"),requested_date:requested,requested_date_start:requested,requested_date_end:requestedEnd,requested_date_text:requestedText||requested,duration_preference:explicitDuration,transportation_needed:normalizeTransportation(pick(row,"transportation_needed")),accommodation_needed:pick(row,"accommodation_needed","accommodation_needs"),pickup_location:pick(row,"pickup_location"),priority:priority,status:status,_source_status:normalizeStatus(pick(row,"status")||"new"),quote_status:pick(row,"quote_status")||"not_sent",payment_status:normalizePayment(pick(row,"payment_status")||"unpaid"),invoice_no:pick(row,"invoice_no","invoice_number"),date_paid:toDateValue(pick(row,"date_paid","payment_received_at")),payment_method:pick(row,"payment_method"),service_type:explicitService,product_selected:explicitProduct||deriveProductCode(storedPrimary.tour),tour_completed:existingCompleted||(status==="completed"?"Yes":"No"),availability_status:pick(row,"availability_status")||"pending",grouping_preference:pick(row,"grouping_preference")||"unknown",grouping_status:pick(row,"grouping_status")||"unmatched",quoted_amount:pick(row,"quoted_amount"),quoted_currency:pick(row,"quoted_currency"),followup_date:toDateValue(pick(row,"followup_date")),notes:notes,internal_notes:internalNotes,tour_items:serializedTourItems,tour_items_json:serializedTourItems,tour_count:tourItems.length?String(tourItems.length):pick(row,"tour_count","tour_content"),tour_content:tourItems.length?String(tourItems.length):pick(row,"tour_content","tour_count"),stage_changed_at:pick(row,"stage_changed_at"),last_contacted_at:pick(row,"last_contacted_at"),next_action:pick(row,"next_action"),created_at:pick(row,"created_at"),updated_at:pick(row,"updated_at")});
       }
       function dedupeRecords(records){ const seen=new Set(); return records.filter(record=>{ const key=record.inquiry_id; if(!key||seen.has(key)) return false; seen.add(key); return true; }); }
       function pick(row,...keys){ for(const key of keys){ const value=row[key]; if(value!==undefined&&value!==null&&String(value).trim()!=="") return String(value).trim(); } return ""; }
