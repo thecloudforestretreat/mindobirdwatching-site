@@ -5,11 +5,16 @@ const idPattern = /^INQ-[A-Za-z0-9-]{3,70}$/i;
 const largeFields = new Set([
   "notes", "message_questions", "special_interests", "internal_notes", "itinerary_json",
   "quote_notes", "quote_options_json", "raw_payload", "raw_data", "user_agent",
+  "website_visitor_id", "website_session_id", "visitor_id", "session_id",
+  "first_touch_landing_page", "last_touch_landing_page", "first_landing_page", "last_landing_page",
+  "first_touch_referrer", "last_touch_referrer", "first_referrer", "last_referrer",
+  "first_touch_content", "last_touch_content", "first_touch_term", "last_touch_term",
+  "utm_content", "utm_term", "gclid", "gbraid", "wbraid", "fbclid",
 ]);
 
 function summary(row) {
   if (!idPattern.test(String(row.inquiry_id || ""))) return row;
-  const result = Object.fromEntries(Object.entries(row).filter(([key]) => !largeFields.has(key)));
+  const result = Object.fromEntries(Object.entries(row).filter(([key, value]) => value != null && value !== "" && !largeFields.has(key)));
   result._crmSummary = true;
   result._crmHasTripNotes = Boolean(row.notes || row.message_questions || row.special_interests);
   // The legacy sheet may store the same itinerary services in both columns.

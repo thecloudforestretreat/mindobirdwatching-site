@@ -7,6 +7,8 @@ const endpoint = "http://localhost/api/admin/crm-inquiries";
 const first = {
   inquiry_id: "INQ-QA-01", full_name: "Synthetic guest", status: "booked",
   notes: "Full guest notes", internal_notes: "Internal history",
+  first_touch_referrer: "internal fixture referrer", last_touch_source: "google",
+  optional_field: "", absent_field: null, fixture_zero: 0, fixture_false: false,
   itinerary_json: '{"internal":true}', tour_items: '[{"id":"primary"}]',
   tour_items_json: '[{"id":"primary"}]',
 };
@@ -26,7 +28,8 @@ test("CRM startup returns compact summaries and details are scoped to one exact 
   assert.equal(list.records.length, 2);
   assert.deepEqual(list.records[0], {
     inquiry_id: first.inquiry_id, full_name: first.full_name, status: first.status,
-    tour_items_json: first.tour_items_json, _crmSummary: true, _crmHasTripNotes: true,
+    tour_items_json: first.tour_items_json, last_touch_source: "google",
+    fixture_zero: 0, fixture_false: false, _crmSummary: true, _crmHasTripNotes: true,
   });
 
   const read = await onRequestGet({

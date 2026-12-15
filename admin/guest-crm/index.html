@@ -630,6 +630,7 @@
             <p class="hint">Use the Production URL from the n8n workflow. <strong>Refresh CRM</strong> reads the live Google Sheet through n8n, and <strong>Save Record</strong> writes back to that same sheet. CSV import is only a fallback for offline review or troubleshooting.</p>
             <div class="recordActions"><button id="saveSettingsBtn" class="primary" type="button">Save Settings</button><button id="importCsvBtn" type="button">Import CRM CSV</button><button id="clearLocalBtn" type="button">Clear Local Records</button></div>
             <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
+            <details class="divider" id="crmLoadTimingDetails"><summary>CRM load timings</summary><p id="crmLoadTiming" class="hint">Refresh CRM to measure this session.</p></details>
             <div class="divider"><h2 class="panelTitle">Record Detail</h2><div class="detailGrid"><table class="table"><tbody id="detailTable"></tbody></table><table class="table"><tbody id="actionTable"></tbody></table></div></div>
           </div>
           <div class="advanced" id="advancedPanel">
@@ -1502,11 +1503,21 @@
         return state.records.find(item=>item.inquiry_id===owner.superseded_by_inquiry_id)||owner;
       }
       function canonicalRecordsForStats(records){
-        const result=[];
-        records.slice().sort((a,b)=>canonicalRecordScore(b)-canonicalRecordScore(a)).forEach(record=>{
-          if(result.some(existing=>samePlanningWindow(existing,record)))return;
+        const result=[],byIdentity=new Map();
+        for(const record of records.slice().sort((a,b)=>canonicalRecordScore(b)-canonicalRecordScore(a))){
+          const identities=[];
+          if(!isArchivedStatus(record)&&!isClosedStatus(record.status)){
+            const email=comparableEmail(record),phone=comparablePhone(record);
+            if(email)identities.push("email:"+email);
+            if(phone)identities.push("phone:"+phone);
+          }
+          if(identities.some(key=>byIdentity.get(key)?.some(existing=>samePlanningWindow(existing,record))))continue;
           result.push(record);
-        });
+          for(const key of identities){
+            if(!byIdentity.has(key))byIdentity.set(key,[]);
+            byIdentity.get(key).push(record);
+          }
+        }
         return result;
       }
       function activeOtherRecords(record){ return state.records.filter(item=>item.inquiry_id!==record.inquiry_id&&!isArchivedStatus(item)&&!isClosedStatus(item.status)); }
@@ -1717,7 +1728,16 @@
         if(!response.ok)throw Error("API returned "+response.status);
         const result=await response.json();
         if(result.ok!==true||result.summary!==true||!Array.isArray(result.records))throw Error("Invalid inquiry list");
+        const upstream=Number(response.headers.get("Server-Timing")?.match(/(?:^|,)\s*crm_upstream;dur=([\d.]+)/)?.[1]);
+        if(Number.isFinite(upstream))result.upstreamMs=upstream;
         return result;
+      }
+      function showCrmLoadTiming(result,responseMs,renderMs){
+        const output=document.getElementById("crmLoadTiming");
+        if(!output)return;
+        const seconds=value=>(value/1000).toFixed(2)+" s";
+        const gateway=Number.isFinite(result.upstreamMs)?" · Gateway: "+seconds(result.upstreamMs):"";
+        output.textContent=(result.summary?"Inquiry summaries":"Full inquiry list")+" · Response: "+seconds(responseMs)+gateway+" · Render: "+seconds(renderMs);
       }
       async function refreshCrm(background,forceFull=false){
         if(refreshInFlight||recordSaveInFlight) return;
@@ -1766,7 +1786,9 @@
           }
           if(saveLocalRecords()) writeLocalCache("mbwCrmLastRefresh",state.lastRefresh);
           render();
-          performance.measure("mbw-crm: prepare and render inquiries",{start:responseReady,end:performance.now()});
+          const renderedAt=performance.now();
+          performance.measure("mbw-crm: prepare and render inquiries",{start:responseReady,end:renderedAt});
+          showCrmLoadTiming(result,responseReady-refreshStarted,renderedAt-responseReady);
           clearTimeout(refreshRetryTimer);
           refreshRetryAttempt=0;
           const archivedCount=state.records.filter(record=>isArchivedStatus(record)).length;
