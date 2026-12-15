@@ -1658,7 +1658,12 @@
               throw Object.assign(new Error("Google Sheets is temporarily limiting CRM requests. Wait about a minute before checking again."),{crmReadThrottled:true});
             }
             if(attempt<attempts-1) await wait([1000,2500,5000][attempt]||5000);
-          }finally{clearTimeout(timer);}
+          }finally{
+            clearTimeout(timer);
+            if(!isRead&&/inquiry/.test(action)&&location.origin==="https://admin.mindobirdwatching.com"){
+              await fetch("/api/admin/crm-inquiries",{method:"POST",signal:AbortSignal.timeout(2000)}).catch(()=>{});
+            }
+          }
         }
         const prefix=isRead?"Live CRM load failed":"Live CRM save failed";
         const detail=lastError&&lastError.name==="AbortError"
@@ -1737,7 +1742,10 @@
         if(!output)return;
         const seconds=value=>(value/1000).toFixed(2)+" s";
         const gateway=Number.isFinite(result.upstreamMs)?" · Gateway: "+seconds(result.upstreamMs):"";
-        output.textContent=(result.summary?"Inquiry summaries":"Full inquiry list")+" · Response: "+seconds(responseMs)+gateway+" · Render: "+seconds(renderMs);
+        const percentile=result.percentile?.samples
+          ? " · Gateway p95: "+seconds(result.percentile.duration_ms)+" ("+result.percentile.samples+" samples)"
+          : "";
+        output.textContent=(result.source==="index"?"Private index":result.summary?"Inquiry summaries":"Full inquiry list")+" · Response: "+seconds(responseMs)+gateway+" · Render: "+seconds(renderMs)+percentile;
       }
       async function refreshCrm(background,forceFull=false){
         if(refreshInFlight||recordSaveInFlight) return;

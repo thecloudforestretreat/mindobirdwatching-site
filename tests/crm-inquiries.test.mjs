@@ -16,7 +16,7 @@ const second = { inquiry_id: "INQ-QA-02", notes: "Another guest" };
 
 test("CRM startup returns compact summaries and details are scoped to one exact inquiry", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ ok: true, records: [first, second] })
+    Response.json({ ok: true, records: [first, second, { row_number: 4, marketing_brand_id: "mbw", updated_at: "2026-12-15" }] })
   );
 
   const response = await onRequestGet({ env, request: new Request(endpoint) });

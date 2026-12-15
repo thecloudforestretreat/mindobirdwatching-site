@@ -1,3 +1,4 @@
+import { invalidateInquiryIndex } from "./crm-inquiry-index.mjs";
 export function extractRecords(value) {
   if (value?.body) return extractRecords(value.body);
   if (Array.isArray(value)) return value.map(item => item?.json || item).filter(Boolean);
@@ -24,6 +25,8 @@ export async function crmCall(env, action, data = {}, timeoutMs = 25000) {
     });
   } catch {
     throw Object.assign(new Error("CRM is unavailable. No change was confirmed."), { status: 503 });
+  } finally {
+    if (/inquiry|^create_guest_and_inquiry$/.test(action) && !action.startsWith("list_")) await invalidateInquiryIndex(env);
   }
   const text = await response.text();
   let result;

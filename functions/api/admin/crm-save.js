@@ -1,3 +1,4 @@
+import { invalidateInquiryIndex } from "../../lib/crm-inquiry-index.mjs";
 import { authorize } from "../whatsapp/index.js";
 import { extractRecords } from "../../lib/mobile-crm.mjs";
 
@@ -75,6 +76,7 @@ export async function onRequestPost({request, env}) {
       if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
     }
     catch { /* An ambiguous write may already have committed. */ }
+    finally { await invalidateInquiryIndex(env); }
   }
   try {
     const read = await callCrm({action:"list_inquiries", filters:{inquiry_id:record.inquiry_id}, verification_only:true}, 8500);

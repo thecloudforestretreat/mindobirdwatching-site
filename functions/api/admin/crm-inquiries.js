@@ -1,3 +1,7 @@
+import {
+  initializeInquiryIndex, inquiryGatewayP95, inquiryIndexDb, invalidateInquiryIndex,
+  readInquiryIndex, recordInquiryGatewaySample, replaceInquiryIndex,
+} from "../../lib/crm-inquiry-index.mjs";
 import { authorize } from "../whatsapp/index.js";
 import { crmCall, extractRecords } from "../../lib/mobile-crm.mjs";
 
@@ -11,6 +15,12 @@ const largeFields = new Set([
   "first_touch_content", "last_touch_content", "first_touch_term", "last_touch_term",
   "utm_content", "utm_term", "gclid", "gbraid", "wbraid", "fbclid",
 ]);
+
+const sheetMetadata = new Set(["row_number", "marketing_brand_id", "billing_brand_id", "updated_at"]);
+
+function hasInquiryData(row) {
+  return Object.entries(row).some(([key, value]) => !sheetMetadata.has(key) && value != null && value !== "");
+}
 
 function summary(row) {
   if (!idPattern.test(String(row.inquiry_id || ""))) return row;
@@ -28,11 +38,20 @@ function reply(status, body, timing) {
   return Response.json(body, { status, headers });
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const denied = await authorize(request);
   if (denied) return denied;
   const id = new URL(request.url).searchParams.get("inquiry_id");
   if (id !== null && !idPattern.test(id)) return reply(400, { ok: false, error: "Invalid inquiry ID." });
+  const db = !id && inquiryIndexDb(env);
+  let index, percentile;
+  if (db) {
+    try {
+      await initializeInquiryIndex(db);
+      [index, percentile] = await Promise.all([readInquiryIndex(db), inquiryGatewayP95(db)]);
+      if (index.records) return reply(200, { ok: true, summary: true, records: index.records, source: "index", percentile });
+    } catch { /* Keep the protected gateway available on an index failure. */ }
+  }
   const started = performance.now();
   try {
     const data = await crmCall(env, "list_inquiries", {
@@ -43,11 +62,31 @@ export async function onRequestGet({ request, env }) {
     const rows = extractRecords(data);
     const upstreamMs = performance.now() - started;
     const timing = "crm_upstream;dur=" + upstreamMs.toFixed(1);
-    if (!id) return reply(200, { ok: true, summary: true, records: rows.map(summary) }, timing);
+    if (!id) {
+      const records = rows.filter(hasInquiryData).map(summary);
+      if (db && index) {
+        const update = Promise.all([
+          recordInquiryGatewaySample(db, upstreamMs),
+          // Historical rows without a saved inquiry ID may contain full details.
+          records.every(row => row._crmSummary) ? replaceInquiryIndex(db, index.revision, records) : Promise.resolve(),
+        ]).catch(() => {});
+        if (waitUntil) waitUntil(update);
+        else await update;
+      }
+      return reply(200, { ok: true, summary: true, records, source: "gateway", percentile }, timing);
+    }
     const matching = rows.filter(row => String(row.inquiry_id).trim() === id);
     if (matching.length !== 1) return reply(matching.length ? 409 : 404, { ok: false, error: "Could not identify a single saved inquiry." }, timing);
     return reply(200, { ok: true, record: matching[0] }, timing);
   } catch {
     return reply(503, { ok: false, error: "CRM inquiries are temporarily unavailable." });
   }
+}
+
+export async function onRequestPost({ request, env }) {
+  const denied = await authorize(request);
+  if (denied) return denied;
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return reply(403, { ok: false });
+  await invalidateInquiryIndex(env);
+  return reply(200, { ok: true });
 }
