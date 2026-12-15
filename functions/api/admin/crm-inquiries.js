@@ -38,7 +38,7 @@ function reply(status, body, timing) {
   return Response.json(body, { status, headers });
 }
 
-export async function onRequestGet({ request, env, waitUntil }) {
+export async function onRequestGet({ request, env }) {
   const denied = await authorize(request);
   if (denied) return denied;
   const id = new URL(request.url).searchParams.get("inquiry_id");
@@ -64,16 +64,18 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const timing = "crm_upstream;dur=" + upstreamMs.toFixed(1);
     if (!id) {
       const records = rows.filter(hasInquiryData).map(summary);
+      let indexRefresh;
       if (db && index) {
-        const update = Promise.all([
-          recordInquiryGatewaySample(db, upstreamMs),
-          // Historical rows without a saved inquiry ID may contain full details.
-          records.every(row => row._crmSummary) ? replaceInquiryIndex(db, index.revision, records) : Promise.resolve(),
-        ]).catch(() => {});
-        if (waitUntil) waitUntil(update);
-        else await update;
+        const writes = [recordInquiryGatewaySample(db, upstreamMs)];
+        if (records.every(row => row._crmSummary)) writes.push(replaceInquiryIndex(db, index.revision, records));
+        const [, snapshot] = await Promise.allSettled(writes);
+        if (snapshot?.status === "rejected") {
+          const message = String(snapshot.reason?.message || "");
+          indexRefresh = /too (big|large)|limit|size/i.test(message) ? "limit" :
+            /database|D1_|sqlite/i.test(message) ? "database" : "snapshot";
+        }
       }
-      return reply(200, { ok: true, summary: true, records, source: "gateway", percentile }, timing);
+      return reply(200, { ok: true, summary: true, records, source: "gateway", percentile, indexRefresh }, timing);
     }
     const matching = rows.filter(row => String(row.inquiry_id).trim() === id);
     if (matching.length !== 1) return reply(matching.length ? 409 : 404, { ok: false, error: "Could not identify a single saved inquiry." }, timing);
