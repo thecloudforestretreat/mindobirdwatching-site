@@ -5,6 +5,7 @@ import {
 import { authorize } from "../whatsapp/index.js";
 import { crmCall, extractRecords } from "../../lib/mobile-crm.mjs";
 
+let pauseIndexWritesUntil = 0;
 const idPattern = /^INQ-[A-Za-z0-9-]{3,70}$/i;
 const largeFields = new Set([
   "notes", "message_questions", "special_interests", "internal_notes", "itinerary_json",
@@ -65,13 +66,16 @@ export async function onRequestGet({ request, env }) {
     if (!id) {
       const records = rows.filter(hasInquiryData).map(summary);
       let indexRefresh;
-      if (db && index) {
+      if (db && index && Date.now() >= pauseIndexWritesUntil) {
         const writes = [recordInquiryGatewaySample(db, upstreamMs)];
         if (records.every(row => row._crmSummary)) writes.push(replaceInquiryIndex(db, index.revision, records));
         const [, snapshot] = await Promise.allSettled(writes);
         if (snapshot?.status === "rejected") {
           const message = String(snapshot.reason?.message || "");
-          console.warn("CRM snapshot publication failed", message.slice(0, 160));
+          if (/daily row write limit/i.test(message)) {
+            pauseIndexWritesUntil = Date.now() + 60000;
+            console.warn("CRM snapshot refresh paused after reaching the D1 daily write quota.");
+          }
           indexRefresh = /call stack/i.test(message) ? "worker-stack" : /parameter|bind/i.test(message) ? "parameter" : /request|payload/i.test(message) ? "request" : /too (big|large)|limit|size/i.test(message) ? "limit" :
             /database|D1_|sqlite/i.test(message) ? "database" : "snapshot";
         }

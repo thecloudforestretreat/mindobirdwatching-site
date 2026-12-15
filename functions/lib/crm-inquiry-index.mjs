@@ -1,4 +1,5 @@
 const ttlMs = 30000;
+const chunkSize = 512000;
 export const inquiryIndexDb = env => env?.MBW_CRM_INDEX_DB;
 
 export async function initializeInquiryIndex(db) {
@@ -37,9 +38,9 @@ export async function replaceInquiryIndex(db, revision, records) {
     : btoa(bytes.reduce((output, value) => output + String.fromCharCode(value), ""));
   const createdAt = Date.now();
   const chunks = [];
-  for (let offset = 0; offset < encoded.length; offset += 8000) {
+  for (let offset = 0; offset < encoded.length; offset += chunkSize) {
     chunks.push(db.prepare("INSERT INTO crm_inquiry_index_chunks VALUES (?, ?, ?, ?)")
-      .bind(next, offset, encoded.slice(offset, offset + 8000), createdAt));
+      .bind(next, offset, encoded.slice(offset, offset + chunkSize), createdAt));
   }
   // Commit bounded requests, then switch the active snapshot only after every
   // chunk exists. A concurrent refresh or write changes the expected revision.
