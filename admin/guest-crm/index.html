@@ -287,6 +287,7 @@
               <button id="downloadWorklistBtn" type="button">Download CSV</button>
             </div>
             <div class="records" id="recordList"></div>
+            <button id="loadMoreCrmRecords" type="button" hidden>Show more records</button>
           </div>
           <div class="view active" id="calendarView">
             <div class="calendarTop">
@@ -714,6 +715,9 @@
       const fields = ["guestReportedSourceInput","inquiryPageInput","referenceIdInput","apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","repFilter","inlineSearchInput","inlineStatusFilter","inlineRepFilter","sortInput","sortDirectionInput","modeInput","guestIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
       fields.push("marketingBrandInput","billingBrandDisplay");
       document.addEventListener("DOMContentLoaded", init);
+      const inquiryPageSize=40;
+      let visibleInquiryCount=inquiryPageSize;
+      let inquirySelectionRequest=0;
       function init(){cache();els.zelleToAcctBtn=document.getElementById("zelleToAcctBtn");["assignmentEndTime","repFilter","inlineRepFilter","assignedToInput","statPaymentPending"].forEach(id=>els[id]=document.getElementById(id));renderPrimaryProductOptions();populateAssignmentTimeOptions();bind();clearInteractionForm();clearAssignmentForm();initQuickFilters();bindMobileInquirySections();loadSettings();els.sortInput.value=localStorage.getItem("mbwCrmSort")||"created_at";els.sortDirectionInput.value=localStorage.getItem("mbwCrmSortDirection")||"desc";els.followupAudienceInput.value=localStorage.getItem("mbwCrmFollowupAudience")||"all";if(window.matchMedia("(max-width:760px)").matches) setView("dashboard");else render();window.addEventListener("online",()=>{refreshRetryAttempt=0;scheduleRefreshRetry(500);});window.addEventListener("storage",event=>{if(event.key==="mbwCrmItinerarySaved"&&event.newValue)syncSavedItineraryFromOtherTab();});window.addEventListener("focus",()=>{if(localStorage.getItem("mbwCrmItinerarySaved"))syncSavedItineraryFromOtherTab();if(state.view==="intake")loadGuidePlans();});window.addEventListener("beforeunload",event=>{if(!hasUnsavedTourChanges())return;event.preventDefault();event.returnValue="";});if(clean(els.apiUrlInput.value)||CRM_API_DEFAULT)refreshCrm();}
       function cache(){ ["addNewBtn","refreshBtn","saveBtn","bottomSaveBtn","detailTopSaveBtn","advancedBtn","quickFiltersPanel","quickFiltersToggle","quickFiltersContent","priorityRecords","recordList","calendarTitle","calendarGrid","agendaDate","agendaRecords","calendarModeInput","calendarPrevBtn","calendarNextBtn","calendarTodayBtn","calendarMonthViewBtn","calendarListViewBtn","calendarMonthPanel","calendarPipelineListPanel","calendarPipelineRecords","calendarPipelineCount","calendarNavigationRow","calendarLegendToggle","calendarLegends","pipelineStatusFilter","pipelineSortInput","selectedActionsToggle","selectedActionsBody","reportRangeInput","reportStartInput","reportEndInput","reportTypeInput","reportStatusInput","reportRangeHint","reportActivityCount","reportGuestCount","reportBookedCount","reportActionCount","reportTableBody","copyReportBtn","downloadReportBtn","printReportBtn","copyGuideReportBtn","queueNav","queueNavEyebrow","queueNavText","queuePrevBtn","queueNextBtn","lastRefreshText","duplicateNotice","guestHistory","addTourItemBtn","tourItemsList","quoteOptionsPanel","quoteOptionsList","quoteSentAtInput","quoteSentChannelInput","quoteNotesInput","markQuotesSentBtn","statusField","statTotal","statUpcoming","statNew","statContacted","statPlanning","statQualified","statFollowUp","statActivePipeline","statQuoted","statDepositPending","statDepositPaid","statBooked","statCompleted","statCancelled","statDidNotBook","clearFiltersBtn","emailToolBtn","zelleToolBtn","stripeToolBtn","confirmationToolBtn","classicConfirmationToolBtn","copyInvoiceTsvBtn","copyInvoiceBackendTsvBtn","copyDepositLinkBtn","whatsAppBtn","detailEmailToolBtn","detailZelleToolBtn","detailStripeToolBtn","detailConfirmationToolBtn","detailClassicConfirmationToolBtn","detailCopyInvoiceTsvBtn","detailCopyInvoiceBackendTsvBtn","detailCopyDepositLinkBtn","detailWhatsAppBtn","markContactedBtn","markDuplicateBtn","detailMarkDuplicateBtn","copyGuideMessageBtn","copyStatusMessageBtn","generateItineraryBtn","editSavedItineraryBtn","guidePlanWorkflow","guidePlanSummary","reviewGuidePlanBtn","openGuidePlanGeneratorBtn","copyReviewWhatsAppBtn","copyReviewEmailBtn","collaborationToAcctBtn","saveSettingsBtn","importCsvBtn","csvInput","clearLocalBtn","detailTable","actionTable","payloadOutput","advancedPanel","toast","inquiryIdDisplay","activityContext","activityEmpty","activityWorkspace","interactionDirection","interactionChannel","interactionType","interactionStaff","interactionOccurredAt","interactionNote","interactionFollowup","interactionFollowupFields","interactionFollowupAt","clearInteractionBtn","saveInteractionBtn","interactionSaveStatus","interactionCount","interactionTimeline","operationsContext","operationsEmpty","operationsWorkspace","assignmentId","assignmentGroupId","assignmentService","assignmentStatus","assignmentDate","assignmentTime","assignmentProvider","assignmentProviderOtherWrap","assignmentProviderOther","assignmentPickup","assignmentDropoff","assignmentDirection","assignmentCost","assignmentExtraCost","assignmentStaff","assignmentInformed","assignmentNote","clearAssignmentBtn","saveAssignmentBtn","assignmentCount","assignmentList","messageServiceFilter","messageIncludeCosts","generateMessageBtn","copyOperationsMessageBtn","operationsMessage","communicationSectionMeta","assignmentsSectionMeta","communicationSectionBody","assignmentsSectionBody"].concat(fields).forEach(id => els[id]=document.getElementById(id)); }
       ["followupFilter","followupAudienceInput","worklistSummary","copyWorklistBtn","downloadWorklistBtn","attributionPanel","attributionPanelBody","attributionSummary","followupFieldState","paymentLedger","paymentLedgerSummary","paymentLedgerList","paymentLedgerWarning","attachStripeInvoiceInput","attachStripeInvoiceBtn","tradePartnerPanel","moveTradePartnerBtn","moveCollaborationBtn","statTradePartners","statCollaborations"].forEach(id=>els[id]=document.getElementById(id));
@@ -736,6 +740,13 @@
         els.viewFilter.addEventListener("change",()=>{ state.activeQueue=els.viewFilter.value||"all"; render(); });
         els.followupFilter.addEventListener("change",render);
         els.followupAudienceInput.addEventListener("change",()=>{localStorage.setItem("mbwCrmFollowupAudience",els.followupAudienceInput.value);render();});
+        document.getElementById("loadMoreCrmRecords").addEventListener("click",()=>{
+          visibleInquiryCount+=inquiryPageSize;
+          renderInquiryList(getFiltered());
+        });
+        for(const input of [els.searchInput,els.inlineSearchInput]){
+          input.addEventListener("input",()=>{visibleInquiryCount=inquiryPageSize;loadFullInquiryListIfNeeded();});
+        }
         els.copyWorklistBtn.addEventListener("click",copyWorklist);
         els.downloadWorklistBtn.addEventListener("click",downloadWorklistCsv);
         els.followupInput.addEventListener("input",()=>{renderFollowupFieldState();renderPayload();});
@@ -968,7 +979,7 @@
         const rows=(balanceFeed.data?.records||[]).filter(row=>(completed||!row.completed)&&(!query||(row.name+" "+row.rep).toLowerCase().includes(query))&&(filter==="all"||filter==="outstanding"?(filter==="all"||row.balance>0):filter==="review"?["review","unknown","undated"].includes(row.status):row.status===filter)).sort((a,b)=>(a.dueDate||"9999").localeCompare(b.dueDate||"9999")||a.name.localeCompare(b.name));
         document.getElementById("balanceRows").innerHTML=balanceFeed.error?"":rows.map(row=>`<article class="balanceRow"><div class="balanceHeading"><strong>${esc(row.name)}</strong><button type="button" data-balance-inquiry="${esc(row.inquiryId)}">Open booking</button></div><p class="hint">${esc(row.rep||"Unassigned")} · Tour: ${esc(row.tourDate||"Not recorded")}</p>${balanceCard(row)}</article>`).join("")||(!balanceFeed.loading&&balanceFeed.data?"<p>No bookings match these filters.</p>":"");
       }
-      function setView(view){ state.view=view;if(view==="balances"||view==="intake")loadBalances();if(view==="intake")loadGuidePlans();if(needsGlobalOperations(view)&&state.lastLiveRefresh&&state.operationsStatus!=="ready")refreshOperations(); document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.view===view)); document.querySelectorAll(".view").forEach(v=>v.classList.remove("active")); document.getElementById(view+"View").classList.add("active"); render(); if(view==="intake"&&getSelected()){ if(!els.saveInteractionBtn.dataset.id&&!clean(els.interactionNote.value)) els.interactionOccurredAt.value=localDateTimeValue(); loadGuestWorkspace(); } }
+      function setView(view){ inquirySelectionRequest++;if(document.getElementById("crmConnectionStatus").textContent==="Loading guest details…")setCrmStatus("crmConnectionStatus","Live data loaded · "+formatDateTime(state.lastRefresh),"success");state.view=view;loadFullInquiryListIfNeeded();if(view==="balances"||view==="intake")loadBalances();if(view==="intake")loadGuidePlans();if(needsGlobalOperations(view)&&state.lastLiveRefresh&&state.operationsStatus!=="ready")refreshOperations(); document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.view===view)); document.querySelectorAll(".view").forEach(v=>v.classList.remove("active")); document.getElementById(view+"View").classList.add("active"); render(); if(view==="intake"&&getSelected()){ if(!els.saveInteractionBtn.dataset.id&&!clean(els.interactionNote.value)) els.interactionOccurredAt.value=localDateTimeValue(); loadGuestWorkspace(); } }
       function loadSettings(){ els.apiUrlInput.value=localStorage.getItem("mbwCrmApiUrl")||CRM_API_DEFAULT; const staff=localStorage.getItem("mbwCrmStaff")||"JPG";els.interactionStaff.value=staff;els.assignmentStaff.value=staff; }
       function saveSettings(){ localStorage.setItem("mbwCrmApiUrl",clean(els.apiUrlInput.value)); showToast("Settings saved"); }
       function loadLocalRecords(){ try{ const stored=JSON.parse(localStorage.getItem("mbwCrmRecords")||"[]"); state.records=applyDuplicateFamilyArchives(dedupeRecords(stored.filter(hasMeaningfulCrmData).map(normalizeCrmRecord))); if(state.selectedId&&!state.records.some(record=>record.inquiry_id===state.selectedId)) state.selectedId=""; saveLocalRecords(); }catch(e){ state.records=[]; } }
@@ -976,7 +987,9 @@
         try{ localStorage.setItem(key,value); return true; }
         catch{ return false; }
       }
-      function saveLocalRecords(){ return writeLocalCache("mbwCrmRecords",JSON.stringify(state.records)); }
+      function saveLocalRecords(){
+        return !state.inquirySummaries&&writeLocalCache("mbwCrmRecords",JSON.stringify(state.records));
+      }
       function wait(ms){ return new Promise(resolve=>setTimeout(resolve,ms)); }
       function uniqueTexts(values){ const seen=new Set(); return values.map(clean).filter(value=>{ if(!value) return false; const key=value.toLowerCase(); if(seen.has(key)) return false; seen.add(key); return true; }); }
       function dedupeNoteText(value){
@@ -1682,7 +1695,7 @@
         node.dataset.tone=tone;
       }
       function needsGlobalOperations(view){
-        return ["calendar","preparation","reports","intake"].includes(view);
+        return ["records","calendar","preparation","reports","intake"].includes(view);
       }
       function refreshOperations(inquiries){
         void loadGlobalOperationsData(inquiries).catch(()=>{
@@ -1691,7 +1704,22 @@
           render();
         });
       }
-      async function refreshCrm(background){
+      function needsFullInquiryList(){
+        return ["reports","preparation"].includes(state.view)||Boolean(clean(els.searchInput.value)||clean(els.inlineSearchInput.value));
+      }
+      function loadFullInquiryListIfNeeded(){
+        if(state.inquirySummaries&&needsFullInquiryList()&&!refreshInFlight)void refreshCrm(false,true);
+      }
+      async function readInquirySummaries(){
+        const response=await fetch("/api/admin/crm-inquiries",{cache:"no-store",signal:AbortSignal.timeout(26000)});
+        if(response.status===401||response.status===403)throw Error("API returned "+response.status);
+        if(response.status===404||response.status===405)return api("list_inquiries",{filters:{}});
+        if(!response.ok)throw Error("API returned "+response.status);
+        const result=await response.json();
+        if(result.ok!==true||result.summary!==true||!Array.isArray(result.records))throw Error("Invalid inquiry list");
+        return result;
+      }
+      async function refreshCrm(background,forceFull=false){
         if(refreshInFlight||recordSaveInFlight) return;
         const generation=recordSaveGeneration;
         const refreshObsolete=()=>generation!==recordSaveGeneration||recordSaveInFlight;
@@ -1709,23 +1737,31 @@
         renderPreparationOverview();
         try{
           writeLocalCache("mbwCrmApiUrl",clean(els.apiUrlInput.value));
-          const inquiries=api("list_inquiries",{filters:{}});
+          const useSummary=!forceFull&&!state.selectedId&&!needsFullInquiryList()&&clean(els.apiUrlInput.value)===CRM_API_DEFAULT&&location.origin==="https://admin.mindobirdwatching.com";
+          const inquiries=useSummary?readInquirySummaries():api("list_inquiries",{filters:{}});
           const operationsStarted=needsGlobalOperations(state.view);
           if(operationsStarted) refreshOperations(inquiries);
           const result=await inquiries;
           const responseReady=performance.now();
           performance.measure("mbw-crm: inquiry response",{start:refreshStarted,end:responseReady});
           const incoming=extractRecords(result).filter(hasMeaningfulCrmData).map(normalizeCrmRecord).filter(r=>r.inquiry_id);
-          const records=applyDuplicateFamilyArchives(dedupeRecords(mergeLiveWithLocal(incoming)));
+          const summaryMode=result.summary===true;
+          if(summaryMode&&state.selectedId){
+            setCrmStatus("crmConnectionStatus","Live data loaded · "+formatDateTime(state.lastRefresh),"success");
+            return;
+          }
+          const wasSummary=state.inquirySummaries;
+          const records=applyDuplicateFamilyArchives(dedupeRecords(summaryMode?incoming:mergeLiveWithLocal(incoming)));
           if(refreshObsolete()) return;
           if(hasUnsavedTourChanges()){showToast("Activity edits kept. Save Record before refreshing CRM.");return;}
           state.records=records;
+          state.inquirySummaries=summaryMode;
           state.lastRefresh=new Date().toISOString();
           state.lastLiveRefresh=state.lastRefresh;
           setCrmStatus("crmConnectionStatus","Live data loaded · "+formatDateTime(state.lastRefresh),"success");
           if(!needsGlobalOperations(state.view)&&state.operationsStatus==="ready")state.operationsStatus="stale";
-          if(!hasCreateDraft()){
-            if((!state.selectedId||!state.records.some(record=>record.inquiry_id===state.selectedId))&&state.records[0]) state.selectedId=state.records[0].inquiry_id;
+          if(!summaryMode&&!hasCreateDraft()){
+            if((!wasSummary||state.selectedId)&&(!state.selectedId||!state.records.some(record=>record.inquiry_id===state.selectedId))&&state.records[0]) state.selectedId=state.records[0].inquiry_id;
             fillForm(getSelected());
           }
           if(saveLocalRecords()) writeLocalCache("mbwCrmLastRefresh",state.lastRefresh);
@@ -1745,11 +1781,15 @@
           const previous=state.records.length&&state.lastRefresh?" Showing records from "+formatDateTime(state.lastRefresh)+".":"";
           setCrmStatus("crmConnectionStatus",signedOut?"CRM sign-in required. Reopen Admin to sign in."+previous:"Live CRM unavailable."+previous+" Retrying automatically.","warning");
           if(!hasCreateDraft()) fillForm(getSelected());
-          render();
           refreshRetryAttempt+=1;
+          render();
           scheduleRefreshRetry();
           if(!isBackground) showToast((state.records.length?"Live CRM unavailable. Showing this device's saved snapshot; automatic retry is active.":e.message));
-        }finally{ refreshInFlight=false; renderPreparationOverview(); if(!state.lastLiveRefresh&&state.view==="calendar")renderCalendar(); }
+        }finally{
+          refreshInFlight=false;renderPreparationOverview();
+          if(!state.lastLiveRefresh&&state.view==="calendar")renderCalendar();
+        }
+        if(!forceFull)loadFullInquiryListIfNeeded();
       }
       async function loadGlobalOperationsData(inquiries){
         if(operationsLoadPromise)return operationsLoadPromise;
@@ -2020,6 +2060,7 @@
             const latest=await api("list_inquiries",{filters:{}});
             const incoming=applyDuplicateFamilyArchives(extractRecords(latest).filter(hasMeaningfulCrmData).map(normalizeCrmRecord).filter(r=>r.inquiry_id));
             state.records=applyDuplicateFamilyArchives(dedupeRecords(mergeLiveWithLocal(incoming)));
+            state.inquirySummaries=false;
             payload=buildSavePayload();
           }
           const existingReferenceOwner=isCreate?findReferenceOwner(payload.record):null;
@@ -2193,7 +2234,7 @@
         const meaningfulName=clean([first,last].filter(Boolean).join(" ")||full);
         const hasRealName=!!meaningfulName&&!["guest","unknown","n/a"].includes(meaningfulName.toLowerCase());
         const hasContact=!!pick(row,"email","guest_email","Email","phone_number","phone_raw","phone","Phone","guest_phone","phone_normalized");
-        const hasTripData=!!pick(row,"tour_type","tour_category","preferred_tour_type","interest_category","tour_interest","requested_date","requested_date_start","preferred_date","tour_date","requested_date_text","dates_of_visit","product_selected","tour_items","tour_items_json","notes","message_questions","special_interests");
+        const hasTripData=row._crmHasTripNotes===true||!!pick(row,"tour_type","tour_category","preferred_tour_type","interest_category","tour_interest","requested_date","requested_date_start","preferred_date","tour_date","requested_date_text","dates_of_visit","product_selected","tour_items","tour_items_json","notes","message_questions","special_interests");
         const stableId=pick(row,"inquiry_id","id","source_record_id");
         if(isDemoInquiry(stableId)) return false;
         const generatedPlaceholderId=/^(?:INQ|G)-\d{14}-\d{4}$/i.test(stableId);
@@ -2233,9 +2274,9 @@
       function pick(row,...keys){ for(const key of keys){ const value=row[key]; if(value!==undefined&&value!==null&&String(value).trim()!=="") return String(value).trim(); } return ""; }
       function toDateValue(value){ value=clean(value); if(!value) return ""; const iso=value.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/); if(iso) return iso[1]+"-"+iso[2].padStart(2,"0")+"-"+iso[3].padStart(2,"0"); const us=value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if(us) return us[3]+"-"+us[1].padStart(2,"0")+"-"+us[2].padStart(2,"0"); return ""; }
       function parseDateRange(value){ const text=clean(value); const matches=[...text.matchAll(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/g)].map(m=>m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0")); if(matches.length) return {start:matches[0],end:matches[1]||matches[0]}; const us=[...text.matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)].map(m=>m[3]+"-"+m[1].padStart(2,"0")+"-"+m[2].padStart(2,"0")); return {start:us[0]||"",end:us[1]||us[0]||""}; }
-      function importCsvFile(event){ const file=event.target.files&&event.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ const rows=parseCsv(String(reader.result||"")); state.records=applyDuplicateFamilyArchives(dedupeRecords(rows.filter(hasMeaningfulCrmData).map(normalizeCrmRecord))); state.selectedId=state.records[0]?state.records[0].inquiry_id:""; saveLocalRecords(); fillForm(getSelected()); render(); showToast("Imported "+state.records.length+" CRM records"); event.target.value=""; }; reader.readAsText(file); }
+      function importCsvFile(event){ const file=event.target.files&&event.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ const rows=parseCsv(String(reader.result||"")); state.records=applyDuplicateFamilyArchives(dedupeRecords(rows.filter(hasMeaningfulCrmData).map(normalizeCrmRecord))); state.inquirySummaries=false; state.selectedId=state.records[0]?state.records[0].inquiry_id:""; saveLocalRecords(); fillForm(getSelected()); render(); showToast("Imported "+state.records.length+" CRM records"); event.target.value=""; }; reader.readAsText(file); }
       function parseCsv(text){ const rows=[]; let row=[],cell="",quote=false; for(let i=0;i<text.length;i++){ const ch=text[i],next=text[i+1]; if(ch==='"'&&quote&&next==='"'){ cell+='"'; i++; } else if(ch==='"'){ quote=!quote; } else if(ch===","&&!quote){ row.push(cell); cell=""; } else if((ch==="\n"||ch==="\r")&&!quote){ if(ch==="\r"&&next==="\n") i++; row.push(cell); if(row.some(v=>v!=="")) rows.push(row); row=[]; cell=""; } else { cell+=ch; } } row.push(cell); if(row.some(v=>v!=="")) rows.push(row); const headers=(rows.shift()||[]).map(h=>h.trim().replace(/^\ufeff/,"")); return rows.map(values=>Object.fromEntries(headers.map((h,i)=>[h,values[i]||""]))); }
-      function render(){ renderMobileInquirySummary(); renderPreparationOverview(); renderBalances();const filtered=getFiltered(); renderGuestHistory(); renderConversationAssistant(); renderPaymentLedger(); renderAttribution(); renderFollowupFieldState(); renderStats(); renderFollowupSummary(); renderQueueState(); renderWorklistSummary(filtered); renderRecords(els.priorityRecords, getPriorityRecords(filtered).slice(0,6)); if(state.view==="records")renderRecords(els.recordList, filtered); renderQueueNavigator(filtered); if(state.view==="calendar")renderCalendar(); if(state.view==="reports")renderReports(); renderDetail(); renderWorkspaces(); updateItineraryActions(getSelected()); renderPayload(); }
+      function render(){ renderMobileInquirySummary(); renderPreparationOverview(); renderBalances();const filtered=getFiltered(); renderGuestHistory(); renderConversationAssistant(); renderPaymentLedger(); renderAttribution(); renderFollowupFieldState(); renderStats(); renderFollowupSummary(); renderQueueState(); renderWorklistSummary(filtered); renderRecords(els.priorityRecords, getPriorityRecords(filtered).slice(0,6)); if(state.view==="records")renderInquiryList(filtered); renderQueueNavigator(filtered); if(state.view==="calendar")renderCalendar(); if(state.view==="reports")renderReports(); renderDetail(); renderWorkspaces(); updateItineraryActions(getSelected()); renderPayload(); }
       let preparationShow="all",preparationRep="all",preparationRows=[];
       function preparationCanCopy(model){return Boolean(model?.ready)&&state.operationsStatus==="ready"&&!refreshInFlight&&refreshRetryAttempt===0;}
       function preparationDate(value){const date=toDateValue(value);return date?new Date(date+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"America/Guayaquil",month:"short",day:"numeric",year:"numeric"}):"Not set";}
@@ -2259,6 +2300,10 @@
       function renderPreparationOverview(){
         if(state.view!=="preparation")return;
         const cards=document.getElementById("preparationCards");
+        if(state.inquirySummaries){
+          cards.textContent=refreshRetryAttempt?"Full inquiry history unavailable. Use Refresh CRM.":"Loading full inquiry history…";
+          return;
+        }
         try{
           if(typeof MbwCrmPreparation==="undefined")throw Error("Preparation overview unavailable. Refresh CRM.");
           const verified=state.operationsStatus==="ready"&&!refreshInFlight&&refreshRetryAttempt===0;
@@ -2316,7 +2361,7 @@
       function moveToCollaboration(){ if(!getSelected()){showToast("Select and save a record first");return;} els.recordTypeInput.value="collaboration"; els.contactRoleInput.value=clean(els.contactRoleInput.value)||"Collaborator"; els.relationshipStageInput.value="completed"; els.partnerTypeInput.value="other"; els.pricingModelInput.value=normalizePayment(els.paymentStatusInput.value)==="no_payment_required"?"complimentary":"custom"; renderRecordTypeFields(); renderPayload(); showToast("Collaboration selected. Confirm Paid / Custom or Complimentary, then Save Record."); els.pricingModelInput.focus(); }
       const getFilteredBase=getFiltered;
       getFiltered=function(){ let arr=getFilteredBase(); const vf=clean(els.viewFilter&&els.viewFilter.value)||"all"; if(vf==="tradePartners")arr=arr.filter(isTradePartnerRecord);else if(vf==="collaborations")arr=arr.filter(isCollaborationRecord);else if(vf!=="allContacts")arr=arr.filter(isGuestRecord); const filter=clean(els.followupFilter&&els.followupFilter.value); if(filter) arr=arr.filter(record=>followupState(record).kind===filter); const audience=clean(els.followupAudienceInput&&els.followupAudienceInput.value)||"all"; if(audience!=="all"&&!['tradePartners','collaborations'].includes(vf)) arr=arr.filter(record=>followupAudienceMatches(record,audience)); return arr; };
-      function renderStats(){const records=canonicalRecordsForStats(state.records.filter(r=>!isArchivedStatus(r))),operational=records.filter(r=>!isPastTourRecord(r)),active=operational.filter(r=>!isClosedStatus(r.status));const stats={total:records.length,upcoming7:active.filter(isUpcoming7).length,new:operational.filter(r=>normalizeStatus(r.status)==="new").length,contacted:operational.filter(r=>normalizeStatus(r.status)==="contacted").length,planning:operational.filter(r=>normalizeStatus(r.status)==="planning").length,qualified:operational.filter(r=>normalizeStatus(r.status)==="qualified").length,followUp:operational.filter(r=>normalizeStatus(r.status)==="follow_up").length,quoted:active.filter(r=>r.quote_status==="sent"||normalizeStatus(r.status)==="quoted").length,depositPending:active.filter(r=>normalizePayment(r.payment_status)==="deposit_pending"||normalizeStatus(r.status)==="deposit_pending").length,depositPaid:active.filter(r=>normalizePayment(r.payment_status)==="deposit_paid"||normalizeStatus(r.status)==="deposit_paid").length,paymentPending:active.filter(r=>normalizePayment(r.payment_status)==="payment_pending"||normalizeStatus(r.status)==="payment_pending").length,booked:operational.filter(r=>normalizeStatus(r.status)==="booked").length,completed:records.filter(r=>normalizeStatus(r.status)==="completed").length,cancelled:records.filter(r=>normalizeStatus(r.status)==="cancelled").length,didNotBook:records.filter(r=>normalizeStatus(r.status)==="did_not_book").length,spam:records.filter(r=>normalizeStatus(r.status)==="spam").length};els.statTotal.textContent=stats.total;els.statUpcoming.textContent=stats.upcoming7;els.statNew.textContent=stats.new;els.statContacted.textContent=stats.contacted;els.statPlanning.textContent=stats.planning;els.statQualified.textContent=stats.qualified;els.statFollowUp.textContent=stats.followUp;els.statPaymentPending.textContent=stats.paymentPending;els.statQuoted.textContent=stats.quoted;els.statDepositPending.textContent=stats.depositPending;els.statDepositPaid.textContent=stats.depositPaid;els.statBooked.textContent=stats.booked;els.statCompleted.textContent=stats.completed;els.statCancelled.textContent=stats.cancelled;els.statDidNotBook.textContent=stats.didNotBook;document.getElementById("statSpam").textContent=stats.spam;document.querySelectorAll("[data-stat-key]").forEach(el=>{el.textContent=stats[el.dataset.statKey]??0;});}
+      function renderStats(){if(!state.lastLiveRefresh&&!state.records.length){document.querySelectorAll(".stat strong,[data-stat-key]").forEach(node=>node.textContent="—");return;}const records=canonicalRecordsForStats(state.records.filter(r=>!isArchivedStatus(r))),operational=records.filter(r=>!isPastTourRecord(r)),active=operational.filter(r=>!isClosedStatus(r.status));const stats={total:records.length,upcoming7:active.filter(isUpcoming7).length,new:operational.filter(r=>normalizeStatus(r.status)==="new").length,contacted:operational.filter(r=>normalizeStatus(r.status)==="contacted").length,planning:operational.filter(r=>normalizeStatus(r.status)==="planning").length,qualified:operational.filter(r=>normalizeStatus(r.status)==="qualified").length,followUp:operational.filter(r=>normalizeStatus(r.status)==="follow_up").length,quoted:active.filter(r=>r.quote_status==="sent"||normalizeStatus(r.status)==="quoted").length,depositPending:active.filter(r=>normalizePayment(r.payment_status)==="deposit_pending"||normalizeStatus(r.status)==="deposit_pending").length,depositPaid:active.filter(r=>normalizePayment(r.payment_status)==="deposit_paid"||normalizeStatus(r.status)==="deposit_paid").length,paymentPending:active.filter(r=>normalizePayment(r.payment_status)==="payment_pending"||normalizeStatus(r.status)==="payment_pending").length,booked:operational.filter(r=>normalizeStatus(r.status)==="booked").length,completed:records.filter(r=>normalizeStatus(r.status)==="completed").length,cancelled:records.filter(r=>normalizeStatus(r.status)==="cancelled").length,didNotBook:records.filter(r=>normalizeStatus(r.status)==="did_not_book").length,spam:records.filter(r=>normalizeStatus(r.status)==="spam").length};els.statTotal.textContent=stats.total;els.statUpcoming.textContent=stats.upcoming7;els.statNew.textContent=stats.new;els.statContacted.textContent=stats.contacted;els.statPlanning.textContent=stats.planning;els.statQualified.textContent=stats.qualified;els.statFollowUp.textContent=stats.followUp;els.statPaymentPending.textContent=stats.paymentPending;els.statQuoted.textContent=stats.quoted;els.statDepositPending.textContent=stats.depositPending;els.statDepositPaid.textContent=stats.depositPaid;els.statBooked.textContent=stats.booked;els.statCompleted.textContent=stats.completed;els.statCancelled.textContent=stats.cancelled;els.statDidNotBook.textContent=stats.didNotBook;document.getElementById("statSpam").textContent=stats.spam;document.querySelectorAll("[data-stat-key]").forEach(el=>{el.textContent=stats[el.dataset.statKey]??0;});}
       const renderStatsGuestBase=renderStats;
       renderStats=function(){ const original=state.records; const tradePartners=canonicalRecordsForStats(original.filter(r=>!isArchivedStatus(r)&&isTradePartnerRecord(r))).length; const collaborations=canonicalRecordsForStats(original.filter(r=>!isArchivedStatus(r)&&isCollaborationRecord(r))).length; state.records=original.filter(isGuestRecord); try{renderStatsGuestBase();}finally{state.records=original;} if(els.statTradePartners)els.statTradePartners.textContent=String(tradePartners); if(els.statCollaborations)els.statCollaborations.textContent=String(collaborations); document.querySelectorAll('[data-stat-key="tradePartners"]').forEach(el=>el.textContent=String(tradePartners)); document.querySelectorAll('[data-stat-key="collaborations"]').forEach(el=>el.textContent=String(collaborations)); };
       function newYorkDate(){ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()); const map=Object.fromEntries(parts.map(part=>[part.type,part.value])); return map.year+"-"+map.month+"-"+map.day; }
@@ -2333,7 +2378,7 @@
       function worklistRows(){ return getFiltered(); }
       function worklistPlainText(rows=worklistRows()){ const lines=rows.map((record,index)=>{ const followup=followupState(record); return [`${index+1}. ${clean(record.full_name)||"Guest"}`,`Phone: ${clean(record.phone_normalized||record.phone_number||record.phone_raw)||"Not provided"}`,`Tour date: ${formatWorklistDate(record.requested_date)}`,`Follow-up: ${formatWorklistDate(record.followup_date)}${followup.label?" · "+followup.label:""}`,`Status: ${labelStatus(record.status)}`,`Suggested message: ${followupMessageForRecord(record)}`,`CRM: ${worklistUrl(record)}`].join("\n"); }); return [`MBW Rep Follow-up Worklist`,`${worklistRepLabel()} · ${worklistAudienceLabel()} · ${rows.length} guest${rows.length===1?"":"s"}`,worklistSortLabel(),"",...lines.flatMap((line,index)=>index?["",line]:[line])].join("\n"); }
       function worklistCsv(rows=worklistRows()){ const headers=["Assigned Rep","Guest","Phone","Tour Date","Follow-up Date","Follow-up State","Status","Suggested Message","Inquiry ID","CRM URL"]; const data=rows.map(record=>[repName(record.assigned_to),clean(record.full_name),clean(record.phone_normalized||record.phone_number||record.phone_raw),toDateValue(record.requested_date),toDateValue(record.followup_date),followupState(record).label,labelStatus(record.status),followupMessageForRecord(record),clean(record.inquiry_id),worklistUrl(record)]); return [headers,...data].map(cells=>cells.map(csvCell).join(",")).join("\r\n"); }
-      function renderWorklistSummary(rows=worklistRows()){ if(!els.worklistSummary) return; const count=rows.length; els.worklistSummary.innerHTML=`${esc(worklistRepLabel())} · ${count} guest${count===1?"":"s"}<small>${esc(worklistAudienceLabel())} · ${esc(worklistSortLabel())}</small>`; if(els.copyWorklistBtn) els.copyWorklistBtn.disabled=!count; if(els.downloadWorklistBtn) els.downloadWorklistBtn.disabled=!count; }
+      function renderWorklistSummary(rows=worklistRows()){ if(!els.worklistSummary) return; const count=rows.length; const incompleteSearch=state.inquirySummaries&&Boolean(clean(els.searchInput.value)||clean(els.inlineSearchInput.value)); els.worklistSummary.innerHTML=`${esc(worklistRepLabel())} · ${count} guest${count===1?"":"s"}<small>${esc(worklistAudienceLabel())} · ${esc(worklistSortLabel())}</small>`; if(els.copyWorklistBtn) els.copyWorklistBtn.disabled=!count||incompleteSearch; if(els.downloadWorklistBtn) els.downloadWorklistBtn.disabled=!count||incompleteSearch; }
       async function copyWorklist(){ const rows=worklistRows(); if(!rows.length){showToast("No guests in this worklist");return;} try{await copyPlainText(worklistPlainText(rows));showToast("Worklist copied. Nothing was sent.");}catch(error){showToast("Could not copy worklist");} }
       function downloadWorklistCsv(){ const rows=worklistRows(); if(!rows.length){showToast("No guests in this worklist");return;} const blob=new Blob(["\uFEFF"+worklistCsv(rows)],{type:"text/csv;charset=utf-8"}); const link=document.createElement("a"); link.href=URL.createObjectURL(blob); link.download="mbw-rep-followup-worklist-"+datePlusDays(0)+".csv"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),1000); showToast("Worklist CSV downloaded. Nothing was sent."); }
       function followupBadgeHtml(record,interactive){ const item=followupState(record); if(["none","suppressed"].includes(item.kind)) return ""; return `<span class="followupBadge ${item.kind}" ${interactive?'role="button" tabindex="0"':''} title="Open this record">${esc(item.label)}</span>`; }
@@ -2376,6 +2421,12 @@
       els.attributionPanelBody.innerHTML=`<p>${esc(evidence.explanation)}</p>${grid(cards)}<details><summary>Captured reference details (${rows.length})</summary>${grid(rows.map(item=>[item.label,item.value]))}</details>`;
       }
 
+      function renderInquiryList(records){
+        renderRecords(els.recordList,records.slice(0,visibleInquiryCount));
+        const more=document.getElementById("loadMoreCrmRecords");
+        more.hidden=records.length<=visibleInquiryCount;
+        more.textContent="Show more records ("+Math.min(visibleInquiryCount,records.length)+" of "+records.length+")";
+      }
       function renderRecords(target, records){
         target.innerHTML=records.length?records.map(r=>{
           const status=normalizeStatus(r.status||"new");
@@ -2399,7 +2450,7 @@
         target.querySelectorAll(".record").forEach(el=>el.addEventListener("click",event=>{ if(event.target.closest("details")) return; selectRecord(el.dataset.id); }));
         target.querySelectorAll(".followupBadge[tabindex]").forEach(badge=>badge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectRecord(badge.closest(".record").dataset.id);}}));
       }
-      function selectRecord(id,discardDraft=false){
+      function selectRecord(id,discardDraft=false,loadedRecord=null){
         if(!state.records.some(record=>record.inquiry_id===id))return false;
         if(recordSaveInFlight){
           showToast("A save is in progress. Open the guest after it finishes.","caution");
@@ -2425,9 +2476,37 @@
           const notice=document.getElementById("crmSaveRecovery");
           if(notice.dataset.inquiryId===state.selectedId) notice.hidden=true;
         }
+        if(state.records.find(record=>record.inquiry_id===id)?._crmSummary&&!loadedRecord){
+          void loadInquiryForEditor(id,discardDraft);
+          return false;
+        }
+        if(loadedRecord)state.records=state.records.map(record=>record.inquiry_id===id?loadedRecord:record);
         if(id!==state.selectedId)setCrmStatus("crmRecordSaveStatus","");
         resetStripeDeposits();state.selectedId=id;resetCommunicationContext(getSelected());state.interactions=[];state.assignments=[];state.bookings=[];state.payments=[];state.editingPaymentId="";updateQueueCursor();fillForm(getSelected());clearAssignmentForm();renderPaymentLedger();setView("intake");window.scrollTo({top:0,behavior:"smooth"});
         return true;
+      }
+      async function loadInquiryForEditor(id,discardDraft){
+        const selection=++inquirySelectionRequest;
+        const generation=recordSaveGeneration;
+        const started=performance.now();
+        setCrmStatus("crmConnectionStatus","Loading guest details…");
+        try {
+          const response=await fetch("/api/admin/crm-inquiries?inquiry_id="+encodeURIComponent(id),{cache:"no-store",signal:AbortSignal.timeout(26000)});
+          if(!response.ok)throw Error("Guest details unavailable");
+          const result=await response.json();
+          if(result.ok!==true||clean(result.record?.inquiry_id)!==id)throw Error("Guest details did not match");
+          const received=performance.now();
+          performance.measure("mbw-crm: inquiry detail response",{start:started,end:received});
+          if(selection!==inquirySelectionRequest||generation!==recordSaveGeneration)return;
+          const record=normalizeCrmRecord(result.record);
+          selectRecord(id,discardDraft,record);
+          setCrmStatus("crmConnectionStatus","Live data loaded · "+formatDateTime(state.lastRefresh),"success");
+          performance.measure("mbw-crm: render inquiry detail",{start:received,end:performance.now()});
+        } catch {
+          if(selection===inquirySelectionRequest){
+            setCrmStatus("crmConnectionStatus","Could not load guest details. Select the record to retry.","warning");
+          }
+        }
       }
       function countStatus(status){ return state.records.filter(r=>normalizeStatus(r.status)===status).length; }
       function normalizeStatus(value){ const status=clean(value).toLowerCase().replace(/[-\s]+/g,"_"); if(status==="confirmed") return "booked"; if(status==="closed") return "did_not_book"; if(status==="active") return "contacted"; return status||"new"; }
@@ -3142,6 +3221,11 @@
         const action=clean(record.next_action).toLowerCase();return clean(record.last_contacted_at)&&(action.includes("itinerary")||action.includes("planning")||action.includes("prepare"))?"planning":"contacted";
       }
       async function markDuplicateRecord(){
+        if(state.inquirySummaries){
+          if(hasUnsavedTourChanges()){showToast("Save inquiry edits before consolidating records.");return;}
+          await refreshCrm(false,true);
+          if(state.inquirySummaries){showToast("Full inquiry history must load before consolidating records.");return;}
+        }
         const current=getSelected()||formRecord();
         if(!current||!current.inquiry_id){ showToast("Select a record first"); return; }
         const name=current.full_name||"this guest";
@@ -3778,6 +3862,13 @@
           </tbody></table></div>`).join("");
       }
       function renderReports(){
+        if(state.inquirySummaries){
+          const message=refreshRetryAttempt?"Full inquiry history unavailable. Use Refresh CRM.":"Loading full inquiry history…";
+          els.reportTableBody.innerHTML='<tr><td colspan="8" role="status">'+esc(message)+'</td></tr>';
+          document.getElementById("attributionOutcomeReport").textContent=message;
+          [els.copyReportBtn,els.downloadReportBtn,els.printReportBtn,els.copyGuideReportBtn].forEach(button=>{if(button)button.disabled=true;});
+          return;
+        }
         if(state.view==="reports") renderAttributionOutcomes();
         if(!els.reportTableBody) return;
         const loading=state.operationsStatus&&state.operationsStatus!=="ready";
