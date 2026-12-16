@@ -454,7 +454,7 @@
               <div class="three"><div class="field"><label for="rateSheetVersionInput">Rate Sheet Version</label><input id="rateSheetVersionInput" placeholder="e.g. 2027 trade rates" /></div><div class="field"><label for="ratesSentAtInput">Rates Sent</label><input id="ratesSentAtInput" type="date" /></div><div class="field"><label for="referringPartnerIdInput">Referring Partner ID</label><input id="referringPartnerIdInput" placeholder="Optional partner record ID" /></div></div>
             </div>
             <div class="two">
-              <div class="field"><label for="marketingBrandInput">Selling Brand</label><select id="marketingBrandInput"><option value="mbw">Mindo Bird Watching</option><option value="mindo-tours">Mindo Tours</option><option value="choco-andino">Chocó Andino Tours</option></select><small>Controls guest-facing branding and monthly brand reporting.</small></div>
+              <div class="field"><label for="marketingBrandInput">Selling Brand</label><select id="marketingBrandInput"><option value="mbw">Mindo Bird Watching</option><option value="mindo-tours">Mindo Tours</option><option value="choco-andino">Chocó Andino Tours</option><option value="experience-the-amazon">Experience The Amazon</option></select><small>Controls guest-facing branding and monthly brand reporting.</small></div>
               <div class="field"><label for="billingBrandDisplay">Billing Brand</label><input id="billingBrandDisplay" value="Mindo Bird Watching" readonly /><small>Payments and invoices remain under Mindo Bird Watching.</small></div>
             </div>
             <div class="three">
@@ -2419,7 +2419,7 @@
         if(stored) return stored;
         try{
           const host=new URL(clean(record?.source_page)).hostname.toLowerCase().replace(/^www\./,"");
-          return {"mindotours.com":"mindo-tours","chocoandinotours.com":"choco-andino"}[host]||"mbw";
+          return {"mindotours.com":"mindo-tours","chocoandinotours.com":"choco-andino","experiencetheamazon.com":"experience-the-amazon"}[host]||"mbw";
         }catch{return "mbw";}
       }
       function brandSourceCode(record){
@@ -2428,12 +2428,13 @@
         const product=attributionValue(record,"product_selected").toUpperCase();
         const tour=[record&&record.tour_type,record&&record.tour_category,record&&record.interest_category,record&&record.service_type].map(clean).join(" ").toLowerCase();
         const signal=[explicit,sourcePage,tour].join(" ");
+        if(record?.marketing_brand_id==="experience-the-amazon"||/experiencetheamazon\.com/.test(sourcePage)) return "ETA";
         if(/\bcat\b|chocoandinotours|choc[oó] andino/.test(signal)||product.startsWith("CAT-")) return "CAT";
         if(/\bmt\b|mindotours/.test(signal)||product.startsWith("MT-")) return "MT";
         if(/\bmbw\b|mindobirdwatching|mindo bird watching/.test(signal)||product.startsWith("MBW")) return "MBW";
         return "";
       }
-      function brandBadgeHtml(record){ const code=brandSourceCode(record); const names={MT:"Mindo Tours",CAT:"Chocó Andino Tours"}; return code&&code!=="MBW"?`<span class="brandBadge brandBadge--${code.toLowerCase()}" title="Originating brand: ${esc(names[code])}">${code}</span>`:""; }
+      function brandBadgeHtml(record){ const code=brandSourceCode(record); const names={MT:"Mindo Tours",CAT:"Chocó Andino Tours",ETA:"Experience The Amazon"}; return code&&code!=="MBW"?`<span class="brandBadge brandBadge--${code.toLowerCase()}" title="Originating brand: ${esc(names[code])}">${code}</span>`:""; }
       function attributionBadgesHtml(record){ const source=attributionValue(record,"last_touch_source","utm_source","first_touch_source"); const medium=attributionValue(record,"last_touch_medium","utm_medium","first_touch_medium"); const quality=attributionValue(record,"attribution_quality","attribution_status","attribution_quality_status"); const badges=[[source,"Source",attributionTone(source,"source")],[medium,"Medium",attributionTone(source,"source")],[quality,"Quality",attributionTone(quality,"quality")]].filter(item=>item[0]).slice(0,3); const attribution=badges.map(item=>`<span class="attributionBadge sourceBadge--${item[2]}" title="${esc(item[1])}">${esc(item[0])}</span>`).join(""); return attribution?`<div class="attributionBadges">${attribution}</div>`:""; }
       function renderFollowupFieldState(){ if(!els.followupFieldState) return; const record=Object.assign({},getSelected()||{},{followup_date:els.followupInput.value,status:els.recordStatusInput.value}); const item=followupState(record); els.followupFieldState.innerHTML=["none","suppressed"].includes(item.kind)?(item.kind==="suppressed"?'<span class="attributionEmpty">No urgency for closed records</span>':'<span class="attributionEmpty">No follow-up scheduled</span>'):followupBadgeHtml(record,false); }
       function renderFollowupSummary(){ if(!els.statFollowUp) return; const active=state.records.filter(record=>isGuestRecord(record)&&!isArchivedStatus(record)&&!isClosedStatus(record.status)&&!isPastTourRecord(record)); const due=active.filter(record=>followupState(record).kind==="today").length; const overdue=active.filter(record=>followupState(record).kind==="overdue").length; els.statFollowUp.innerHTML=String(due+overdue)+(due||overdue?`<small>${due} due · ${overdue} overdue</small>`:""); }
