@@ -244,6 +244,11 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
         <p class="lead">Uses the same inquiry creation dates and market as the overview. Quotes and bookings include outcomes recorded after the selected period.</p>
         <div id="pageOutcomeRows"></div>
       </details>
+      <details class="panel reportDisclosure" id="aiReferrals">
+        <summary><span>AI referrals by platform</span><small>CRM inquiries, quotes, and bookings</small></summary>
+        <p class="lead">Uses inquiry creation dates and the selected market. A lead can appear in both tables when both kinds of evidence are available. Use each table on its own.</p>
+        <div id="aiReferralRows"></div>
+      </details>
       <details class="panel reportDisclosure" id="paidCampaigns">
         <summary><span>Paid campaign performance</span><small>Meta delivery and matched CRM outcomes</small></summary>
       <div class="campaignStrip">
@@ -347,7 +352,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       </details>
     </div>
   </main>
-  <script src="/assets/js/inquiry-attribution.js?v=20261211-contact-qa"></script>
+  <script src="/assets/js/inquiry-attribution.js?v=20261216-ai-platform"></script>
   <script>
     (function(){"use strict";
       const API="https://n8n.mindobirdwatching.com/webhook/mbw-crm-admin-api",META_API="https://n8n.mindobirdwatching.com/webhook/mbw-meta-ads-insights",ATTRIBUTION_HEALTH_API="/api/attribution/client-error",FIRST_PARTY_API="/api/attribution/report",ATTRIBUTION_CUTOVER_DATE="2026-11-16",CURRENT_UTM_CAMPAIGN="mbw_us_birding_dec_2026",CURRENT_META_CAMPAIGN_ID="120252528889810201",CURRENT_META_CAMPAIGN_NAME="MBW | US Holiday Birding Inquiries | Dec 2026"; const $=id=>document.getElementById(id); let records=[],metaRows=[],metaPayload={},crmRefreshedAt="",firstPartyData=null,websiteMatchesReady=false,marketingReady=false;
@@ -611,6 +616,16 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
           </tbody></table></div>`;
         }).join("");
       }
+      function renderAiReferrals(rows){
+        const {captured,guestReported}=window.MBWInquiryEvidence.outcomesByAiPlatform(rows);
+        $("aiReferralRows").innerHTML=[
+          ["Captured AI referrals","Uses linked website attribution. Each inquiry is credited to its earliest identifiable AI platform.",captured],
+          ["Guest-reported AI referrals","Uses the guest’s answer in the CRM or on the inquiry form.",guestReported]
+        ].map(([title,hint,data])=>`<h3>${title}</h3><p class="hint">${hint}</p>
+          <div class="tableWrap"><table class="table"><thead><tr><th scope="col">Platform</th><th scope="col">Inquiries</th><th scope="col">Quotes</th><th scope="col">Bookings</th><th scope="col">Inquiry to booking</th></tr></thead><tbody>
+          ${data.map(row=>`<tr><th scope="row">${esc(row.source)}</th><td>${integer(row.inquiries)}</td><td>${integer(row.quotes)}</td><td>${integer(row.bookings)}</td><td>${(100*row.bookings/row.inquiries).toFixed(1)}%</td></tr>`).join("")||'<tr><td colspan="5">No AI referrals in this selection.</td></tr>'}
+          </tbody></table></div>`).join("");
+      }
       function render(){
         loadGA();
         loadFirstParty();
@@ -624,6 +639,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
           return date&&(!start||date>=start)&&(!end||date<=end)&&(market==="all"||marketKey(row)===market);
         });
         renderPageOutcomes(pageInquiries);
+        renderAiReferrals(pageInquiries);
         const currentRows=historyRows.filter(isCurrentCampaign).filter(row=>recordDate(row)>=ATTRIBUTION_CUTOVER_DATE);
         const mRows=filteredMeta().filter(isCurrentMeta).filter(row=>metaDate(row)>=ATTRIBUTION_CUTOVER_DATE);
         show("content");

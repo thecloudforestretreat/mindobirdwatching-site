@@ -51,6 +51,47 @@ function outcomesBySource(records){
  const [captured,guestReported]=countOutcomes(records,[record=>describe(record).source||'Unknown',record=>clean(reported(record).source)||'Not provided']);
  return {captured,guestReported};
 }
+const aiPlatforms = [
+ ['ChatGPT', /\bchat[ ._-]*gpt\b/i, ['chatgpt.com','chat.openai.com']],
+ ['Perplexity', /\bperplexity\b/i, ['perplexity.ai']],
+ ['Claude', /\bclaude(?:\.ai)?\b/i, ['claude.ai']],
+ ['Gemini', /\bgemini\b/i, ['gemini.google.com']],
+ ['Microsoft Copilot', /\bcopilot\b/i, ['copilot.microsoft.com']],
+ ['Grok', /\bgrok\b/i, ['grok.com']],
+ ['DeepSeek', /\bdeep[ ._-]*seek\b/i, ['deepseek.com','chat.deepseek.com']],
+ ['Meta AI', /\bmeta[ ._-]+ai\b/i, ['meta.ai']]
+];
+const unknownAi = 'AI · platform unknown';
+function aiHost(value){
+ try{return new URL(/^https?:\/\//i.test(value)?value:'https://'+value).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}
+}
+function capturedAiPlatform(record){
+ const consent=clean(record.consent_status || record.analytics_consent).toLowerCase();
+ if(/^(declined|denied|rejected|false|0)$/.test(consent)||describe(record).messageOnly)return '';
+ // A message-only ID or free-text answer cannot establish a captured referral.
+ if(!clean(record.website_session_id) && !describe(record).verified)return '';
+ for(const prefix of ['first_touch','last_touch','utm']){
+  const source=clean(record[prefix+'_source']);
+  const referrer=aiHost(clean(record[prefix+'_referrer']));
+  const platform=aiPlatforms.find(([,alias,hosts])=>{
+   const match=source.match(alias);
+   return (match?.[0]===source||hosts.includes(aiHost(source))||hosts.includes(referrer));
+  });
+  if(platform)return platform[0];
+ }
+ return ['first_touch_medium','last_touch_medium','utm_medium'].some(key=>/^ai[ _-]referral$/i.test(clean(record[key])))?unknownAi:'';
+}
+function guestAiPlatform(record){
+ const answer=clean(reported(record).source || record.how_did_you_hear_about_us);
+ const platforms=aiPlatforms.filter(([,alias])=>alias.test(answer));
+ if(platforms.length>1)return 'Multiple AI platforms';
+ if(platforms.length)return platforms[0][0];
+ return /\b(?:ai|inteligencia artificial|artificial intelligence|chatbot|openai)\b/i.test(answer)?unknownAi:'';
+}
+function outcomesByAiPlatform(records){
+ const [captured,guestReported]=countOutcomes(records,[capturedAiPlatform,guestAiPlatform]);
+ return {captured:captured.filter(row=>row.source),guestReported:guestReported.filter(row=>row.source)};
+}
 function websitePage(value){
  try{
   const url=new URL(clean(value)), host=url.hostname.replace(/^www\./,'').toLowerCase();
@@ -74,7 +115,7 @@ function outcomesByPage(records){
  ],false);
  return {landing,contact};
 }
-root.MBWInquiryEvidence={usable,reported,saveEvidence,describe,isQaBooking,outcomesBySource,outcomesByPage};
+root.MBWInquiryEvidence={usable,reported,saveEvidence,describe,isQaBooking,outcomesBySource,outcomesByPage,outcomesByAiPlatform};
 })(window);
 (function(){
  function buildCampaignLink(page,source,medium,campaign,content){
