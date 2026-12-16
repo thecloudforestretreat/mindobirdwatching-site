@@ -1,0 +1,54 @@
+.recMapPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(13rem, 1fr);
+  gap: clamp(.85rem, 2vw, 1.25rem);
+  padding: clamp(.85rem, 2vw, 1.4rem);
+  margin-block: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--card-strong);
+  color: var(--ink);
+}
+
+#stay-map { scroll-margin-top: 7rem; }
+.recMapPanel [hidden] { display: none !important; }
+.recMapCopy { grid-column: 2; grid-row: 1; min-width: 0; }
+.recMapCopy h2, .recMapCopy h3 { margin: 0 0 .55rem; color: var(--forest); }
+.recMapCopy p { margin: .6rem 0; color: var(--muted); }
+.recMapCopy .recMapCardDistance { color: var(--forest); }
+.recMapCopy figure { margin: .85rem 0; }
+.recMapCopy img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--r) - 6px); }
+.recMapCopy figcaption, .recMapStatus { color: var(--muted); font-size: .875rem; }
+.recMapCopy figcaption { margin-block-start: .35rem; }
+.recMapCopy label { display: block; margin-block: .85rem .2rem; font-weight: 700; }
+.recMapCopy select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; padding: .45rem; background: #fff; color: var(--ink); font: inherit; }
+.recMapCopy .btn { margin-block-start: .45rem; }
+.recMapPan { margin-inline-start: .35rem; }
+.recMapPan[aria-pressed="true"] { background: var(--forest); color: white; }
+
+.recMapFrame { grid-column: 1; grid-row: 1; min-width: 0; }
+.recMapFrame p { margin: .5rem 0 0; }
+.recMapCanvas {
+  position: relative;
+  isolation: isolate;
+  min-height: 17rem;
+  height: clamp(17rem, 40vw, 28rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) - 4px);
+  background: #e5ecdf;
+  font-family: var(--font-body);
+}
+.recMapCanvas .leaflet-tile { max-width: none !important; padding: 0; border: 0; border-radius: 0; }
+.recMapCanvas .leaflet-popup-content p { margin: .35em 0; }
+.recMapSignPin, .recMapStayPin { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 6px #10251777; }
+.recMapSignPin { background: #ffdf61; color: #28210c; font-weight: 800; }
+.recMapStayPin { background: var(--forest); }
+.recMapStayPin::before { width: .5rem; height: .5rem; border-radius: 50%; background: #fff; content: ""; }
+.recMapCardDistance { margin: .25rem 0 .5rem; color: var(--forest); font-size: .875rem; font-weight: 700; }
+
+@media (max-width: 720px) {
+  .recMapPanel { grid-template-columns: minmax(0, 1fr); }
+  .recMapCopy, .recMapFrame { grid-column: 1; grid-row: auto; }
+  .recMapCopy figure { max-width: 22rem; }
+}

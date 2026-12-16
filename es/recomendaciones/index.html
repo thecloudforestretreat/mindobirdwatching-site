@@ -30,6 +30,10 @@
 <link href="/assets/css/site.css?v=20261008-2" rel="stylesheet"/>
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20261008-7" rel="stylesheet"/>
+<link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=1" rel="stylesheet"/>
+<script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=1"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">{
@@ -211,6 +215,29 @@
 <nav aria-label="Filtrar alojamientos por tipo" class="recQuickNav"><a aria-pressed="true" class="navPill" data-stay-filter="all" href="#lodges">Todos</a><a aria-pressed="false" class="navPill" data-stay-filter="hotel" href="#lodges">Hoteles</a><a aria-pressed="false" class="navPill" data-stay-filter="lodge" href="#lodges">Lodges</a><a aria-pressed="false" class="navPill" data-stay-filter="cabin" href="#lodges">Cabañas</a><a aria-pressed="false" class="navPill" data-stay-filter="glamping" href="#lodges">Glamping</a><a aria-pressed="false" class="navPill" data-stay-filter="vacation-rental" href="#lodges">Alquileres vacacionales</a><a aria-pressed="false" class="navPill" data-stay-filter="private-reserve" href="#lodges">Reservas privadas</a><a class="navPill" href="#faq">FAQs</a></nav>
 <section class="recAnswer recAnswer--split" id="quick-answer"><div class="recAnswerCopy"><p class="eyebrow">RESPUESTA RÁPIDA</p><h2>¿Por dónde empezar al planificar una estadía en Mindo?</h2><p>Empieza por tu horario de avistamiento y elige un alojamiento que facilite la ruta en lugar de complicarla.</p></div><ul class="recAnswerFactors" aria-label="Cuatro factores prácticos de planificación"><li><strong>Hora de salida</strong><span>Confirma acceso temprano y desayuno.</span></li><li><strong>Ubicación</strong><span>Compara cercanía al pueblo y acceso al bosque.</span></li><li><strong>Transporte</strong><span>Planifica recogidas y equipaje antes de reservar.</span></li><li><strong>Ritmo de la tarde</strong><span>Elige la comodidad que buscas después del birding.</span></li></ul></section>
 <section class="recSection" id="planning"><div class="recSectionHead"><h2>Planifica tu birding en Mindo</h2><p class="recHint">Combina tu hospedaje con la ruta correcta para que las salidas tempranas y el transporte fluyan sin apuros.</p></div><div class="recGrid3"><article class="recMiniCard"><h3>Tours de avistamiento en Mindo</h3><p>Rutas privadas según horario, ritmo y apoyo de guía local.</p><a class="btn secondary" href="/es/tours-de-avistamiento-de-aves-mindo/">Ver tours</a></article><article class="recMiniCard"><h3>Reservar un tour</h3><p>Si ya tienes fechas, podemos ayudarte a elegir la ruta adecuada.</p><a class="btn secondary" href="/es/reservar-tour/">Reservar tour</a></article><article class="recMiniCard"><h3>Guía de avistamiento en Mindo</h3><p>Compara rutas, especies esperadas y lógica práctica del viaje.</p><a class="btn secondary" href="/es/guia-avistamiento-aves-mindo/">Abrir guía</a></article></div></section>
+<section class="recSection" id="stay-map" aria-labelledby="stay-map-heading">
+  <div class="recSectionHead"><h2 id="stay-map-heading">Mapa de alojamientos recomendados</h2></div>
+  <div class="recMapPanel" data-recommendation-map="hub">
+    <div class="recMapFrame">
+      <div class="recMapCanvas" role="region" aria-label="Mapa de alojamientos recomendados" data-map-canvas></div>
+      <p class="recMapStatus" data-map-status role="status"></p>
+      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">Ver las letras de Mindo en Google Maps</a></p></noscript>
+    </div>
+    <div class="recMapCopy">
+      <p>Compara la distancia en línea recta desde las letras del Parque Central de Mindo. Selecciona un punto para ver el alojamiento.</p>
+    <label for="stay-map-sort">Ordenar alojamientos</label>
+    <select id="stay-map-sort" data-map-sort disabled>
+      <option value="featured">Orden de la guía</option>
+      <option value="distance">Más cerca de las letras de Mindo</option>
+    </select>
+      <button class="btn secondary" type="button" data-map-reset hidden>Centrar el mapa</button>
+      <figure>
+        <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Letras multicolores que forman la palabra MINDO"/>
+        <figcaption>Letras de Mindo · Parque Central</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
 <section class="recSection" id="lodges"><div class="recSectionHead"><h2>Alojamientos recomendados</h2><p class="recHint">Compara doce estadías por estilo, facilidad para salidas tempranas, acceso al bosque nublado y logística en Mindo. Los símbolos de precio son una guía relativa, no tarifas publicadas.</p></div><div class="recGrid2 recGrid3Featured"><article id="terrabambu" aria-label="TerraBambú" class="recCard" data-stay-card data-stay-types="lodge hotel">
 <div aria-label="Carrusel de TerraBambú" class="recMedia recCarousel" data-interval="3200">
 <div aria-label="Visor del carrusel" class="recViewport"><div class="recTrack"><div class="recSlide"><img alt="Exterior de TerraBambú rodeado de vegetación en Mindo" decoding="async" loading="eager" src="/recommendations/terrabambu/terrabambu-exterior.jpg"/></div>
@@ -330,7 +357,7 @@
         var types = (stayCards[n].getAttribute("data-stay-types") || "").split(" ");
         stayCards[n].hidden = value !== "all" && types.indexOf(value) === -1;
       }
-      document.getElementById("lodges").scrollIntoView({behavior:"smooth", block:"start"});
+      document.getElementById("stay-map").scrollIntoView({behavior:"smooth", block:"start"});
     });
   }
 })();
