@@ -45,7 +45,6 @@ const connections = Object.fromEntries(nodes.slice(0, -1).map(({ name }, i) => [
 ]));
 const workflow = {
   name: 'MBW - Monthly Lodging Bookings by Brand', nodes, connections, active: false,
-  settings: { executionOrder: 'v1', saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none',
-    saveManualExecutions: false, saveExecutionProgress: false },
+  settings: { executionOrder: 'v1' },
 };
 writeFileSync(process.argv[2] || '/private/tmp/mbw-monthly-lodging-master.json', JSON.stringify(workflow, null, 2));
