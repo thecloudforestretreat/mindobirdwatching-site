@@ -31,9 +31,9 @@
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20261008-7" rel="stylesheet"/>
 <link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
-<link href="/assets/css/pages/recommendation-maps.css?v=1" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=2" rel="stylesheet"/>
 <script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-<script type="module" src="/assets/js/recommendation-maps.mjs?v=1"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=2"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">{
@@ -218,27 +218,38 @@
 <section class="recSection" id="stay-map" aria-labelledby="stay-map-heading">
   <div class="recSectionHead"><h2 id="stay-map-heading">Map of recommended stays</h2></div>
   <div class="recMapPanel" data-recommendation-map="hub">
-    <div class="recMapFrame">
-      <div class="recMapCanvas" role="region" aria-label="Map of recommended stays" data-map-canvas></div>
-      <p class="recMapStatus" data-map-status role="status"></p>
-      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">View the MINDO sign on Google Maps</a></p></noscript>
-    </div>
     <div class="recMapCopy">
-      <p>Compare straight-line distances from the MINDO sign in Central Park. Select a pin to see the stay.</p>
-    <label for="stay-map-sort">Sort stays</label>
-    <select id="stay-map-sort" data-map-sort disabled>
-      <option value="featured">Guide order</option>
-      <option value="distance">Nearest to the MINDO sign</option>
-    </select>
-      <button class="btn secondary" type="button" data-map-reset hidden>Reset map view</button>
-      <figure>
+      <div class="recMapFilters">
+        <div>
+          <label for="stay-map-sort">Sort stays</label>
+          <select id="stay-map-sort" data-map-sort disabled>
+            <option value="featured">Guide order</option>
+            <option value="distance">Nearest to the MINDO sign</option>
+          </select>
+        </div>
+        <label class="recMapRadius"><input type="checkbox" data-map-radius disabled/> Within 4 km only</label>
+      </div>
+      <figure class="recMapLandmark">
         <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Colorful letters spelling MINDO"/>
         <figcaption>MINDO sign · Central Park</figcaption>
       </figure>
     </div>
+    <div class="recMapFrame">
+      <div class="recMapActions">
+        <button class="btn secondary" type="button" data-map-reset hidden>4 km overview</button>
+        <button class="btn secondary" type="button" data-map-fit-all hidden>Show all stays</button>
+        <button class="btn secondary recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Enable map drag</button>
+      </div>
+      <div class="recMapCanvas" role="region" aria-label="Map of recommended stays" data-map-canvas></div>
+      <div class="recMapKey">
+        <span class="recMapLegend">4 km radius, measured in a straight line</span>
+        <p class="recMapStatus" data-map-status role="status"></p>
+      </div>
+      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">View the MINDO sign on Google Maps</a></p></noscript>
+    </div>
   </div>
 </section>
-<section class="recSection" id="lodges"><div class="recSectionHead"><h2>Recommended lodging</h2><p class="recHint">Compare twelve distinct stays by lodging style, early-start practicality, cloud-forest access, and Mindo logistics. Price bands are relative guides, not quoted rates.</p></div><div class="recGrid2 recGrid3Featured"><article id="terrabambu" aria-label="TerraBambú" class="recCard" data-stay-card data-stay-types="lodge hotel">
+<section class="recSection" id="lodges"><div class="recSectionHead"><h2>Recommended lodging</h2><p class="recHint">Compare twelve distinct stays by lodging style, early-start practicality, cloud-forest access, and Mindo logistics. Price bands are relative guides, not quoted rates.</p></div><p class="recMapEmpty" data-map-empty hidden>No stays match these filters. Try another lodging type or expand the search.</p><div class="recGrid2 recGrid3Featured"><article id="terrabambu" aria-label="TerraBambú" class="recCard" data-stay-card data-stay-types="lodge hotel">
 <div aria-label="TerraBambú carousel" class="recMedia recCarousel" data-interval="3200">
 <div aria-label="Carousel viewport" class="recViewport"><div class="recTrack"><div class="recSlide"><img alt="TerraBambú lodge exterior surrounded by greenery in Mindo" decoding="async" loading="eager" src="/recommendations/terrabambu/terrabambu-exterior.jpg"/></div>
 <div class="recSlide"><img alt="Balcony and tropical garden atmosphere at TerraBambú" decoding="async" loading="lazy" src="/recommendations/terrabambu/terrabambu-balcony.jpg"/></div>
@@ -345,21 +356,6 @@
   }
   var carousels = document.querySelectorAll(".recCarousel");
   for(var i=0;i<carousels.length;i++) initCarousel(carousels[i]);
-
-  var filterLinks = document.querySelectorAll("[data-stay-filter]");
-  var stayCards = document.querySelectorAll("[data-stay-card]");
-  for(var j=0;j<filterLinks.length;j++){
-    filterLinks[j].addEventListener("click", function(e){
-      e.preventDefault();
-      var value = this.getAttribute("data-stay-filter");
-      for(var k=0;k<filterLinks.length;k++) filterLinks[k].setAttribute("aria-pressed", filterLinks[k] === this ? "true" : "false");
-      for(var n=0;n<stayCards.length;n++){
-        var types = (stayCards[n].getAttribute("data-stay-types") || "").split(" ");
-        stayCards[n].hidden = value !== "all" && types.indexOf(value) === -1;
-      }
-      document.getElementById("stay-map").scrollIntoView({behavior:"smooth", block:"start"});
-    });
-  }
 })();
 </script>
 </body>
