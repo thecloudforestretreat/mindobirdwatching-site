@@ -145,7 +145,8 @@ export async function linkAmazonReferral(db, env, id, actor) {
       const verified = await result.json();
       target = verified.record;
       if (!result.ok || target?.inquiry_id !== proposed || !isAmazonCrmLead(target)) {
-        throw Error("The CRM save has not been verified. Refresh before retrying.");
+        const status = Number.isInteger(verified.upstream_status) ? ` (gateway HTTP ${verified.upstream_status})` : "";
+        throw Error(`The CRM save has not been verified${status}. Refresh before retrying.`);
       }
     }
     const linked = await db.prepare("UPDATE ee_amazon_crm_links SET crm_inquiry_id=?,lease_token=NULL,lease_until=0 WHERE lead_id=? AND lease_token=?")

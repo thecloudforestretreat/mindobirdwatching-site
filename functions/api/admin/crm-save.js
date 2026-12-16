@@ -29,11 +29,11 @@ async function callCrm(payload, timeout) {
   const response = await fetch(CRM, {
     method: "POST",
     headers: {"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
-    body: new URLSearchParams({payload:JSON.stringify(payload)}),
+    body: new URLSearchParams({payload:JSON.stringify(payload)}).toString(),
     redirect: "error",
     signal: AbortSignal.timeout(timeout),
   });
-  if (!response.ok) throw new Error("crm_upstream_unavailable");
+  if (!response.ok) throw Object.assign(new Error("crm_upstream_unavailable"), {status:response.status});
   return response.json();
 }
 
@@ -76,6 +76,7 @@ export async function saveVerifiedInquiry(body, env) {
 
   // Only the owner of the durable claim may write. A timeout or duplicate
   // request can only read the source, including after a worker restart.
+  let upstreamStatus;
   if (claimed) {
     try {
       // A create payload can predate the durable claim. Persist the claim
@@ -84,7 +85,7 @@ export async function saveVerifiedInquiry(body, env) {
       const upstream = await callCrm({action, record:writeRecord, inquiry_row:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
       if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
     }
-    catch { /* An ambiguous write may already have committed. */ }
+    catch (error) { upstreamStatus = error.status; /* An ambiguous write may already have committed. */ }
     finally { await invalidateInquiryIndex(env); }
   }
   try {
@@ -104,6 +105,6 @@ export async function saveVerifiedInquiry(body, env) {
     } catch { /* A telemetry failure does not invalidate the canonical read. */ }
     return result(200, {ok:true, updated_at:saved.updated_at, record:saved});
   } catch {
-    return result(409, {ok:false,error:"save_outcome_unverified"});
+    return result(409, {ok:false,error:"save_outcome_unverified",upstream_status:upstreamStatus});
   }
 }
