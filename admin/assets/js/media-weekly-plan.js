@@ -28,13 +28,21 @@
    var own=valid.filter(function(x){return kind(x)===g.kind;});
    g.awaitingApproval=own.filter(function(x){return !published(x)&&x.status==='review';}).length;
    own.forEach(function(x){var expected=kinds[new Date(x.date+'T12:00:00Z').getUTCDay()];if(expected!==g.kind){g.extraItems.push(x);return;}var same=own.filter(function(y){return y.date===x.date;}).sort(function(a,b){return Number(published(b))-Number(published(a))||Number(ready(b))-Number(ready(a));});if(same.indexOf(x)>0)g.extraItems.push(x);});g.extras=g.extraItems.length;
-   g.needed=g.target-g.covered;g.percent=Math.round(g.covered/g.target*100);
+   // Inventory counts every loaded monthly post, independent of weekday or slot coverage.
+   g.loaded=own.length;
+   g.published=own.filter(published).length;
+   g.scheduled=own.filter(function(x){return !published(x)&&ready(x)&&x.date>=today;}).length;
+   g.needsAttention=own.filter(function(x){return !published(x)&&!(ready(x)&&x.date>=today)&&x.status!=='review';}).length;
+   g.upcomingGaps=g.gaps.filter(function(x){return x.date>=today;});
+   g.needed=g.upcomingGaps.length;
+   g.upcomingTarget=0;for(var day=1;day<=last.getUTCDate();day++){var date=month+'-'+String(day).padStart(2,'0');if(date>=today&&kinds[new Date(date+'T12:00:00Z').getUTCDay()]===g.kind)g.upcomingTarget++;}
+   g.percent=g.upcomingTarget?Math.round((g.upcomingTarget-g.needed)/g.upcomingTarget*100):100;
    g.earlier=g.gaps.filter(function(x){return x.date<today;}).length;
-   var urgent=g.gaps.some(function(x){return x.date<today||x.status==='overdue'||(x.date>=start&&x.date<=horizonKey);}),next=g.gaps.find(function(x){return x.date>=start;});
+   var urgent=g.upcomingGaps.some(function(x){return x.status==='overdue'||(x.date>=start&&x.date<=horizonKey);});
    // Future months use their opening week, so an empty month is never shown as in range.
-   g.status=!known?'unknown':!g.needed?'full':urgent||(!g.covered&&next)?'low':'range';
-   g.statusLabel={unknown:'Refresh needed',full:'Fully covered',low:'Low',range:'In range'}[g.status];
-   g.reason=!known?'Both queues must refresh to confirm coverage.':!g.needed?'Every required slot is covered.':g.earlier?g.earlier+' earlier date'+(g.earlier===1?' is':'s are')+' uncovered.':g.status==='low'?'A required slot in the next planning week needs work.':'The next planning week is covered; later slots need work.';
+   g.status=!known?'unknown':!g.needed?'full':urgent?'low':'range';
+   g.statusLabel={unknown:'Refresh needed',full:g.upcomingTarget?'Fully scheduled':'Month complete',low:'Low',range:'In range'}[g.status];
+   g.reason=!known?'Both queues must refresh to confirm coverage.':!g.needed?(g.upcomingTarget?'All remaining dates are covered.':'No upcoming dates in this month.'):g.status==='low'?'A required slot in the next planning week needs work.':'The next planning week is covered; later slots need work.';
   });
   return {month:month,known:known,groups:groups};
  }
