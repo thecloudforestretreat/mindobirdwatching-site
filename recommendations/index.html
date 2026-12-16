@@ -30,6 +30,10 @@
 <link href="/assets/css/site.css?v=20261008-2" rel="stylesheet"/>
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20261008-7" rel="stylesheet"/>
+<link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=1" rel="stylesheet"/>
+<script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=1"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">{
@@ -211,6 +215,29 @@
 <nav aria-label="Filter lodging by type" class="recQuickNav"><a aria-pressed="true" class="navPill" data-stay-filter="all" href="#lodges">All stays</a><a aria-pressed="false" class="navPill" data-stay-filter="hotel" href="#lodges">Hotels</a><a aria-pressed="false" class="navPill" data-stay-filter="lodge" href="#lodges">Lodges</a><a aria-pressed="false" class="navPill" data-stay-filter="cabin" href="#lodges">Cabins</a><a aria-pressed="false" class="navPill" data-stay-filter="glamping" href="#lodges">Glamping</a><a aria-pressed="false" class="navPill" data-stay-filter="vacation-rental" href="#lodges">Vacation rentals</a><a aria-pressed="false" class="navPill" data-stay-filter="private-reserve" href="#lodges">Private reserves</a><a class="navPill" href="#faq">FAQs</a></nav>
 <section class="recAnswer recAnswer--split" id="quick-answer"><div class="recAnswerCopy"><p class="eyebrow">QUICK ANSWER</p><h2>Where should travelers start when planning a Mindo stay?</h2><p>Start with your birding schedule, then choose lodging that supports the route instead of complicating it.</p></div><ul class="recAnswerFactors" aria-label="Four practical planning factors"><li><strong>Start time</strong><span>Confirm early access and breakfast.</span></li><li><strong>Location</strong><span>Compare town convenience with forest access.</span></li><li><strong>Transport</strong><span>Plan pickups and luggage before booking.</span></li><li><strong>Evening rhythm</strong><span>Choose the comfort level you want after birding.</span></li></ul></section>
 <section class="recSection" id="planning"><div class="recSectionHead"><h2>Plan Your Birding in Mindo</h2><p class="recHint">Pair your lodging with the right route so early starts and transport feel smooth instead of rushed.</p></div><div class="recGrid3"><article class="recMiniCard"><h3>Birdwatching Tours in Mindo</h3><p>Private routes built around timing, pace, and local guide support.</p><a class="btn secondary" href="/birdwatching-tours-mindo/">Open Tours Page</a></article><article class="recMiniCard"><h3>Book a Tour</h3><p>Already planning dates? We can help match the right route to your trip.</p><a class="btn secondary" href="/book-tour/">Book a Tour</a></article><article class="recMiniCard"><h3>Mindo Bird Watching Guide</h3><p>Compare routes, species expectations, and practical trip logic.</p><a class="btn secondary" href="/mindo-bird-watching-guide/">Open Mindo Guide</a></article></div></section>
+<section class="recSection" id="stay-map" aria-labelledby="stay-map-heading">
+  <div class="recSectionHead"><h2 id="stay-map-heading">Map of recommended stays</h2></div>
+  <div class="recMapPanel" data-recommendation-map="hub">
+    <div class="recMapFrame">
+      <div class="recMapCanvas" role="region" aria-label="Map of recommended stays" data-map-canvas></div>
+      <p class="recMapStatus" data-map-status role="status"></p>
+      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">View the MINDO sign on Google Maps</a></p></noscript>
+    </div>
+    <div class="recMapCopy">
+      <p>Compare straight-line distances from the MINDO sign in Central Park. Select a pin to see the stay.</p>
+    <label for="stay-map-sort">Sort stays</label>
+    <select id="stay-map-sort" data-map-sort disabled>
+      <option value="featured">Guide order</option>
+      <option value="distance">Nearest to the MINDO sign</option>
+    </select>
+      <button class="btn secondary" type="button" data-map-reset hidden>Reset map view</button>
+      <figure>
+        <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Colorful letters spelling MINDO"/>
+        <figcaption>MINDO sign · Central Park</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
 <section class="recSection" id="lodges"><div class="recSectionHead"><h2>Recommended lodging</h2><p class="recHint">Compare twelve distinct stays by lodging style, early-start practicality, cloud-forest access, and Mindo logistics. Price bands are relative guides, not quoted rates.</p></div><div class="recGrid2 recGrid3Featured"><article id="terrabambu" aria-label="TerraBambú" class="recCard" data-stay-card data-stay-types="lodge hotel">
 <div aria-label="TerraBambú carousel" class="recMedia recCarousel" data-interval="3200">
 <div aria-label="Carousel viewport" class="recViewport"><div class="recTrack"><div class="recSlide"><img alt="TerraBambú lodge exterior surrounded by greenery in Mindo" decoding="async" loading="eager" src="/recommendations/terrabambu/terrabambu-exterior.jpg"/></div>
@@ -330,7 +357,7 @@
         var types = (stayCards[n].getAttribute("data-stay-types") || "").split(" ");
         stayCards[n].hidden = value !== "all" && types.indexOf(value) === -1;
       }
-      document.getElementById("lodges").scrollIntoView({behavior:"smooth", block:"start"});
+      document.getElementById("stay-map").scrollIntoView({behavior:"smooth", block:"start"});
     });
   }
 })();
