@@ -2,8 +2,8 @@
 function parseAmazonFormReceipt_(plainBody, rawEmail) {
   const rawHeaders = rawEmail.split(/\r?\n\r?\n/, 1)[0].replace(/\r?\n[ \t]+/g, " ");
   const auth = rawHeaders.match(/^Authentication-Results:\s*mx\.google\.com;(.*)$/im);
-  if (!auth || !/\bdkim=pass\s+header\.i=@experiencetheamazon\.com\b/i.test(auth[1]) ||
-      !/\bdmarc=pass\b[^;]*\bheader\.from=experiencetheamazon\.com\b/i.test(auth[1])) return null;
+  if (!auth || !/\bdkim=pass\s+header\.i=@experiencetheamazon\.com(?=\s|;|$)/i.test(auth[1]) ||
+      !/\bdmarc=pass\b[^;]*\bheader\.from=experiencetheamazon\.com(?=\s|;|$)/i.test(auth[1])) return null;
   const body = plainBody.replace(/\r\n?/g, "\n");
   const fields = /^First name: ([^\n]+)\nLast name: ([^\n]+)\nEmail: ([^\n]+)\nLanguage: (en|es)\nCountry: ([^\n]+)\nTravelers: ([^\n]*)\nPhone: ([^\n]*)\nStart date: (\d{4}-\d{2}-\d{2})\nEnd date: (\d{4}-\d{2}-\d{2})\n\n([\s\S]*?)\n\nConsent: inquiry response only(?:\n|$)/.exec(body);
   if (!fields) return null;
