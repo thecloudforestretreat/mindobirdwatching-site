@@ -14,7 +14,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
-  <link rel="stylesheet" href="/assets/css/recommendations-dashboard.css?v=20261216-2" />
+  <link rel="stylesheet" href="/assets/css/recommendations-dashboard.css?v=confirmed-stays-1" />
   <script>
     if (location.protocol.indexOf("http") === 0 &&
         location.hostname !== "admin.mindobirdwatching.com" &&
@@ -111,6 +111,19 @@
         <p class="lodgingPerformanceStatus" id="lodgingPerformanceStatus" role="status">Loading lodging activity and partner sheet…</p>
 
         <details class="lodgingPerformanceBreakdown">
+          <summary>Log a confirmed stay</summary>
+          <form class="lodgingPerformanceExportForm" id="confirmedStayForm" aria-describedby="confirmedStayHelp">
+            <label>Property<select name="partnerId" id="confirmedStayPartner" required></select></label>
+            <label>Booking confirmation date<input name="date" id="confirmedStayDate" type="date" required /></label>
+            <label>Booking reference<input name="reference" type="text" maxlength="80" required /></label>
+            <label>Guests (optional)<input name="guests" type="number" min="1" max="1000" step="1" inputmode="numeric" /></label>
+            <button type="submit" class="lodgingPerformanceButton">Save confirmed stay</button>
+          </form>
+          <p class="lodgingPerformanceNote" id="confirmedStayHelp">Use the confirmation date and the reservation code or a unique internal reference. The date determines the report month.</p>
+          <p class="lodgingPerformanceStatus" id="confirmedStayStatus" role="status"></p>
+        </details>
+
+        <details class="lodgingPerformanceBreakdown">
           <summary>View performance by property</summary>
           <div class="lodgingPerformanceControls">
             <label for="lodgingPerformanceSort">Sort by</label>
@@ -139,7 +152,7 @@
             </table>
           </div>
           <p class="lodgingPerformanceNote">Assisted inquiries are completed tour requests credited to a property profile. A dash means data is unavailable for that metric.</p>
-          <p class="lodgingPerformanceNote">For confirmed stays, log the booking date, Location ID, Mindo Bird Watching as the brand, booking reference and status in the <a href="https://docs.google.com/spreadsheets/d/1Zu4nJISRAHbI3DcPBWeiNOVug0PV9pCeDT49vH_KJ-8/edit?gid=810002#gid=810002" target="_blank" rel="noopener noreferrer">partner referral log</a>.</p>
+          <p class="lodgingPerformanceNote">Confirmed stays come from records marked Confirmed or Completed in the <a href="https://docs.google.com/spreadsheets/d/1Zu4nJISRAHbI3DcPBWeiNOVug0PV9pCeDT49vH_KJ-8/edit?gid=810002#gid=810002" target="_blank" rel="noopener noreferrer">partner referral log</a>.</p>
         </details>
 
         <details class="lodgingPerformanceExport">
@@ -234,6 +247,6 @@
   <div class="recommendationsToast" id="recommendationsToast" role="status" aria-live="polite"></div>
 
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
-  <script type="module" src="/assets/js/recommendations-dashboard.mjs?v=20261216-2"></script>
+  <script type="module" src="/assets/js/recommendations-dashboard.mjs?v=confirmed-stays-1"></script>
 </body>
 </html>

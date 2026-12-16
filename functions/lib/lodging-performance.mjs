@@ -37,10 +37,10 @@ async function readWebsiteActivity(db, period) {
   return new Map(results.map(row => [row.lodging_id, row]));
 }
 
-export async function lodgingSheetCall(env, body, send = fetch) {
+export async function lodgingSheetCall(env, body, send = fetch, endpoint = sheetEndpoint) {
   const token = String(env.N8N_CRM_ADMIN_TOKEN || '').trim();
   if (!token) throw new Error('lodging_sheet_not_configured');
-  const response = await send(sheetEndpoint, {
+  const response = await send(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-MBW-CRM-Key': token },
     body: JSON.stringify(body),
