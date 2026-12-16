@@ -1740,3 +1740,52 @@ a {
 @media (max-width: 580px) {
   #confirmedStayForm input[name="guests"] { max-width: none; }
 }
+
+.lodgingStayList {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 10px 0;
+  list-style: none;
+}
+
+.lodgingStayRow {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.2fr) minmax(165px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rec-line);
+  border-radius: 12px;
+}
+
+.lodgingStayProperty,
+.lodgingStayFacts {
+  display: grid;
+  gap: 3px;
+  color: var(--rec-muted);
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.lodgingStayProperty strong { color: var(--rec-ink); }
+.lodgingStayBadge { font-weight: 800; }
+
+.lodgingStayRowActions,
+.lodgingStayPages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lodgingStayPages { justify-content: space-between; font-size: 13px; }
+.lodgingStayPages[hidden],
+.lodgingStayDialog [hidden] { display: none; }
+
+.lodgingStayDialogNote { margin: 10px 16px; }
+.lodgingStayDialog .lodgingStayDanger { background: var(--rec-red); color: var(--rec-card); }
+
+@media (max-width: 580px) {
+  .lodgingStayRow { grid-template-columns: 1fr; gap: 7px; }
+}

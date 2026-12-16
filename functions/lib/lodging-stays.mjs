@@ -2,6 +2,7 @@ import { lodgingPartners } from '../../admin/assets/js/lodging-performance-model
 import { lodgingPeriod, lodgingSheetCall } from './lodging-performance.mjs';
 
 const endpoint = 'https://n8n.mindobirdwatching.com/webhook/mbw-confirmed-stays';
+const historyEndpoint = 'https://n8n.mindobirdwatching.com/webhook/mbw-lodging-stay-history';
 const leaseMs = 60000;
 
 export function stayInput(body, today = lodgingPeriod(null).end) {
@@ -24,7 +25,7 @@ export function stayInput(body, today = lodgingPeriod(null).end) {
   return { location_id: partner.locationId, date, reference, guests };
 }
 
-export async function saveConfirmedStay(env, stay, { now = Date.now(), send = fetch } = {}) {
+async function withStayLease(env, now, action) {
   const db = env.MBW_ATTRIBUTION_DB;
   if (!db) throw new Error('stay_lock_unavailable');
   const key = 'referral_log';
@@ -36,6 +37,17 @@ export async function saveConfirmedStay(env, stay, { now = Date.now(), send = fe
   if (!claim) return { state: 'busy' };
 
   try {
+    const result = await action();
+    await db.prepare('DELETE FROM lodging_stay_leases WHERE booking_key = ? AND lease_token = ?').bind(key, token).run().catch(() => {});
+    return result;
+  } catch {
+    // Leave the lease in place while an unconfirmed write settles.
+    throw new Error('stay_write_unconfirmed');
+  }
+}
+
+export async function saveConfirmedStay(env, stay, { now = Date.now(), send = fetch } = {}) {
+  return withStayLease(env, now, async () => {
     const payload = { ...stay, referral_id: 'MBW-STAY-' + crypto.randomUUID() };
     const result = await lodgingSheetCall(env, payload, send, endpoint);
     if (result.location_id !== stay.location_id || !['saved', 'existing', 'conflict'].includes(result.state)
@@ -43,10 +55,37 @@ export async function saveConfirmedStay(env, stay, { now = Date.now(), send = fe
         || (result.state === 'saved' && result.referral_id !== payload.referral_id)) {
       throw new Error('unverified_stay_write');
     }
-    await db.prepare('DELETE FROM lodging_stay_leases WHERE booking_key = ? AND lease_token = ?').bind(key, token).run().catch(() => {});
     return { state: result.state };
-  } catch {
-    // Let uncertain writes settle. A retry after the lease expires checks the sheet before appending.
-    throw new Error('stay_write_unconfirmed');
+  });
+}
+
+export async function listLodgingStays(env, filters, send = fetch) {
+  const result = await lodgingSheetCall(env, { action: 'list', ...filters }, send, historyEndpoint);
+  if (!Array.isArray(result.rows) || !Number.isSafeInteger(result.total) || result.total < result.rows.length) {
+    throw new Error('invalid_stay_list');
   }
+  const partnerIds = new Map(lodgingPartners.map(partner => [partner.locationId, partner.id]));
+  return {
+    total: result.total,
+    page: filters.page,
+    rows: result.rows.map(({ location_id, ...row }) => ({ ...row, partnerId: partnerIds.get(location_id) })),
+  };
+}
+
+export async function changeLodgingStay(env, change, { now = Date.now(), send = fetch } = {}) {
+  return withStayLease(env, now, async () => {
+    const result = await lodgingSheetCall(env, change, send, historyEndpoint);
+    if (result.referral_id !== change.referral_id
+        || !['saved', 'unchanged', 'stale', 'conflict', 'not_found', 'locked'].includes(result.state)) {
+      throw new Error('unverified_stay_change');
+    }
+    if (['saved', 'unchanged'].includes(result.state)) {
+      const expected = change.action === 'cancel'
+        ? result.status === 'Canceled'
+        : result.date === change.date && result.location_id === change.location_id
+          && result.reference === change.reference && result.guests === change.guests;
+      if (!expected) throw new Error('unverified_stay_change');
+    }
+    return { state: result.state };
+  });
 }
