@@ -129,8 +129,7 @@ function mountMap(root, getEntries, isHub) {
     marker.on('add', () => marker.getElement().setAttribute('aria-label', name));
     return marker.addTo(layer);
   }
-  const landmark = root.querySelector('[data-map-landmark]');
-  const figure = isHub ? landmark.content.querySelector('figure') : landmark;
+  const figure = root.querySelector('[data-map-landmark]');
   const signMarker = addMarker(mindoSign, labels.sign, signIcon, map, 650);
   let photoDialog;
   function showLandmark() {
@@ -280,7 +279,11 @@ function mountMap(root, getEntries, isHub) {
     show(entry) {
       selected = entry;
       map.closePopup();
-      map.setView(entry.pin.point, 17, { animate: false });
+      map.fitBounds([mindoSign, entry.pin.point], {
+        ...options,
+        paddingTopLeft: [48, 104],
+        paddingBottomRight: [36, 34],
+      });
       renderMarkers();
       activeMarker?.getElement()?.focus({ preventScroll: true });
       activeMarker?.openPopup();
