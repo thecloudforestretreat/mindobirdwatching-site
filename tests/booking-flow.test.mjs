@@ -202,3 +202,32 @@ test('Contact retains the form page and guest answer independently of consent',a
  assert.ok(accepted.writes.some(row=>row.values.includes('contact_intent_created')));
  assert.equal(accepted.forwarded.get('source_page'),'https://mindobirdwatching.com/contact/');
 });
+
+test('Meta browser Lead uses the acknowledged inquiry reference once and respects consent', () => {
+  const site = read('assets/js/site.js');
+  const start = site.indexOf('  var sentMetaLeadIds = new Set();');
+  const end = site.indexOf('  function getPageContext()', start);
+  const calls = [];
+  let listener;
+  let allowed = true;
+  vm.runInNewContext(site.slice(start,end), {
+    document: {addEventListener(name, callback) {
+      assert.equal(name,'mbw:tour-inquiry-completed');
+      listener = callback;
+    }},
+    analyticsAllowed: () => allowed,
+    metaPixelInitialized: true,
+    window: {fbq: (...args) => calls.push(args)}
+  });
+  for (const reference of [undefined,'ci_o_0123456789abcdef0123456789abcdef','ci_same_test_reference','ci_same_test_reference']) {
+    listener({detail:{reference}});
+  }
+  allowed = false;
+  listener({detail:{reference:'ci_other_test_reference'}});
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].slice(0,3),['trackSingle','1403765671468161','Lead']);
+  assert.equal(calls[0][4].eventID,'lead_ci_same_test_reference');
+  for (const path of ['book-tour/index.html','es/reservar-tour/index.html']) {
+    assert.match(read(path),/new CustomEvent\("mbw:tour-inquiry-completed", \{detail: \{reference: reference\}\}\)/);
+  }
+});
