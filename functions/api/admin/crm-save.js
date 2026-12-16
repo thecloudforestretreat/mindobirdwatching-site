@@ -48,6 +48,12 @@ export async function onRequestPost({request, env}) {
   if (raw.length > 131072) return reply(413, {ok:false,error:"save_payload_too_large"});
   let body;
   try { body = JSON.parse(raw); } catch { return reply(400, {ok:false,error:"invalid_json"}); }
+  return saveVerifiedInquiry(body, env);
+}
+
+// Internal callers must already have authenticated the staff request.
+export async function saveVerifiedInquiry(body, env) {
+  if (!enabled(env)) return reply(503, {ok:false,error:"save_guard_unavailable"});
   const {action, request_id: requestId, record, guest_row: guestRow, expected_updated_at: expectedUpdatedAt, expected_archived: expectedArchived} = body || {};
   if (!actions.has(action) || !uuid.test(requestId || "") || !record || !inquiryId.test(record.inquiry_id || "") ||
       (action !== "update_inquiry" && (!guestRow || !record.guest_id || guestRow.guest_id !== record.guest_id))) {
