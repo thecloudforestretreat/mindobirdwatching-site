@@ -1,4 +1,5 @@
 import { lodgingPartners, partnerPerformanceCsv, performanceColumns } from './lodging-performance-model.mjs';
+import { mountMonthlyLodging } from './lodging-monthly.mjs';
 import { mountStayHistory, stayFormData } from './lodging-stay-history.mjs';
 
 const endpoint = '/api/admin/lodging-performance';
@@ -77,7 +78,11 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   }
   stayPartner.add(new Option('Choose a property', '', true, true), 0);
 
-  const history = mountStayHistory({ partners, today: stayDate.max, onChange: () => refresh() });
+  const monthly = mountMonthlyLodging({ maxMonth: exportMonth.max, defaultMonth: exportMonth.value, download });
+  const history = mountStayHistory({ partners, today: stayDate.max, onChange: () => {
+    monthly.refresh();
+    refresh();
+  } });
 
   function render() {
     const rows = report?.rows || [];
@@ -227,6 +232,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
         ? 'This stay is already in the ' + monthName + ' report.'
         : 'Confirmed stay saved to the partner sheet for ' + monthName + '.';
       history.refresh();
+      monthly.refresh();
       await refresh();
     } catch {
       stayStatus.textContent = 'Could not confirm the save. Try the same reference again in one minute.';
