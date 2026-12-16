@@ -975,6 +975,7 @@
         return map[text] || text;
       }
       const reviewedSpanishLabels = Object.fromEntries(Object.entries(PRODUCT_LABELS_ES).filter(([preset,label]) => preset !== label));
+      const legacyProductDefaults = {...PRODUCT_DEFAULTS};
       communications.applyItineraryCatalog(PRODUCT_OPTIONS,PRODUCT_DEFAULTS,PRODUCT_PRICING_RULES,PRODUCT_LABELS_ES);
       Object.assign(PRODUCT_LABELS_ES,reviewedSpanishLabels);
       const communicationBrandSelect=communications.mountSelector(document.querySelector('.appGrid'),communicationBrandId,id=>{
@@ -1027,19 +1028,53 @@
         return code ? name.slice(code.length).replace(/^\s*[-–—]\s*/, '').trim() : name;
       }
 
+      const SERVICE_DESCRIPTIONS = {
+        TRANS01:['Private transportation from Quito to Mindo. We’ll coordinate the pickup time and location with you.','Transporte privado de Quito a Mindo. Coordinaremos con ustedes la hora y el lugar de recogida.'],
+        TRANS02:['Private transportation from Mindo to Quito. We’ll coordinate the pickup time and location with you.','Transporte privado de Mindo a Quito. Coordinaremos con ustedes la hora y el lugar de recogida.'],
+        TRANS03:['Private round-trip transportation between Quito and Mindo.','Transporte privado de ida y vuelta entre Quito y Mindo.'],
+        TRANS04:['Private airport pickup. We’ll coordinate the meeting point and time with you.','Recogida privada en el aeropuerto. Coordinaremos con ustedes la hora y el punto de encuentro.'],
+        TRANS05:['We’ll coordinate the route and pickup details with you.','Coordinaremos con ustedes la ruta y los detalles de recogida.'],
+        TRANS06:['Private same-day transportation from Quito to Mindo and back. We’ll coordinate pickup and return times with you.','Transporte privado de Quito a Mindo y regreso el mismo día. Coordinaremos con ustedes los horarios de recogida y regreso.'],
+        MBW002:['Guided birdwatching in the Mindo cloud forest.','Avistamiento guiado de aves en el bosque nublado de Mindo.'],
+        MBW013:['Cross the forest by cable car and hike to waterfalls near Mindo.','Crucen el bosque en tarabita y caminen hacia las cascadas cerca de Mindo.'],
+        MBW005:['Guided birdwatching at dawn to look for the Andean Cock-of-the-Rock, followed by a cloud forest walk.','Avistamiento guiado del Gallo de la Peña al amanecer, seguido de una caminata por el bosque nublado.'],
+        MBW006:['Guided birdwatching at dawn, followed by an extended forest walk in search of five toucan species.','Avistamiento guiado al amanecer, seguido de una caminata más extensa por el bosque en busca de cinco especies de tucanes.'],
+        MBW007:['A private half-day outing tailored to your birding or nature interests.','Salida privada de medio día adaptada a sus intereses de avistamiento de aves o naturaleza.'],
+        MBW008:['A private full-day outing tailored to your interests and pace.','Salida privada de día completo adaptada a sus intereses y ritmo.'],
+        MBW010:['A guided birdwatching outing for one guest, planned around your interests and pace.','Salida guiada de avistamiento de aves para una persona, según sus intereses y ritmo.'],
+        MBW017:['Extend an eligible half-day tour. We’ll confirm the additional time and itinerary with you.','Amplíen un tour de medio día que admita extensión. Confirmaremos con ustedes el horario adicional y el itinerario.'],
+        ACT015:['Forest paintball with standard equipment included.','Paintball en el bosque con equipo estándar incluido.'],
+        ACT020:['Ride a suspended bicycle above the forest.','Recorran el bosque desde las alturas en una bicicleta suspendida.'],
+        ACCOM01:['We can help arrange your accommodation and confirm the details before booking.','Podemos ayudarles a coordinar el alojamiento y confirmar los detalles antes de reservar.']
+      };
+      const INTERNAL_GUEST_TEXT = /\b(?:placeholder (?:selling )?(?:price|rate)|provider costs?|standard costs?|internal (?:notes?|costs?|rates?|only)|(?:guide|driver) (?:cost|payout)|staff (?:only|may increase)|stripe_tours|merged from accounting|final charge must match|precio (?:de venta )?provisional|tarifa provisional|cost[oe]s? (?:intern[oa]s?|est[aá]ndar|(?:real )?del proveedor)|notas? internas?|cobro final debe coincidir)\b/i;
+      function guestText(value){
+        return String(value || '').split(/(\n| · )/).map(part => INTERNAL_GUEST_TEXT.test(part) ? '' : part).join('')
+          .replace(/^(?:\s|·)+|(?:\s|·)+$/g,'').replace(/ · (?: · )+/g,' · ');
+      }
+      function serviceDescription(item,value,language){
+        const code = productCodeFromPreset(item.productPreset);
+        const catalog = communications.byCode(code);
+        const references = ['en','es'].flatMap(lang => {
+          const description = catalog?.description?.[lang];
+          return description ? [description,description + (catalog.priceNote?.[lang] ? ' ' + catalog.priceNote[lang] : '')] : [];
+        });
+        const description = catalog?.description?.[language] || SERVICE_DESCRIPTIONS[code]?.[language === 'es' ? 1 : 0];
+        const legacy = legacyProductDefaults[item.productPreset]?.note;
+        return value.split(' · ').map(part => {
+          if(description && (references.includes(part) || part === legacy || INTERNAL_GUEST_TEXT.test(part))) return description;
+          if(code === 'ACCOM01' && (!part.trim() || SERVICE_DESCRIPTIONS.ACCOM01.includes(part))) return description;
+          return translateKnownText(guestText(part),language);
+        }).filter(Boolean).join(' · ');
+      }
+
       function itemText(item,key,language='en'){
         if(!item) return '';
         const spanishKey = key + 'Es';
         const value = String(language === 'es' ? (item[spanishKey] || item[key] || '') : (item[key] || item[spanishKey] || ''));
         if(language === 'es' && /^(pickupLocation|dropoffLocation)$/.test(key) && /^pending$/i.test(value.trim())) return 'Por confirmar';
-        if(key !== 'note') return value;
-        const internalLodgingNote = /placeholder|provider\s+cost|standard\s+cost|internal\s+cost|(?:precio|tarifa)\s+(?:de venta\s+)?provisional|cost[oe]s?\s+(?:intern[oa]s?|est[aá]ndar|(?:real\s+)?del proveedor)/i;
-        if(isLodgingItem(item) && (!value.trim() || internalLodgingNote.test(value))){
-          return language === 'es'
-            ? 'Podemos ayudarles a coordinar el alojamiento y confirmar los detalles antes de reservar.'
-            : 'We can help arrange your accommodation and confirm the details before booking.';
-        }
-        const note = translateKnownText(value,language);
+        if(key !== 'note') return guestText(value);
+        const note = serviceDescription(item,value,language);
         if(language !== 'es') return note;
         return note.split(' · ').map(part => {
           if(part === 'Primary tour') return 'Tour principal';
@@ -1228,6 +1263,7 @@
       function normalizeDurationChoice(value,type=''){
         const text = String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
         if(text === 'extended half day' || text === 'medio dia extendido') return 'Extended Half Day';
+        if(text === 'add-on' || text === 'servicio adicional') return 'Add-on';
         if(text === 'custom' || text === 'a convenir') return 'Custom';
         if(text === '2 hours' || text === '2 horas') return '2 Hours';
         if(text === '3 hours' || text === '3 horas' || text.includes('3 hour')) return '3 Hours';
@@ -1374,6 +1410,7 @@
         }
         const rule = pricingRuleFor(item);
         if(rule){
+          if(rule.quoteOnly && item.agreedServiceRate !== true && Number(item.unitPrice) === rule.price) item.unitPrice = '';
           item.catalogUnitPrice = rule.price;
           item.pricingModel = rule.model;
           item.minimumGuests = rule.minGuests;
@@ -1428,13 +1465,14 @@
               item.startMinute = startParts.minute;
               item.startMeridiem = startParts.meridiem;
             }
-            item.unitPrice = rule.soloPrice && Number($('guestCount').value)===1 ? rule.soloPrice : rule.price;
+            item.unitPrice = rule.quoteOnly ? '' : rule.soloPrice && Number($('guestCount').value)===1 ? rule.soloPrice : rule.price;
             item.agreedLodgingRate = false;
+            item.agreedServiceRate = false;
             item.catalogUnitPrice = rule.price;
             item.pricingModel = rule.model;
             item.minimumGuests = rule.minGuests;
             item.quantity = billingQuantityFor(rule);
-            item.note = translateKnownText(defaults.note,$('language').value);
+            item.note = defaults.note || '';
             item.noteEs = '';
           }
           renderEditors();
@@ -1457,6 +1495,7 @@
         item[targetField] = field === 'unitPrice' && value.trim() === '' ? '' : ['quantity','unitPrice'].includes(field) ? Number(value || 0) : value;
         if(field === 'unitPrice'){
           if(isLodgingItem(item)) item.agreedLodgingRate = item.unitPrice !== '';
+          if(pricingRuleFor(item)?.quoteOnly) item.agreedServiceRate = item.unitPrice !== '';
           const card = document.querySelector(`.itemEditor[data-id="${CSS.escape(id)}"]`);
           const current = card && card.querySelector('[data-catalog-meta]');
           if(current) current.outerHTML = catalogMetaMarkup(item);
@@ -1520,7 +1559,7 @@
               </div>
               <div class="field">
                 <label>Duration</label>
-                <select data-field="duration">${['2 Hours','3 Hours','Half Day','Extended Half Day','Full Day','Flexible','Evening','Custom'].map(duration=>`<option value="${duration}" ${item.duration===duration?'selected':''}>${escapeHtml(translateKnownText(duration,lang))}</option>`).join('')}</select>
+                <select data-field="duration">${['2 Hours','3 Hours','Half Day','Extended Half Day','Full Day','Flexible','Evening','Add-on','Custom'].map(duration=>`<option value="${duration}" ${item.duration===duration?'selected':''}>${escapeHtml(translateKnownText(duration,lang))}</option>`).join('')}</select>
               </div>
             </div>
             <div class="field">
@@ -1567,10 +1606,10 @@
           guestCount:Number($('guestCount').value || 1),
           whatsappNumber:$('whatsappNumber').value.trim(),
           replyWhatsappNumber:getItineraryWhatsAppNumber(),
-          openingText:$('openingText').value.trim(),
-          pricingNote:$('pricingNote').value.trim(),
+          openingText:guestText($('openingText').value),
+          pricingNote:guestText($('pricingNote').value),
           adjustmentReason:$('adjustmentReason').value.trim(),
-          closingText:$('closingText').value.trim(),
+          closingText:guestText($('closingText').value),
           discount:Number($('discount').value || 0),
           depositReceivedAmount:selectedStage === 'deposit_received' ? Math.max(0,Number($('depositReceivedAmount').value || 0)) : 0,
           depositReceivedDate:selectedStage === 'deposit_received' ? $('depositReceivedDate').value : '',
@@ -2094,6 +2133,7 @@
             referenceUrlEs:String(raw.referenceUrlEs || ''),
             quantity:hasQuantity ? Number(raw.quantity) : (rule?.model === 'per_person' ? Math.max(1,Number(draft.guestCount || 1)) : 1),
             agreedLodgingRate:raw.agreedLodgingRate === true,
+            agreedServiceRate:raw.agreedServiceRate === true,
             unitPrice:hasUnitPrice ? Number(raw.unitPrice) : ''
           });
         });
@@ -2184,7 +2224,7 @@
             date:item.date, tour:productDisplayName(item,'en') || item.name || serviceTypeLabel(item.type,'en'),
             description:productDisplayName(item,'en') || item.name || serviceTypeLabel(item.type,'en'),
             guests:Number(item.quantity || 0), quantity:Number(item.quantity || 0), vehicle_count:isVehicleItem(item)?Number(item.quantity||1):"",
-            price:Number(item.unitPrice || 0), unit_price:Number(item.unitPrice || 0), note:isLodgingItem(item) ? itemText(item,'note',data.language) : (item.note || ''),
+            price:Number(item.unitPrice || 0), unit_price:Number(item.unitPrice || 0), note:itemText(item,'note',data.language),
             start_time:item.startTime || '', duration:item.duration || '', product_selected:item.productPreset || ''
           }))),
           sourceFingerprint:JSON.stringify({version:sourceVersion,items:invoiceItems,adjustment:sum.adjustment,total:sum.total})
