@@ -1,5 +1,6 @@
-import { distanceFromSign, lodgingPins, mindoSign } from './recommendation-map-pins.mjs';
+import { distanceFromSign, lodgingPins, mindoSign } from './recommendation-map-pins.mjs?v=2';
 
+const radiusMeters = 4000;
 const spanish = document.documentElement.lang.startsWith('es');
 const locale = spanish ? 'es-EC' : 'en';
 const labels = spanish ? {
@@ -10,9 +11,12 @@ const labels = spanish ? {
   approximate: 'ubicación aproximada',
   zoomIn: 'Acercar',
   zoomOut: 'Alejar',
-  pan: 'Mover el mapa',
   unavailable: 'El mapa no está disponible en este momento.',
-  mapped: (count, total) => `${count} de ${total} alojamientos en el mapa`,
+  mapped: (count, total) => `${count} en esta vista · ${total} en la lista`,
+  cluster: count => `${count} alojamientos en esta zona`,
+  show: name => `Ver ${name} en el mapa`,
+  showShort: 'Ver en el mapa',
+  walk: (minutes, distance) => `Unos ${minutes} min a pie · ${distance}`,
 } : {
   sign: 'MINDO sign · Central Park',
   distance: 'straight-line from the MINDO sign',
@@ -21,14 +25,18 @@ const labels = spanish ? {
   approximate: 'approximate location',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
-  pan: 'Drag the map',
   unavailable: 'The map is currently unavailable.',
-  mapped: (count, total) => `${count} of ${total} stays on the map`,
+  mapped: (count, total) => `${count} in this view · ${total} in the list`,
+  cluster: count => `${count} stays in this area`,
+  show: name => `Show ${name} on map`,
+  showShort: 'Show on map',
+  walk: (minutes, distance) => `About ${minutes} min on foot · ${distance}`,
 };
 
 const metersFormat = new Intl.NumberFormat(locale, { style: 'unit', unit: 'meter' });
+const kilometerNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const kilometersFormat = new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilometer', maximumFractionDigits: 1 });
-const formatDistance = (meters) => meters < 1000
+const formatDistance = meters => meters < 1000
   ? metersFormat.format(Math.round(meters / 10) * 10)
   : kilometersFormat.format(meters / 1000);
 
@@ -59,128 +67,260 @@ function popup(entry) {
   return box;
 }
 
+function clusterEntries(map, entries, selected) {
+  const groups = [];
+  for (const entry of entries) {
+    const point = map.project(entry.pin.point);
+    const nearby = entry === selected ? null : groups.find(group =>
+      group.entries[0] !== selected && group.point.distanceTo(point) < 36);
+    if (nearby) nearby.entries.push(entry);
+    else groups.push({ point, entries: [entry] });
+  }
+  return groups.map(group => group.entries);
+}
+
 function mountMap(root, getEntries, isHub) {
   const canvas = root.querySelector('[data-map-canvas]');
   const status = root.querySelector('[data-map-status]');
   const reset = root.querySelector('[data-map-reset]');
-  const entries = getEntries().filter(entry => entry.pin);
+  const fitAll = root.querySelector('[data-map-fit-all]');
+  const pan = root.querySelector('[data-map-pan]');
   const leaflet = window.L;
-  if (!leaflet || (!isHub && !entries.length)) {
-    status.textContent = labels.unavailable;
-    return () => {};
-  }
+  const detail = isHub ? null : getEntries()[0];
+  let selected = null;
+  let activeMarker = null;
+  const touchPan = window.matchMedia('(any-pointer: coarse)').matches;
 
   const map = leaflet.map(canvas, {
     scrollWheelZoom: false,
-    dragging: !leaflet.Browser.touch,
+    dragging: !touchPan,
     zoomControl: false,
-  });
+    zoomAnimation: false,
+    zoomSnap: 0.5,
+  }).setView(mindoSign, 13);
   leaflet.control.zoom({ zoomInTitle: labels.zoomIn, zoomOutTitle: labels.zoomOut }).addTo(map);
-  if (leaflet.Browser.touch) {
-    const pan = document.createElement('button');
-    pan.type = 'button';
-    pan.className = 'btn secondary recMapPan';
-    pan.textContent = labels.pan;
-    pan.setAttribute('aria-pressed', 'false');
+
+  if (touchPan) {
+    pan.hidden = false;
     pan.addEventListener('click', () => {
-      const enabled = map.dragging.enabled();
-      if (enabled) map.dragging.disable();
-      else map.dragging.enable();
-      pan.setAttribute('aria-pressed', String(!enabled));
+      const enabling = !map.dragging.enabled();
+      if (enabling) map.dragging.enable();
+      else map.dragging.disable();
+      pan.setAttribute('aria-pressed', String(enabling));
     });
-    reset.after(pan);
   }
+
+  const signIcon = leaflet.divIcon({ className: 'recMapSignPin', html: 'M', iconSize: [34, 34], iconAnchor: [17, 39] });
+  const lodgingIcon = leaflet.divIcon({ className: 'recMapStayPin', iconSize: [26, 26], iconAnchor: [13, 13] });
+  const selectedIcon = leaflet.divIcon({ className: 'recMapStayPin recMapStayPin--selected', iconSize: [30, 30], iconAnchor: [15, 15] });
+  function addMarker(point, name, icon, layer, zIndexOffset = 0) {
+    const marker = leaflet.marker(point, { icon, title: name, zIndexOffset });
+    marker.on('add', () => marker.getElement().setAttribute('aria-label', name));
+    return marker.addTo(layer);
+  }
+  addMarker(mindoSign, labels.sign, signIcon, map, 650).bindPopup(labels.sign);
+
+  const ring = isHub ? leaflet.circle(mindoSign, {
+    radius: radiusMeters, className: 'recMapRing', weight: 2, fillOpacity: 0.07, interactive: false,
+  }).addTo(map) : null;
+  const path = detail?.pin.walk?.route;
+  if (path) leaflet.polyline(path, { className: 'recMapRoute', weight: 4, interactive: false }).addTo(map);
+
+  const markers = leaflet.layerGroup().addTo(map);
+  const options = { padding: [20, 20], maxZoom: 16, animate: false };
+  const mapped = () => getEntries().filter(entry => entry.pin);
+  const resetView = () => {
+    selected = null;
+    map.closePopup();
+    const bounds = isHub ? ring.getBounds() : [mindoSign, detail.pin.point, ...(path || [])];
+    map.fitBounds(bounds, isHub ? options : {
+      ...options,
+      paddingTopLeft: [58, 34],
+      paddingBottomRight: [24, 24],
+    });
+  };
+  const updateStatus = () => {
+    if (!isHub) return;
+    const count = mapped().filter(entry => map.getBounds().contains(entry.pin.point)).length;
+    status.textContent = labels.mapped(count, getEntries().length);
+  };
+
+  function renderMarkers() {
+    markers.clearLayers();
+    activeMarker = null;
+    for (const group of clusterEntries(map, mapped(), selected)) {
+      const [entry] = group;
+      if (group.length === 1) {
+        const name = entry.pin.approximate ? `${entry.pin.landmark} (${labels.approximate})` : entry.name;
+        const active = entry === selected;
+        const marker = addMarker(entry.pin.point, name, active ? selectedIcon : lodgingIcon, markers, active ? 500 : 0);
+        marker.bindPopup(popup(entry));
+        if (active) activeMarker = marker;
+        continue;
+      }
+      const bounds = leaflet.latLngBounds(group.map(stay => stay.pin.point));
+      const name = labels.cluster(group.length);
+      const icon = leaflet.divIcon({
+        className: 'recMapCluster', html: String(group.length), iconSize: [34, 34], iconAnchor: [17, 17],
+      });
+      const marker = addMarker(bounds.getCenter(), name, icon, markers, 450);
+      const openCluster = () => {
+        if (map.getZoom() < map.getMaxZoom()) {
+          const zoom = Math.max(map.getZoom() + 1, map.getBoundsZoom(bounds, false, leaflet.point(72, 72)));
+          map.setView(bounds.getCenter(), Math.min(zoom, map.getMaxZoom()), { animate: false });
+          canvas.focus({ preventScroll: true });
+        } else {
+          const content = document.createElement('div');
+          for (const stay of group) content.append(popup(stay));
+          leaflet.popup().setLatLng(bounds.getCenter()).setContent(content).openOn(map);
+        }
+      };
+      marker.on('click', openCluster);
+      marker.on('keydown', ({ originalEvent }) => {
+        if (originalEvent.key === 'Enter' || originalEvent.key === ' ') {
+          originalEvent.preventDefault();
+          openCluster();
+        }
+      });
+    }
+  }
+
+  const refresh = () => {
+    resetView();
+    renderMarkers();
+    updateStatus();
+    if (fitAll) fitAll.disabled = mapped().length === 0;
+  };
+  reset.hidden = false;
+  reset.addEventListener('click', refresh);
+  if (fitAll) {
+    fitAll.hidden = false;
+    fitAll.addEventListener('click', () => {
+      selected = null;
+      map.closePopup();
+      map.fitBounds([mindoSign, ...mapped().map(entry => entry.pin.point)], options);
+      renderMarkers();
+    });
+  }
+  map.on('zoomend', renderMarkers);
+  map.on('moveend', updateStatus);
+  refresh();
   leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom: 19,
     referrerPolicy: 'strict-origin-when-cross-origin',
   }).addTo(map);
 
-  const signIcon = leaflet.divIcon({ className: 'recMapSignPin', html: 'M', iconSize: [34, 34], iconAnchor: [17, 17] });
-  const lodgingIcon = leaflet.divIcon({ className: 'recMapStayPin', iconSize: [26, 26], iconAnchor: [13, 13] });
-  function addMarker(point, name, icon, layer, content, zIndexOffset = 0) {
-    const marker = leaflet.marker(point, { icon, title: name, zIndexOffset });
-    marker.on('add', () => marker.getElement().setAttribute('aria-label', name));
-    marker.bindPopup(content).addTo(layer);
-  }
-  addMarker(mindoSign, labels.sign, signIcon, map, labels.sign, 400);
-
-  const markers = leaflet.layerGroup().addTo(map);
-  const resetView = () => {
-    const points = [mindoSign, ...getEntries().filter(entry => entry.pin).map(entry => entry.pin.point)];
-    map.fitBounds(points, { padding: [42, 42], maxZoom: 16, animate: false });
+  return {
+    refresh,
+    show(entry) {
+      selected = entry;
+      map.closePopup();
+      map.setView(entry.pin.point, 17, { animate: false });
+      renderMarkers();
+      activeMarker?.getElement()?.focus({ preventScroll: true });
+      activeMarker?.openPopup();
+    },
   };
-  const update = () => {
-    markers.clearLayers();
-    const visible = getEntries();
-    const mapped = visible.filter(entry => entry.pin);
-    for (const entry of mapped) {
-      const name = entry.pin.approximate ? `${entry.pin.landmark} (${labels.approximate})` : entry.name;
-      addMarker(entry.pin.point, name, lodgingIcon, markers, popup(entry));
-    }
-    if (!isHub) {
-      leaflet.polyline([mindoSign, mapped[0].pin.point], {
-        color: '#0d5925', dashArray: '5 8', weight: 3, interactive: false,
-      }).addTo(markers);
-    }
-    status.textContent = isHub ? labels.mapped(mapped.length, visible.length) : '';
-    resetView();
-  };
-  reset.hidden = false;
-  reset.addEventListener('click', resetView);
-  update();
-  return update;
 }
 
 function init(root) {
   const isHub = root.dataset.recommendationMap === 'hub';
-  const sort = root.querySelector('[data-map-sort]');
-  const cards = isHub ? [...document.querySelectorAll('#lodges [data-stay-card]')] : [];
-  const cardEntries = cards.map(card => {
-    const name = card.querySelector('.recTitle')?.textContent.trim() || card.id;
-    const url = card.querySelector('.recBtns a[href]')?.getAttribute('href');
-    const entry = lodgingEntry(card.id, name, url);
-    const distance = document.createElement('p');
-    distance.className = 'recMapCardDistance';
-    distance.textContent = distanceLabel(entry);
-    card.querySelector('.recTitleRow')?.after(distance);
-    return { ...entry, card };
-  });
-  const detail = isHub ? null : lodgingEntry(root.dataset.recommendationMap, root.dataset.mapName);
-  const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : [detail];
+  const canvas = root.querySelector('[data-map-canvas]');
   const status = root.querySelector('[data-map-status]');
-  const detailDistance = root.querySelector('[data-map-distance]');
-  if (detailDistance && detail.pin) {
-    detailDistance.textContent = distanceLabel(detail);
-    const directions = new URL('https://www.google.com/maps/dir/');
-    directions.search = new URLSearchParams({ api: '1', origin: mindoSign.join(','), destination: detail.pin.point.join(',') });
-    const link = root.querySelector('[data-map-directions]');
-    link.href = directions.href;
-    link.hidden = false;
+  const detail = isHub ? null : lodgingEntry(root.dataset.recommendationMap, root.dataset.mapName);
+  let cardEntries = [];
+  let map;
+  let viewport;
+
+  if (detail?.pin.walk) {
+    const { minutes, meters } = detail.pin.walk;
+    const distance = meters.map(value => kilometerNumber.format(value / 1000)).join('–') + '\u00a0km';
+    root.querySelector('[data-map-walk]').textContent = labels.walk(minutes.join('–'), distance);
   }
-  if (sort && cards.length) {
-    sort.disabled = false;
-    sort.addEventListener('change', () => {
-      const ordered = [...cardEntries];
-      if (sort.value === 'distance') ordered.sort((a, b) => (a.distance > b.distance) - (a.distance < b.distance));
-      cards[0].parentElement.append(...ordered.map(entry => entry.card));
-    });
+
+  const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : [detail];
+  const mapAvailable = Boolean(window.L && (isHub || detail?.pin));
+  function showMap() {
+    viewport?.disconnect();
+    map ??= mountMap(root, entries, isHub);
+    return map;
   }
-  let refresh = () => {
-    if (isHub) status.textContent = labels.mapped(entries().filter(entry => entry.pin).length, entries().length);
-  };
-  refresh();
-  const observer = new MutationObserver(() => refresh());
-  for (const card of cards) observer.observe(card, { attributes: true, attributeFilter: ['hidden'] });
-  const showMap = () => { refresh = mountMap(root, entries, isHub); };
-  if ('IntersectionObserver' in window) {
-    const viewport = new IntersectionObserver(items => {
-      if (items.some(item => item.isIntersecting)) {
-        viewport.disconnect();
-        showMap();
+
+  if (isHub) {
+    const sort = root.querySelector('[data-map-sort]');
+    const radius = root.querySelector('[data-map-radius]');
+    const empty = document.querySelector('[data-map-empty]');
+    const filters = [...document.querySelectorAll('[data-stay-filter]')];
+    let type = 'all';
+    cardEntries = [...document.querySelectorAll('#lodges [data-stay-card]')].map(card => {
+      const name = card.querySelector('.recTitle')?.textContent.trim() || card.id;
+      const url = card.querySelector('.recBtns a[href]')?.getAttribute('href');
+      const entry = { ...lodgingEntry(card.id, name, url), card };
+      const meta = document.createElement('div');
+      meta.className = 'recMapCardMeta';
+      const distance = document.createElement('p');
+      distance.className = 'recMapCardDistance';
+      distance.textContent = distanceLabel(entry);
+      meta.append(distance);
+      if (mapAvailable && entry.pin) {
+        const show = document.createElement('button');
+        show.type = 'button';
+        show.className = 'recMapCardLink';
+        show.textContent = labels.showShort;
+        show.setAttribute('aria-label', labels.show(name));
+        show.addEventListener('click', () => {
+          root.closest('section').scrollIntoView({ block: 'start' });
+          showMap().show(entry);
+        });
+        meta.append(show);
       }
+      card.querySelector('.recTitleRow')?.after(meta);
+      return entry;
+    });
+
+    const filterCards = () => {
+      for (const { card, distance } of cardEntries) {
+        const matchesType = type === 'all' || card.dataset.stayTypes.split(' ').includes(type);
+        card.hidden = !matchesType || (radius.checked && distance > radiusMeters);
+      }
+      empty.hidden = entries().length > 0;
+      map?.refresh();
+    };
+    radius.disabled = false;
+    radius.addEventListener('change', filterCards);
+    for (const filter of filters) {
+      filter.addEventListener('click', event => {
+        event.preventDefault();
+        type = filter.dataset.stayFilter;
+        for (const link of filters) link.setAttribute('aria-pressed', String(link === filter));
+        filterCards();
+        root.closest('section').scrollIntoView({ block: 'start' });
+      });
+    }
+
+    const grid = cardEntries[0]?.card.parentElement;
+    if (grid) {
+      sort.disabled = false;
+      sort.addEventListener('change', () => {
+        const ordered = [...cardEntries];
+        if (sort.value === 'distance') ordered.sort((a, b) => (a.distance > b.distance) - (a.distance < b.distance));
+        grid.append(...ordered.map(entry => entry.card));
+      });
+    }
+    filterCards();
+  }
+
+  if (!mapAvailable) {
+    canvas.hidden = true;
+    status.textContent = labels.unavailable;
+    return;
+  }
+  if ('IntersectionObserver' in window) {
+    viewport = new IntersectionObserver(items => {
+      if (items.some(item => item.isIntersecting)) showMap();
     }, { rootMargin: '180px' });
-    viewport.observe(root.querySelector('[data-map-canvas]'));
+    viewport.observe(canvas);
   } else {
     showMap();
   }

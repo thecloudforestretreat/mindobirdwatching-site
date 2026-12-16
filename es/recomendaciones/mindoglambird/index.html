@@ -35,9 +35,9 @@
 <link href="/assets/css/pages/recommendations.css?v=20260723-5" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendation-detail.css?v=20261008-2" rel="stylesheet"/>
 <link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
-<link href="/assets/css/pages/recommendation-maps.css?v=1" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=2" rel="stylesheet"/>
 <script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-<script type="module" src="/assets/js/recommendation-maps.mjs?v=1"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=2"></script>
 <script defer="" src="/assets/js/head.js"></script>
 <script defer="" src="/assets/js/site-config.js"></script>
 
@@ -221,20 +221,26 @@
 <section class="section" id="stay-map" aria-labelledby="stay-map-heading">
   <div class="sectionHead"><h2 id="stay-map-heading">Dónde está Mindo Glambird</h2></div>
   <div class="recMapPanel" data-recommendation-map="mindo-glambird" data-map-name="Mindo Glambird">
-    <div class="recMapFrame">
-      <div class="recMapCanvas" role="region" aria-label="Dónde está Mindo Glambird" data-map-canvas></div>
-      <p class="recMapStatus" data-map-status role="status"></p>
-      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">Ver las letras de Mindo en Google Maps</a></p></noscript>
-    </div>
     <div class="recMapCopy">
-      <p>Compara la ubicación del alojamiento con las letras del Parque Central de Mindo.</p>
-    <p class="recMapCardDistance" data-map-distance></p>
-    <a class="btn secondary" data-map-directions href="https://www.google.com/maps/dir/?api=1&amp;destination=Mindo%20Glambird" hidden>Cómo llegar desde las letras</a>
-      <button class="btn secondary" type="button" data-map-reset hidden>Volver a ver los dos puntos</button>
-      <figure>
+      <p>Tiempo estimado a pie hasta las letras del Parque Central</p>
+      <p class="recMapWalk" data-map-walk></p>
+      <p class="recMapAccess">Pregunta en recepción cuál es la mejor salida para ir a pie.</p>
+      <a class="btn primary" href="https://www.google.com/maps/dir/?api=1&amp;origin=-0.0564683%2C-78.7721405&amp;destination=-0.052606467476981666%2C-78.77468471581238&amp;travelmode=walking" data-analytics-event="primary_cta_click" data-analytics-label="Mindo Glambird walking directions" data-analytics-location="recommendation_map">Cómo llegar a pie a las letras de Mindo</a>
+      <figure class="recMapLandmark">
         <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Letras multicolores que forman la palabra MINDO"/>
         <figcaption>Letras de Mindo · Parque Central</figcaption>
       </figure>
+    </div>
+    <div class="recMapFrame">
+      <div class="recMapActions">
+        <button class="btn secondary" type="button" data-map-reset hidden>Centrar en la ruta</button>
+        <button class="btn secondary recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Activar arrastre</button>
+      </div>
+      <div class="recMapCanvas" role="region" aria-label="Mapa de Mindo Glambird y las letras de Mindo" data-map-canvas></div>
+      <div class="recMapKey">
+        <span class="recMapLegend recMapLegend--walk">Una ruta a pie según el mapa</span>
+        <p class="recMapStatus" data-map-status role="status"></p>
+      </div>
     </div>
   </div>
 </section>

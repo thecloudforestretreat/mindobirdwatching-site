@@ -31,9 +31,9 @@
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20261008-7" rel="stylesheet"/>
 <link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
-<link href="/assets/css/pages/recommendation-maps.css?v=1" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=2" rel="stylesheet"/>
 <script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-<script type="module" src="/assets/js/recommendation-maps.mjs?v=1"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=2"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">{
@@ -218,27 +218,38 @@
 <section class="recSection" id="stay-map" aria-labelledby="stay-map-heading">
   <div class="recSectionHead"><h2 id="stay-map-heading">Mapa de alojamientos recomendados</h2></div>
   <div class="recMapPanel" data-recommendation-map="hub">
-    <div class="recMapFrame">
-      <div class="recMapCanvas" role="region" aria-label="Mapa de alojamientos recomendados" data-map-canvas></div>
-      <p class="recMapStatus" data-map-status role="status"></p>
-      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">Ver las letras de Mindo en Google Maps</a></p></noscript>
-    </div>
     <div class="recMapCopy">
-      <p>Compara la distancia en línea recta desde las letras del Parque Central de Mindo. Selecciona un punto para ver el alojamiento.</p>
-    <label for="stay-map-sort">Ordenar alojamientos</label>
-    <select id="stay-map-sort" data-map-sort disabled>
-      <option value="featured">Orden de la guía</option>
-      <option value="distance">Más cerca de las letras de Mindo</option>
-    </select>
-      <button class="btn secondary" type="button" data-map-reset hidden>Centrar el mapa</button>
-      <figure>
+      <div class="recMapFilters">
+        <div>
+          <label for="stay-map-sort">Ordenar alojamientos</label>
+          <select id="stay-map-sort" data-map-sort disabled>
+            <option value="featured">Orden de la guía</option>
+            <option value="distance">Más cerca de las letras de Mindo</option>
+          </select>
+        </div>
+        <label class="recMapRadius"><input type="checkbox" data-map-radius disabled/> Solo a 4 km o menos</label>
+      </div>
+      <figure class="recMapLandmark">
         <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Letras multicolores que forman la palabra MINDO"/>
         <figcaption>Letras de Mindo · Parque Central</figcaption>
       </figure>
     </div>
+    <div class="recMapFrame">
+      <div class="recMapActions">
+        <button class="btn secondary" type="button" data-map-reset hidden>Vista de 4 km</button>
+        <button class="btn secondary" type="button" data-map-fit-all hidden>Ver alojamientos</button>
+        <button class="btn secondary recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Activar arrastre</button>
+      </div>
+      <div class="recMapCanvas" role="region" aria-label="Mapa de alojamientos recomendados" data-map-canvas></div>
+      <div class="recMapKey">
+        <span class="recMapLegend">Radio de 4 km en línea recta</span>
+        <p class="recMapStatus" data-map-status role="status"></p>
+      </div>
+      <noscript><p><a href="https://www.google.com/maps/search/?api=1&amp;query=-0.052606467476981666%2C-78.77468471581238">Ver las letras de Mindo en Google Maps</a></p></noscript>
+    </div>
   </div>
 </section>
-<section class="recSection" id="lodges"><div class="recSectionHead"><h2>Alojamientos recomendados</h2><p class="recHint">Compara doce estadías por estilo, facilidad para salidas tempranas, acceso al bosque nublado y logística en Mindo. Los símbolos de precio son una guía relativa, no tarifas publicadas.</p></div><div class="recGrid2 recGrid3Featured"><article id="terrabambu" aria-label="TerraBambú" class="recCard" data-stay-card data-stay-types="lodge hotel">
+<section class="recSection" id="lodges"><div class="recSectionHead"><h2>Alojamientos recomendados</h2><p class="recHint">Compara doce estadías por estilo, facilidad para salidas tempranas, acceso al bosque nublado y logística en Mindo. Los símbolos de precio son una guía relativa, no tarifas publicadas.</p></div><p class="recMapEmpty" data-map-empty hidden>No hay alojamientos con estos filtros. Prueba otro tipo de alojamiento o amplía la búsqueda.</p><div class="recGrid2 recGrid3Featured"><article id="terrabambu" aria-label="TerraBambú" class="recCard" data-stay-card data-stay-types="lodge hotel">
 <div aria-label="Carrusel de TerraBambú" class="recMedia recCarousel" data-interval="3200">
 <div aria-label="Visor del carrusel" class="recViewport"><div class="recTrack"><div class="recSlide"><img alt="Exterior de TerraBambú rodeado de vegetación en Mindo" decoding="async" loading="eager" src="/recommendations/terrabambu/terrabambu-exterior.jpg"/></div>
 <div class="recSlide"><img alt="Balcón y ambiente de jardín tropical en TerraBambú" decoding="async" loading="lazy" src="/recommendations/terrabambu/terrabambu-balcony.jpg"/></div>
@@ -345,21 +356,6 @@
   }
   var carousels = document.querySelectorAll(".recCarousel");
   for(var i=0;i<carousels.length;i++) initCarousel(carousels[i]);
-
-  var filterLinks = document.querySelectorAll("[data-stay-filter]");
-  var stayCards = document.querySelectorAll("[data-stay-card]");
-  for(var j=0;j<filterLinks.length;j++){
-    filterLinks[j].addEventListener("click", function(e){
-      e.preventDefault();
-      var value = this.getAttribute("data-stay-filter");
-      for(var k=0;k<filterLinks.length;k++) filterLinks[k].setAttribute("aria-pressed", filterLinks[k] === this ? "true" : "false");
-      for(var n=0;n<stayCards.length;n++){
-        var types = (stayCards[n].getAttribute("data-stay-types") || "").split(" ");
-        stayCards[n].hidden = value !== "all" && types.indexOf(value) === -1;
-      }
-      document.getElementById("stay-map").scrollIntoView({behavior:"smooth", block:"start"});
-    });
-  }
 })();
 </script>
 </body>

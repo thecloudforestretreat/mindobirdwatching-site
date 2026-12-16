@@ -8,8 +8,24 @@ export const lodgingPins = {
     source: 'https://mindo.info/en/accommodation/terrabambu',
   },
   'mindo-glambird': {
-    point: [-0.05646293552270259, -78.77471542298076],
-    source: 'https://experienceecuador.com/recommendations/members/andes/mindo/mindo-glambird/',
+    point: [-0.0564683, -78.7721405],
+    source: 'https://maps.app.goo.gl/i8bTXGYY41vxEbdX7', // Map linked by the lodge.
+    walk: {
+      // OSM pedestrian routing checked 2026-12-16. Valhalla returned 809 m / 611 s,
+      // and FOSSGIS OSRM Foot returned 1097 m / 878 s using a different access point.
+      // The line shows the Valhalla route. The exact guest entrance is unconfirmed.
+      minutes: [10, 15],
+      meters: [800, 1100],
+      route: [
+        [-0.056598, -78.772122], [-0.056594, -78.772091], [-0.056541, -78.771512],
+        [-0.056396, -78.771165], [-0.056232, -78.771323], [-0.056069, -78.771453],
+        [-0.055714, -78.771576], [-0.05564, -78.77162], [-0.055448, -78.772116],
+        [-0.055389, -78.772255], [-0.055105, -78.772082], [-0.054491, -78.772928],
+        [-0.054209, -78.773288], [-0.053487, -78.774258], [-0.05341, -78.774383],
+        [-0.053229, -78.774664], [-0.052981, -78.77448], [-0.052787, -78.774352],
+        [-0.052678, -78.774279], [-0.052491, -78.774566], [-0.052628, -78.774649],
+      ],
+    },
   },
   mindoloft: {
     point: [-0.0680533, -78.7717839],

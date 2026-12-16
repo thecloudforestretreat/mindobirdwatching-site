@@ -11,28 +11,43 @@
 }
 
 #stay-map { scroll-margin-top: 7rem; }
-.recMapPanel [hidden] { display: none !important; }
+.recMapPanel [hidden], #lodges [data-stay-card][hidden] { display: none !important; }
 .recMapCopy { grid-column: 2; grid-row: 1; min-width: 0; }
-.recMapCopy h2, .recMapCopy h3 { margin: 0 0 .55rem; color: var(--forest); }
-.recMapCopy p { margin: .6rem 0; color: var(--muted); }
-.recMapCopy .recMapCardDistance { color: var(--forest); }
-.recMapCopy figure { margin: .85rem 0; }
-.recMapCopy img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--r) - 6px); }
-.recMapCopy figcaption, .recMapStatus { color: var(--muted); font-size: .875rem; }
-.recMapCopy figcaption { margin-block-start: .35rem; }
-.recMapCopy label { display: block; margin-block: .85rem .2rem; font-weight: 700; }
-.recMapCopy select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; padding: .45rem; background: #fff; color: var(--ink); font: inherit; }
-.recMapCopy .btn { margin-block-start: .45rem; }
-.recMapPan { margin-inline-start: .35rem; }
-.recMapPan[aria-pressed="true"] { background: var(--forest); color: white; }
+.recMapCopy p { margin: 0 0 .5rem; color: var(--muted); }
+.recMapCopy .recMapWalk { color: var(--forest); font-size: 1.2rem; font-weight: 800; }
+.recMapWalk:empty, .recMapStatus:empty, .recMapActions:not(:has(button:not([hidden]))) { display: none; }
+.recMapCopy .recMapAccess { font-size: .875rem; }
+.recMapCopy .btn { margin-block-start: .35rem; }
+.recMapLandmark { display: flex; align-items: center; gap: .55rem; margin: .75rem 0 0; }
+.recMapLandmark img { display: block; width: 4.5rem; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--r) - 6px); }
+.recMapLandmark figcaption, .recMapStatus, .recMapLegend { color: var(--muted); font-size: .875rem; }
+
+[data-recommendation-map="hub"] { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+[data-recommendation-map="hub"] :is(.recMapCopy, .recMapFrame) { grid-column: 1; grid-row: auto; }
+[data-recommendation-map="hub"] .recMapCopy { display: flex; justify-content: space-between; align-items: end; gap: .75rem 1rem; flex-wrap: wrap; }
+[data-recommendation-map="hub"] .recMapLandmark { margin: 0; }
+
+.recMapFilters { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem .85rem; }
+.recMapFilters label { display: block; margin-block-end: .2rem; font-weight: 700; }
+.recMapFilters select { display: block; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; padding: .45rem .65rem; background: #fff; color: var(--ink); font: inherit; }
+.recMapFilters .recMapRadius { display: flex; align-items: center; gap: .35rem; min-height: 44px; margin: 0; cursor: pointer; }
+.recMapRadius input { width: 1.05em; height: 1.05em; margin: 0; accent-color: var(--forest); }
 
 .recMapFrame { grid-column: 1; grid-row: 1; min-width: 0; }
-.recMapFrame p { margin: .5rem 0 0; }
+.recMapActions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block-end: .5rem; }
+.recMapActions .btn { min-height: 44px; font-size: .875rem; }
+.recMapPan[aria-pressed="true"] { background: var(--forest); color: #fff; }
+.recMapKey { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; margin-block-start: .45rem; }
+.recMapKey .recMapStatus { margin: 0; }
+.recMapLegend { display: inline-flex; align-items: center; gap: .4rem; }
+.recMapLegend::before { content: ""; width: 1.1rem; border-top: 2px dashed var(--forest); }
+.recMapLegend--walk::before { border-top-style: solid; }
+
 .recMapCanvas {
   position: relative;
   isolation: isolate;
   min-height: 17rem;
-  height: clamp(17rem, 40vw, 28rem);
+  height: clamp(17rem, 40vw, 29rem);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: calc(var(--r) - 4px);
@@ -40,15 +55,28 @@
   font-family: var(--font-body);
 }
 .recMapCanvas .leaflet-tile { max-width: none !important; padding: 0; border: 0; border-radius: 0; }
-.recMapCanvas .leaflet-popup-content p { margin: .35em 0; }
-.recMapSignPin, .recMapStayPin { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 6px #10251777; }
+.recMapCanvas .leaflet-popup-content p { margin: .3em 0; }
+.recMapCanvas .leaflet-popup-content div + div { margin-top: .75em; }
+.recMapCanvas .leaflet-control-zoom a { width: 36px; height: 36px; line-height: 36px; }
+.recMapRing { stroke: var(--forest); stroke-dasharray: 5 6; fill: var(--forest); }
+.recMapRoute { stroke: var(--forest); }
+.recMapSignPin, .recMapStayPin, .recMapCluster { display: grid; place-items: center; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 6px #10251777; }
 .recMapSignPin { background: #ffdf61; color: #28210c; font-weight: 800; }
-.recMapStayPin { background: var(--forest); }
+.recMapSignPin::after { content: ""; position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); border-top: 6px solid #ffdf61; border-inline: 5px solid transparent; }
+.recMapStayPin, .recMapCluster { background: var(--forest); color: #fff; }
+.recMapCluster { font-size: 1rem; font-weight: 800; }
 .recMapStayPin::before { width: .5rem; height: .5rem; border-radius: 50%; background: #fff; content: ""; }
-.recMapCardDistance { margin: .25rem 0 .5rem; color: var(--forest); font-size: .875rem; font-weight: 700; }
+.recMapStayPin--selected { border-color: #ffdf61; }
+.recMapCardMeta { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .1rem .5rem; margin: .25rem 0 .5rem; }
+.recMapCardMeta .recMapCardDistance { margin: 0; color: var(--forest); font-size: .875rem; font-weight: 700; }
+.recMapCardLink { appearance: none; border: 0; background: transparent; color: var(--forest); font: inherit; font-size: .875rem; font-weight: 700; text-decoration: underline; cursor: pointer; padding: .2rem 0; min-height: 24px; }
+.recMapEmpty { color: var(--muted); }
 
 @media (max-width: 720px) {
   .recMapPanel { grid-template-columns: minmax(0, 1fr); }
   .recMapCopy, .recMapFrame { grid-column: 1; grid-row: auto; }
-  .recMapCopy figure { max-width: 22rem; }
+  .recMapFilters { align-items: start; }
+  .recMapCopy .recMapWalk { font-size: 1.05rem; }
+  .recMapActions .btn { padding-inline: .65rem; }
+  .recMapCanvas .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 }
