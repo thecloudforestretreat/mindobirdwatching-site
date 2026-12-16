@@ -134,7 +134,13 @@ export async function linkAmazonReferral(db, env, id, actor) {
       // identifiers stay stable even when an upstream write times out.
       const result = await saveVerifiedInquiry({
         action: existing ? "create_returning_inquiry" : "create_guest_and_inquiry",
-        request_id: referral.reference.slice(4), record, guest_row: record,
+        request_id: referral.reference.slice(4), record,
+        guest_row: {
+          guest_id: guestId, first_name: record.first_name, last_name: record.last_name, full_name: record.full_name,
+          phone_number: record.phone_number, phone_raw: record.phone_raw, phone_normalized: record.phone_normalized,
+          email: record.email, guest_email: record.email, status: "active", guest_type: "Amazon trip inquiry",
+          total_inquiries: "1", total_confirmed_bookings: "0", created_at: record.created_at, updated_at: record.updated_at,
+        },
       }, env);
       const verified = await result.json();
       target = verified.record;

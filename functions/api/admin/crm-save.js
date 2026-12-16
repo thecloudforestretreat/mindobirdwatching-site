@@ -51,9 +51,9 @@ export async function onRequestPost({request, env}) {
   return saveVerifiedInquiry(body, env);
 }
 
-// Internal callers must already have authenticated the staff request.
+// The HTTP route controls its own rollout. Internal callers must already have
+// authenticated and authorized the staff request.
 export async function saveVerifiedInquiry(body, env) {
-  if (!enabled(env)) return reply(503, {ok:false,error:"save_guard_unavailable"});
   const {action, request_id: requestId, record, guest_row: guestRow, expected_updated_at: expectedUpdatedAt, expected_archived: expectedArchived} = body || {};
   if (!actions.has(action) || !uuid.test(requestId || "") || !record || !inquiryId.test(record.inquiry_id || "") ||
       (action !== "update_inquiry" && (!guestRow || !record.guest_id || guestRow.guest_id !== record.guest_id))) {
@@ -78,7 +78,10 @@ export async function saveVerifiedInquiry(body, env) {
   // request can only read the source, including after a worker restart.
   if (claimed) {
     try {
-      const upstream = await callCrm({action, record, inquiry_row:record, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
+      // A create payload can predate the durable claim. Persist the claim
+      // timestamp so read-back can distinguish the new row from stale data.
+      const writeRecord = action === "update_inquiry" ? record : {...record, updated_at:entry.started_at};
+      const upstream = await callCrm({action, record:writeRecord, inquiry_row:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
       if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
     }
     catch { /* An ambiguous write may already have committed. */ }

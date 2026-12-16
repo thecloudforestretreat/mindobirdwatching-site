@@ -65,11 +65,13 @@ test("a referral link persists across retries and only standalone CRM inquiries 
     const payload = JSON.parse(new URLSearchParams(options.body).get("payload"));
     if (payload.action === "create_guest_and_inquiry") {
       creates++;
-      rows.push({ ...payload.record, updated_at: new Date(Date.now() + 1000).toISOString() });
+      assert.equal(payload.guest_row.status, "active");
+      assert.equal(payload.guest_row.inquiry_id, undefined);
+      rows.push(payload.record);
     }
     return Response.json({ ok: true, records: rows });
   });
-  const env = { N8N_CRM_ADMIN_URL: "https://crm.example.test", N8N_CRM_ADMIN_TOKEN: "test", MBW_CRM_VERIFIED_SAVE_ENABLED: "true", MBW_PORTFOLIO_DB: db };
+  const env = { N8N_CRM_ADMIN_URL: "https://crm.example.test", N8N_CRM_ADMIN_TOKEN: "test", MBW_CRM_VERIFIED_SAVE_ENABLED: "false", MBW_PORTFOLIO_DB: db };
   const first = await linkAmazonReferral(db, env, lead.id, "staff@example.test");
   assert.equal(first, "INQ-" + referral.reference);
   assert.equal(await linkAmazonReferral(db, env, lead.id, "staff@example.test"), first);
