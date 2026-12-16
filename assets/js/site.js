@@ -372,6 +372,19 @@
     window.fbq("trackSingle", "1403765671468161", "PageView");
   }
 
+  var sentMetaLeadIds = new Set();
+  document.addEventListener("mbw:tour-inquiry-completed", function (event) {
+    var reference = event.detail && event.detail.reference;
+    if (!analyticsAllowed() || typeof reference !== "string" ||
+        !/^ci_(?!o_)[a-z0-9_-]{9,120}$/i.test(reference)) return;
+    var eventId = "lead_" + reference;
+    if (sentMetaLeadIds.has(eventId)) return;
+    if (!metaPixelInitialized) syncMetaPixel();
+    if (!metaPixelInitialized) return;
+    sentMetaLeadIds.add(eventId);
+    window.fbq("trackSingle", "1403765671468161", "Lead", {}, { eventID: eventId });
+  });
+
   function getPageContext() {
     var path = window.location.pathname || "/";
     return {
@@ -449,9 +462,6 @@
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
     if (data.cta_location === "date_planning" && (name === "bear_tour_click" || name === "internal_cta")) safe.cta_location = data.cta_location;
     if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
-    if (name === "form_submit_success" && data.form_name === "tour_request_form") {
-      if (metaPixelInitialized) window.fbq("trackSingle", "1403765671468161", "Lead");
-    }
     gaCommand("event", name, safe);
   }
 
