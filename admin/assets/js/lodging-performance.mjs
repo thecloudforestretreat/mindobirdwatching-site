@@ -1,4 +1,5 @@
 import { lodgingPartners, partnerPerformanceCsv, performanceColumns } from './lodging-performance-model.mjs';
+import { mountStayHistory, stayFormData } from './lodging-stay-history.mjs';
 
 const endpoint = '/api/admin/lodging-performance';
 const stayEndpoint = '/api/admin/lodging-stays';
@@ -57,6 +58,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   let refreshing = false;
   let savingStay = false;
   let exporting = false;
+  let refreshRequested = false;
 
   const now = new Date();
   const easternMonth = new Intl.DateTimeFormat('en-CA', {
@@ -74,6 +76,8 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
     stayPartner.add(new Option(partner.name, partner.id));
   }
   stayPartner.add(new Option('Choose a property', '', true, true), 0);
+
+  const history = mountStayHistory({ partners, today: stayDate.max, onChange: () => refresh() });
 
   function render() {
     const rows = report?.rows || [];
@@ -131,7 +135,11 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   }
 
   async function refresh() {
-    if (refreshing || pending.size) return;
+    if (refreshing || pending.size) {
+      refreshRequested = true;
+      return;
+    }
+    refreshRequested = false;
     refreshing = true;
     refreshButton.disabled = true;
     status.textContent = 'Refreshing lodging activity and partner sheet…';
@@ -151,6 +159,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
       refreshing = false;
       refreshButton.disabled = false;
       refreshUI();
+      if (refreshRequested) refresh();
     }
   }
 
@@ -179,6 +188,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
       pending.delete(id);
       refreshButton.disabled = pending.size > 0;
       refreshUI();
+      if (refreshRequested && !pending.size) refresh();
     }
   }
 
@@ -195,11 +205,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   stayForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (stayButton.disabled || !stayForm.reportValidity()) return;
-    const fields = new FormData(stayForm);
-    const body = {
-      partnerId: fields.get('partnerId'), date: fields.get('date'),
-      reference: fields.get('reference'), guests: fields.get('guests') ? Number(fields.get('guests')) : null,
-    };
+    const body = stayFormData(stayForm);
     savingStay = true;
     stayStatus.textContent = 'Checking the partner sheet…';
     refreshUI();
@@ -220,6 +226,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
       stayStatus.textContent = result.existing
         ? 'This stay is already in the ' + monthName + ' report.'
         : 'Confirmed stay saved to the partner sheet for ' + monthName + '.';
+      history.refresh();
       await refresh();
     } catch {
       stayStatus.textContent = 'Could not confirm the save. Try the same reference again in one minute.';

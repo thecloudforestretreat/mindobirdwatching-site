@@ -14,7 +14,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
-  <link rel="stylesheet" href="/assets/css/recommendations-dashboard.css?v=confirmed-stays-1" />
+  <link rel="stylesheet" href="/assets/css/recommendations-dashboard.css?v=stay-history-1" />
   <script>
     if (location.protocol.indexOf("http") === 0 &&
         location.hostname !== "admin.mindobirdwatching.com" &&
@@ -121,6 +121,27 @@
           </form>
           <p class="lodgingPerformanceNote" id="confirmedStayHelp">Use the confirmation date and the reservation code or a unique internal reference. The date determines the report month.</p>
           <p class="lodgingPerformanceStatus" id="confirmedStayStatus" role="status"></p>
+        </details>
+
+        <details class="lodgingPerformanceBreakdown" id="lodgingStayHistory">
+          <summary>Stay history</summary>
+          <div class="lodgingPerformanceExportForm lodgingStayFilters">
+            <label>Property<select id="lodgingStayFilterPartner"><option value="">All properties</option></select></label>
+            <label>Status<select id="lodgingStayFilterStatus">
+              <option value="">All statuses</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Completed">Completed</option>
+              <option value="Canceled">Canceled</option>
+            </select></label>
+            <button type="button" id="lodgingStayRefresh" class="lodgingPerformanceButton">Refresh history</button>
+          </div>
+          <p class="lodgingPerformanceStatus" id="lodgingStayHistoryStatus" role="status"></p>
+          <ul class="lodgingStayList" id="lodgingStayRows" aria-label="Logged lodging stays"></ul>
+          <nav class="lodgingStayPages" id="lodgingStayPages" aria-label="Stay history pages" hidden>
+            <button type="button" class="lodgingPerformanceButton" id="lodgingStayPrevious">Previous</button>
+            <span id="lodgingStayPageLabel"></span>
+            <button type="button" class="lodgingPerformanceButton" id="lodgingStayNext">Next</button>
+          </nav>
         </details>
 
         <details class="lodgingPerformanceBreakdown">
@@ -244,9 +265,33 @@
     </form>
   </dialog>
 
+  <dialog class="recommendationsDialog lodgingStayDialog" id="lodgingStayDialog" aria-labelledby="lodgingStayDialogTitle">
+    <form id="lodgingStayChangeForm">
+      <div class="recommendationsDialogHeader">
+        <div>
+          <h2 id="lodgingStayDialogTitle">Edit stay</h2>
+          <p class="lodgingPerformanceNote" id="lodgingStayDialogContext"></p>
+        </div>
+        <button type="button" class="recommendationsDialogClose" data-stay-dialog-close aria-label="Close">×</button>
+      </div>
+      <div class="recommendationsDialogGrid" id="lodgingStayEditFields">
+        <label class="recommendationsField"><span>Property</span><select name="partnerId" required></select></label>
+        <label class="recommendationsField"><span>Booking confirmation date</span><input name="date" type="date" required /></label>
+        <label class="recommendationsField"><span>Booking reference</span><input name="reference" maxlength="80" required /></label>
+        <label class="recommendationsField"><span>Guests (optional)</span><input name="guests" type="number" min="1" max="1000" step="1" inputmode="numeric" /></label>
+      </div>
+      <p class="lodgingPerformanceNote lodgingStayDialogNote" id="lodgingStayCancelNote" hidden>Mark the stay canceled in the partner log to remove it from confirmed-stay totals.</p>
+      <p class="lodgingPerformanceStatus lodgingStayDialogNote" id="lodgingStayDialogStatus" role="status"></p>
+      <div class="recommendationsDialogActions">
+        <button type="button" data-stay-dialog-close>Back</button>
+        <button type="submit" class="recommendationsDialogSubmit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="recommendationsToast" id="recommendationsToast" role="status" aria-live="polite"></div>
 
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
-  <script type="module" src="/assets/js/recommendations-dashboard.mjs?v=confirmed-stays-1"></script>
+  <script type="module" src="/assets/js/recommendations-dashboard.mjs?v=stay-history-1"></script>
 </body>
 </html>

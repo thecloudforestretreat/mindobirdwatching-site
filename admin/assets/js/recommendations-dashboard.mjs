@@ -1,10 +1,10 @@
 /* MBW Admin Recommendations Dashboard */
 import { partnerLocations } from "./lodging-performance-model.mjs";
-import { mountLodgingPerformance } from "./lodging-performance.mjs?v=confirmed-stays-1";
+import { mountLodgingPerformance } from "./lodging-performance.mjs?v=stay-history-1";
 (function () {
   "use strict";
 
-  document.documentElement.dataset.recommendationsBuild = "2026.12.16.2";
+  document.documentElement.dataset.recommendationsBuild = "2026.12.16.3";
 
   var STORAGE_KEY = "mbw-recommendations-dashboard-v1";
   var CATEGORY_LABELS = {
