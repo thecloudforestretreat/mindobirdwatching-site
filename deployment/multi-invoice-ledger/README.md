@@ -62,3 +62,11 @@ Booked inquiries get a separate manual_followup task for their saved rep date an
 Pre-tour task notes carry a service-date identity marker so a sent first-tour task cannot suppress a later tour. Sent/completed history, including legacy rows, is retained. Unknown legacy sends are retained but are not treated as proof a particular upcoming service was contacted. Pre-tour tasks use channel manual; this schedules staff preparation, not guest delivery. WhatsApp remains disabled. No columns or guest records migrated.
 
 84 targeted tests passed; 23 also passed against the exact narrow live Head patch. Full live backup retained before changes, preserving unrelated differences from repository.
+
+## Guest identity and separate inquiries
+
+Deploy the router before switching the n8n create actions. Save its Head for the intake trigger, and publish the same code to the existing CRM Apps Script web-app deployment. Give that script a `CRM_GUEST_WRITE_SECRET` script property and configure the matching `MBW_CRM_GUEST_WRITE_SECRET` and the deployed web-app URL in `MBW_CRM_GUEST_WRITE_URL` on the n8n runtime. Keep the shared value in runtime configuration. The new Apps Script action fails closed without it.
+
+Publish the CRM verified-save change, then apply the two create-route changes to the active CRM Admin API workflow. Keep its inquiry read and update routes and existing credentials. Before switching the create routes, verify that the configured endpoint rejects missing credentials and accepts a staff test request with valid credentials. After the switch, repeat one dated request, create a different dated inquiry for the same guest, and verify one profile and two inquiries. Archive the test inquiries and cancel any resulting follow-ups.
+
+To roll back the staff cutover, restore the prior n8n workflow version. The physical-row correction to the automatic intake router can stay deployed.

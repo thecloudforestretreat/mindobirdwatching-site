@@ -50,15 +50,12 @@ test("trade partner fields are persisted by the CRM router", () => {
   assert.match(router, /payment_status: \{ values: \["unpaid", "deposit_pending", "deposit_paid", "partial", "paid", "no_payment_required", "refunded"\]/);
 });
 
-test("all CRM inquiry writes map the trade partner fields", () => {
-  const names = ["Append CRM Inquiry - New Guest", "Append CRM Inquiry - Returning Guest", "Update CRM Inquiry - Google Sheets"];
-  for (const name of names) {
-    const node = workflow.nodes.find(item => item.name === name);
-    assert.ok(node, `missing ${name}`);
-    const mapping = node.parameters.columns.value;
-    for (const field of ["record_type", "organization_name", "contact_role", "relationship_stage", "partner_type", "company_website", "pricing_model", "rate_sheet_version", "rates_sent_at", "referring_partner_id"]) {
-      assert.ok(Object.hasOwn(mapping, field), `${name} does not map ${field}`);
-    }
+test("CRM creates pass the complete inquiry and updates map trade partner fields", () => {
+  const writer = workflow.nodes.find(node => node.name === "Save Inquiry With Guest Identity Lock");
+  assert.match(writer.parameters.jsonBody, /inquiry_row: \$json\.inquiry_row \|\| \$json\.record/);
+  const update = workflow.nodes.find(node => node.name === "Update CRM Inquiry - Google Sheets");
+  for (const field of ["record_type", "organization_name", "contact_role", "relationship_stage", "partner_type", "company_website", "pricing_model", "rate_sheet_version", "rates_sent_at", "referring_partner_id"]) {
+    assert.ok(Object.hasOwn(update.parameters.columns.value, field), field);
   }
 });
 

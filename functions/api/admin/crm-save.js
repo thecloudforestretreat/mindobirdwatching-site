@@ -86,7 +86,11 @@ export async function saveVerifiedInquiry(body, env, { protectedGateway = false 
       const payload = {action, record:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived};
       if (!protectedGateway) payload.inquiry_row = writeRecord; // The protected gateway supplies this alias.
       const upstream = await call(payload, 17000);
-      if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
+      const error = clean(upstream?.error);
+      if (error === "inquiry_revision_conflict" || (upstream?.ok === false &&
+          /^(crm_guest_|crm_inquiry_id_conflict$|Duplicate trip blocked:|Not saved:)/.test(error))) {
+        return result(409, {ok:false,error});
+      }
     }
     catch (error) { upstreamStatus = error.status; /* An ambiguous write may already have committed. */ }
     finally { await invalidateInquiryIndex(env); }
@@ -103,6 +107,7 @@ export async function saveVerifiedInquiry(body, env, { protectedGateway = false 
     if (!saved || !Number.isFinite(updatedAt) || updatedAt < Date.parse(entry.started_at)) throw new Error("not_confirmed");
     if (entry.verified_at && updatedAt > Date.parse(entry.verified_at)) throw new Error("saved_record_changed");
     for (const field of ["guest_id","status","first_name","last_name","email","product_selected","promo_code","internal_notes"]) {
+      if (field === "guest_id" && action === "create_guest_and_inquiry" && clean(saved.guest_id)) continue;
       if (Object.hasOwn(record, field) && clean(record[field]).toLowerCase() !== clean(saved[field]).toLowerCase()) throw new Error("record_mismatch");
     }
     try {
