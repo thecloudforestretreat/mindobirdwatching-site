@@ -107,6 +107,7 @@ export const lodgingPins = {
     // Approximate point for the chalet only. The suite and glamping have separate listings.
     landmark: 'Mindo Eco Chalet',
     approximate: true,
+    url: 'https://www.airbnb.com/rooms/6013792',
   },
   'roca-mia': {
     point: [-0.0845625, -78.7404375],
@@ -150,6 +151,20 @@ export const lodgingPins = {
       ],
     },
   },
+};
+
+// Additional public listing locations belong on the detail map without adding a hub card.
+export const lodgingDetailPins = {
+  'mindo-eco': [
+    {
+      point: [-0.04822, -78.77133],
+      landmark: 'Mindo Eco Suite',
+      approximate: true,
+      source: 'https://www.gites.fr/gites_mindo-eco-suite-rio-y-cascadas_mindo_h4373984_es.htm',
+      url: 'https://www.airbnb.com/rooms/44239092',
+      // Public listing coordinates corroborated on 2026-12-16. Guests should confirm the arrival point with the host.
+    },
+  ],
 };
 
 export function distanceFromSign([latitude, longitude]) {

@@ -1,4 +1,4 @@
-import { distanceFromSign, lodgingPins, mindoSign } from './recommendation-map-pins.mjs?v=3';
+import { distanceFromSign, lodgingDetailPins, lodgingPins, mindoSign } from './recommendation-map-pins.mjs?v=4';
 
 const radiusMeters = 4000;
 const spanish = document.documentElement.lang.startsWith('es');
@@ -60,8 +60,7 @@ function distanceLabel(entry) {
   return `${formatDistance(entry.distance)} ${labels.distance}${qualifier}`;
 }
 
-function lodgingEntry(id, name, url) {
-  const pin = lodgingPins[id];
+function lodgingEntry(pin, name, url = pin?.url) {
   return { name, url, pin, distance: pin ? distanceFromSign(pin.point) : Infinity };
 }
 
@@ -171,7 +170,7 @@ function mountMap(root, getEntries, isHub) {
   const resetView = () => {
     selected = null;
     map.closePopup();
-    const bounds = isHub ? ring.getBounds() : [mindoSign, detail.pin.point, ...(path || [])];
+    const bounds = isHub ? ring.getBounds() : [mindoSign, ...mapped().map(entry => entry.pin.point), ...(path || [])];
     map.fitBounds(bounds, isHub ? { ...options, padding: [20, 10] } : {
       ...options,
       paddingTopLeft: [58, 54],
@@ -188,7 +187,9 @@ function mountMap(root, getEntries, isHub) {
   function renderMarkers() {
     markers.clearLayers();
     activeMarker = null;
-    for (const group of clusterEntries(map, mapped(), selected)) {
+    const visible = mapped();
+    const groups = isHub ? clusterEntries(map, visible, selected) : visible.map(entry => [entry]);
+    for (const group of groups) {
       const [entry] = group;
       if (group.length === 1) {
         const name = entry.pin.approximate ? `${entry.pin.landmark} (${labels.approximate})` : entry.name;
@@ -305,10 +306,11 @@ function mountMap(root, getEntries, isHub) {
 }
 
 function init(root) {
-  const isHub = root.dataset.recommendationMap === 'hub';
+  const mapId = root.dataset.recommendationMap;
+  const isHub = mapId === 'hub';
   const canvas = root.querySelector('[data-map-canvas]');
   const status = root.querySelector('[data-map-status]');
-  const detail = isHub ? null : lodgingEntry(root.dataset.recommendationMap, root.dataset.mapName);
+  const detail = isHub ? null : lodgingEntry(lodgingPins[mapId], root.dataset.mapName);
   let cardEntries = [];
   let map;
   let viewport;
@@ -328,7 +330,8 @@ function init(root) {
     locationDistance.hidden = false;
   }
 
-  const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : [detail];
+  const detailEntries = isHub ? [] : [detail, ...(lodgingDetailPins[mapId] || []).map(pin => lodgingEntry(pin, pin.landmark))];
+  const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : detailEntries;
   const mapAvailable = Boolean(window.L && (isHub || detail?.pin));
   function showMap() {
     viewport?.disconnect();
@@ -345,7 +348,7 @@ function init(root) {
     cardEntries = [...document.querySelectorAll('#lodges [data-stay-card]')].map(card => {
       const name = card.querySelector('.recTitle')?.textContent.trim() || card.id;
       const url = card.querySelector('.recBtns a[href]')?.getAttribute('href');
-      const entry = { ...lodgingEntry(card.id, name, url), card };
+      const entry = { ...lodgingEntry(lodgingPins[card.id], name, url), card };
       const meta = document.createElement('div');
       meta.className = 'recMapCardMeta';
       const distance = document.createElement('p');
