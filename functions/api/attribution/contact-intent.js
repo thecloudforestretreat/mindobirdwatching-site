@@ -200,7 +200,8 @@ export async function onRequestPost({ request, env }) {
         tour_interest = COALESCE(excluded.tour_interest, contact_intents.tour_interest),
         cta_location = COALESCE(excluded.cta_location, contact_intents.cta_location),
         cta_label = COALESCE(excluded.cta_label, contact_intents.cta_label),
-        intent_status = excluded.intent_status,
+        intent_status = CASE WHEN contact_intents.intent_status = 'matched_to_crm'
+          THEN contact_intents.intent_status ELSE excluded.intent_status END,
         attribution_quality = excluded.attribution_quality,
         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
     `).bind(

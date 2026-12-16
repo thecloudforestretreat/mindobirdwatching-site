@@ -639,6 +639,7 @@
       meta_event_id: "lead_" + contactIntentId,
       website_visitor_id: state.visitor_id,
       website_session_id: state.session_id,
+      website_session_started_at: state.session_started_at,
       consent_status: state.consent_status || "unknown",
       attribution_status: statusFor(state),
       attribution_quality: statusFor(state) === "captured" ? "verified" : "partial",
@@ -661,28 +662,6 @@
     Object.assign(fields, touchFields("last_touch", state.last_touch));
     Object.keys(fields).forEach(function (name) {
       setHiddenField(form, name, fields[name]);
-    });
-
-    var submitter = event.submitter;
-    var submitLabel = cleanValue(submitter && submitter.textContent, 320) ||
-      cleanValue(form.getAttribute("data-analytics-label"), 320) ||
-      "Contact form submission";
-    var action = form.getAttribute("action") || "/api/contact";
-    sendContactIntent({
-      contact_intent_id: contactIntentId,
-      visitor_id: state.visitor_id,
-      session_id: state.session_id,
-      channel: "email_form",
-      destination: action,
-      message_key: null,
-      tour_interest: null,
-      page_url: safeLandingPage(),
-      cta_location: cleanValue(form.getAttribute("data-analytics-location"), 128) || "contact_form",
-      cta_label: submitLabel,
-      page_language: cleanValue(form.getAttribute("data-analytics-page-language") || document.documentElement.lang || "en", 12),
-      intent_status: "submitted",
-      attribution_quality: fields.attribution_quality,
-      occurred_at: nowIso()
     });
   }
 
