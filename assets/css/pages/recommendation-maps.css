@@ -13,7 +13,7 @@
   color: var(--ink);
 }
 
-#stay-map, #eco-stays { scroll-margin-top: 7rem; }
+#stay-summary, #stay-map, #eco-stays { scroll-margin-top: 7rem; }
 .recMapPanel [hidden], #lodges [data-stay-card][hidden] { display: none !important; }
 .recMapCopy { grid-area: copy; min-width: 0; }
 .recMapCopy p { margin: 0 0 .5rem; color: var(--muted); }
@@ -88,7 +88,23 @@
 .recMapCardLink { appearance: none; border: 0; background: transparent; color: var(--forest); font: inherit; font-size: .875rem; font-weight: 700; text-decoration: underline; cursor: pointer; padding: .2rem 0; min-height: 24px; }
 .recMapEmpty { color: var(--muted); }
 
+.recStaySummaryFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85rem;
+  margin: .65rem 0 0;
+}
+.recStaySummaryFacts > div {
+  padding: .8rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) - 4px);
+  background: var(--card-strong);
+}
+.recStaySummaryFacts dt { color: var(--forest); font-weight: 750; }
+.recStaySummaryFacts dd { margin: .25rem 0 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+
 @media (max-width: 720px) {
+  .recStaySummaryFacts { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
   .recMapPanel, [data-recommendation-map="hub"] {
     --map-height: 290px;
     grid-template-columns: minmax(0, 1fr);
