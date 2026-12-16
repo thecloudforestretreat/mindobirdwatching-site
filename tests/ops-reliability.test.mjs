@@ -37,7 +37,7 @@ test("CRM stores a single claim, returns the canonical record, and never rewrite
   const rows=new Map();
   let writes=0, failRead=false, duplicateRead=false, useOldRow=false, mismatch=false;
   t.mock.method(globalThis,"fetch",async (_url,{body:encoded})=>{
-    const payload=JSON.parse(encoded.get("payload"));
+    const payload=JSON.parse(new URLSearchParams(encoded).get("payload"));
     if(payload.action==="list_inquiries"){
       if(failRead)throw Error("timeout");
       const found=rows.get(payload.filters.inquiry_id), unrelated={inquiry_id:"INQ-UNRELATED"};
