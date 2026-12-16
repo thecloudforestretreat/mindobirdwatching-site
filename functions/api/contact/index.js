@@ -130,7 +130,8 @@ export async function onRequestPost({ request, env }) {
     const sourcePage = formSubmissionPage(request, body.get("source_page"), ["/contact/", "/es/contacto/"]);
     if (sourcePage) body.set("source_page", sourcePage);
     else body.delete("source_page");
-    const reference = setInquiryReference(body);
+    const reference = await setInquiryReference(body, request, env, sourcePage);
+    body.delete("website_session_started_at");
 
     // This is what your Apps Script checks:
     body.append("cf_secret", sharedSecret);

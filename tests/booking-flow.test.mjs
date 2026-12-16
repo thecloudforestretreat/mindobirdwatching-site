@@ -5,10 +5,22 @@ import test from 'node:test';
 const read = p => fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const booking = await import('../functions/api/book-tour/index.js');
 const contact = await import('../functions/api/contact/index.js');
-async function submit(handler, fields, verify=true, json=false, referer="") {
+async function submit(handler, fields, verify=true, json=false, referer="", options={}) {
   const original=globalThis.fetch;let forwarded=null,calls=0;
+  const writes=[];
+  const db={
+    prepare(sql){return {bind(...values){return {sql,values,first:async()=>({
+      visitor_id:fields.website_visitor_id
+    })};}};},
+    async batch(statements){
+      if (options.failIntent && statements.some(statement=>statement.sql.includes("INSERT INTO contact_intents"))) {
+        throw new Error("Simulated contact intent write failure");
+      }
+      writes.push(...statements);
+    }
+  };
   globalThis.fetch=async(url,options)=>{calls++;if(String(url).includes('/siteverify'))return Response.json({success:verify});assert.equal(url,'https://upstream.invalid');forwarded=new URLSearchParams(options.body);return Response.json({ok:true});};
-  try {const response=await handler({request:new Request('https://site.invalid/api/test',{method:'POST',headers:{...(json?{accept:'application/json'}:{}), ...(referer?{referer}:{})},body:new URLSearchParams({'cf-turnstile-response':'test-token',...fields})}),env:{GAS_WEB_APP_URL:'https://upstream.invalid',GAS_CONTACT_URL:'https://upstream.invalid',TURNSTILE_SECRET_KEY:'test-only',CF_SHARED_SECRET:'test-only'}});return {html:await response.text(),forwarded,calls};}finally{globalThis.fetch=original;}
+  try {const response=await handler({request:new Request('https://mindobirdwatching.com/api/test',{method:'POST',headers:{...(json?{accept:'application/json'}:{}), ...(referer?{referer}:{}), ...(options.gpc?{'sec-gpc':'1'}:{})},body:new URLSearchParams({'cf-turnstile-response':'test-token',...fields})}),env:{GAS_WEB_APP_URL:'https://upstream.invalid',GAS_CONTACT_URL:'https://upstream.invalid',TURNSTILE_SECRET_KEY:'test-only',CF_SHARED_SECRET:'test-only',MBW_ATTRIBUTION_DB:db}});return {html:await response.text(),forwarded,calls,writes};}finally{globalThis.fetch=original;}
 }
 test('English, Spanish and legacy format choices retain their meaning upstream',async()=>{
  for(const [label,expected] of [['Private Tour','private_only'],['Join a Small Group','open_to_group'],['Either Private or Small Group','open_to_group'],['Tour Privado','private_only'],['Unirse a un Grupo Pequeño','open_to_group'],['Privado o Grupo Pequeño','open_to_group']]){
@@ -111,7 +123,7 @@ test('activity plus another birding day is classified as a mixed inquiry without
 
 test('Book a Tour forwards an operational reference without marketing consent and preserves consented attribution', async()=>{
  const answer={how_did_you_hear_about_us:'Google'};
- const tracking={contact_intent_id:'ci_captured_test',website_visitor_id:'visitor-test',utm_source:'google'};
+ const tracking={contact_intent_id:'ci_captured_test',website_visitor_id:'visitor-test',website_session_id:'session-test',utm_source:'meta',utm_medium:'paid_social',utm_campaign:'holiday-test',meta_ad_id:'120252528891030201'};
  const without=await submit(booking.onRequestPost,{...answer,...tracking,consent_status:'rejected'},true,true);
  const reference=without.forwarded.get('contact_intent_id');
  assert.match(reference,/^ci_o_[a-f0-9]{32}$/);
@@ -120,9 +132,24 @@ test('Book a Tour forwards an operational reference without marketing consent an
  assert.equal(without.forwarded.get('attribution_status'),'message_only');
  assert.equal(without.forwarded.has('website_visitor_id'),false);
  assert.equal(without.forwarded.has('utm_source'),false);
- const withConsent=await submit(booking.onRequestPost,{...answer,...tracking,consent_status:'accepted'},true,true);
+ const withConsent=await submit(booking.onRequestPost,{...answer,...tracking,consent_status:'accepted'},true,true,'https://mindobirdwatching.com/book-tour/');
  assert.equal(JSON.parse(withConsent.html).reference,tracking.contact_intent_id);
- assert.equal(withConsent.forwarded.get('utm_source'),'google');
+ assert.equal(withConsent.forwarded.get('utm_source'),'meta');
+ assert.equal(withConsent.forwarded.get('meta_ad_id'),tracking.meta_ad_id);
+ const intent=withConsent.writes.find(row=>row.sql.includes('INSERT INTO contact_intents'));
+ assert.deepEqual(intent.values.slice(0,4),[tracking.contact_intent_id,tracking.website_visitor_id,tracking.website_session_id,'email_form']);
+ const event=withConsent.writes.find(row=>row.values.includes('contact_intent_created'));
+ assert.ok(event.values.some(value=>typeof value==='string'&&value.includes(tracking.meta_ad_id)));
+ assert.equal(without.writes.length,0);
+ for(const options of [{failIntent:true},{gpc:true}]){
+   const result=await submit(booking.onRequestPost,{...answer,...tracking,consent_status:'accepted'},true,true,
+      'https://mindobirdwatching.com/book-tour/',options);
+   assert.match(JSON.parse(result.html).reference,/^ci_o_/);
+   assert.equal(result.forwarded.has('meta_ad_id'),false);
+   assert.equal(result.forwarded.get('how_did_you_hear_about_us'),'Google');
+   assert.equal(result.writes.some(row=>row.sql.includes('INSERT INTO contact_intents')),false);
+   if(options.gpc) assert.equal(result.writes.length,0);
+ }
  assert.equal(withConsent.forwarded.get('how_did_you_hear_about_us'),'Google');
  const unavailable=await submit(booking.onRequestPost,{...answer,consent_status:'accepted'},true,true);
  assert.match(JSON.parse(unavailable.html).reference,/^ci_o_[a-f0-9]{32}$/);
@@ -161,7 +188,7 @@ test('booking preserves the exact form page without attaching URL tracking data'
 
 test('Contact retains the form page and guest answer independently of consent',async()=>{
  const fields={how_did_you_hear_about_us:'Hotel',contact_intent_id:'ci_saved_intent',utm_source:'google',
-   website_session_id:'tracked-session',landing_page:'https://mindobirdwatching.com/'};
+   website_visitor_id:'tracked-visitor',website_session_id:'tracked-session',landing_page:'https://mindobirdwatching.com/'};
  const declined=await submit(contact.onRequestPost,{...fields,consent_status:'rejected'},true,true,
    'https://mindobirdwatching.com/es/contacto/?utm_source=qa');
  assert.match(JSON.parse(declined.html).reference,/^ci_o_[a-f0-9]{32}$/);
@@ -172,5 +199,6 @@ test('Contact retains the form page and guest answer independently of consent',a
    source_page:'https://mindobirdwatching.com/contact/#contactForm'},true,true);
  assert.equal(JSON.parse(accepted.html).reference,'ci_saved_intent');
  assert.equal(accepted.forwarded.get('utm_source'),'google');
+ assert.ok(accepted.writes.some(row=>row.values.includes('contact_intent_created')));
  assert.equal(accepted.forwarded.get('source_page'),'https://mindobirdwatching.com/contact/');
 });
