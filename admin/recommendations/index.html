@@ -14,7 +14,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
-  <link rel="stylesheet" href="/assets/css/recommendations-dashboard.css?v=stay-history-1" />
+  <link rel="stylesheet" href="/assets/css/recommendations-dashboard.css?v=monthly-lodging-1" />
   <script>
     if (location.protocol.indexOf("http") === 0 &&
         location.hostname !== "admin.mindobirdwatching.com" &&
@@ -176,6 +176,22 @@
           <p class="lodgingPerformanceNote">Confirmed stays come from records marked Confirmed or Completed in the <a href="https://docs.google.com/spreadsheets/d/1Zu4nJISRAHbI3DcPBWeiNOVug0PV9pCeDT49vH_KJ-8/edit?gid=810002#gid=810002" target="_blank" rel="noopener noreferrer">partner referral log</a>.</p>
         </details>
 
+        <details class="lodgingPerformanceExport" id="lodgingMonthlyReport">
+          <summary>Monthly bookings by brand</summary>
+          <form class="lodgingPerformanceExportForm" id="lodgingMonthlyForm">
+            <label>Brand<select name="brand" required></select></label>
+            <label>Report month<input type="month" name="month" required /></label>
+            <button type="submit" class="lodgingPerformanceButton">View report</button>
+            <button type="button" class="lodgingPerformanceButton" id="lodgingMonthlyDownload" disabled>Download brand CSV</button>
+          </form>
+          <p class="lodgingPerformanceNote">Stays are counted in the month the booking was confirmed.</p>
+          <p class="lodgingPerformanceStatus" id="lodgingMonthlyStatus" role="status"></p>
+          <table class="lodgingMonthlyTable" id="lodgingMonthlyTable" aria-label="Monthly confirmed stays by property" hidden>
+            <thead><tr><th scope="col">Property</th><th scope="col">Confirmed stays</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </details>
+
         <details class="lodgingPerformanceExport">
           <summary>Export a monthly partner report</summary>
           <form class="lodgingPerformanceExportForm" id="lodgingPerformanceExport">
@@ -292,6 +308,6 @@
   <div class="recommendationsToast" id="recommendationsToast" role="status" aria-live="polite"></div>
 
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
-  <script type="module" src="/assets/js/recommendations-dashboard.mjs?v=stay-history-1"></script>
+  <script type="module" src="/assets/js/recommendations-dashboard.mjs?v=monthly-lodging-1"></script>
 </body>
 </html>

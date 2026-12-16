@@ -42,3 +42,17 @@ export function partnerPerformanceCsv(period, row) {
     [row.name, period.month, period.start, period.end, ...metricData],
   ].map(values => values.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
+
+export const lodgingBrands = new Map([
+  ['MBW', 'Mindo Bird Watching'],
+  ['MT', 'Mindo Tours'],
+]);
+
+export function monthlyBookingsCsv({ brand, period, rows, total }) {
+  const context = [lodgingBrands.get(brand), period.month, period.start, period.end];
+  return '\ufeff' + [
+    ['Brand', 'Month', 'From', 'Through', 'Property', 'Confirmed stays'],
+    ...rows.map(row => [...context, row.name, row.confirmedStays]),
+    [...context, 'Total confirmed stays', total],
+  ].map(values => values.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
