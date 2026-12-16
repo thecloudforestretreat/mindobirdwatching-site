@@ -1,0 +1,198 @@
+import { lodgingPartners, partnerPerformanceCsv, performanceColumns } from './lodging-performance-model.mjs';
+
+const endpoint = '/api/admin/lodging-performance';
+const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const numberLabel = new Intl.NumberFormat('en-US');
+
+async function fetchReport(query = '', init = {}) {
+  const response = await fetch(endpoint + query, { cache: 'no-store', ...init });
+  if (!response.ok) throw new Error('Lodging report unavailable');
+  const result = await response.json();
+  if (!result.ok) throw new Error('Lodging report unavailable');
+  return result;
+}
+
+function element(tag, content) {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  return node;
+}
+
+function countLabel(value) {
+  return value == null ? '—' : numberLabel.format(value);
+}
+
+function download(csv, filename) {
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function mountLodgingPerformance({ onPreferred, showToast }) {
+  const panel = document.getElementById('lodgingPerformance');
+  const periodText = document.getElementById('lodgingPerformancePeriod');
+  const totals = document.getElementById('lodgingPerformanceTotals');
+  const status = document.getElementById('lodgingPerformanceStatus');
+  const refreshButton = document.getElementById('lodgingPerformanceRefresh');
+  const sort = document.getElementById('lodgingPerformanceSort');
+  const tableBody = document.getElementById('lodgingPerformanceRows');
+  const exportForm = document.getElementById('lodgingPerformanceExport');
+  const exportPartner = document.getElementById('lodgingPerformanceExportPartner');
+  const exportMonth = document.getElementById('lodgingPerformanceExportMonth');
+  const exportStatus = document.getElementById('lodgingPerformanceExportStatus');
+  const exportButton = exportForm.querySelector('button');
+  const pending = new Set();
+  let report;
+  let refreshing = false;
+
+  const now = new Date();
+  const easternMonth = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const year = easternMonth.find(part => part.type === 'year').value;
+  const month = easternMonth.find(part => part.type === 'month').value;
+  exportMonth.max = year + '-' + month;
+  exportMonth.value = new Date(Date.UTC(Number(year), Number(month) - 2, 1)).toISOString().slice(0, 7);
+  exportPartner.replaceChildren(...[...lodgingPartners].sort((a, b) => a.name.localeCompare(b.name)).map(partner => new Option(partner.name, partner.id)));
+
+  function render() {
+    const rows = report?.rows || [];
+    totals.replaceChildren(...performanceColumns.map(([key, label]) => {
+      const card = document.createElement('div');
+      const values = rows.map(row => row[key]).filter(Number.isFinite);
+      card.append(element('span', label), element('strong', countLabel(values.length ? values.reduce((sum, value) => sum + value, 0) : null)));
+      return card;
+    }));
+    const key = sort.value;
+    const sorted = [...rows].sort((a, b) => (
+      key === 'name' ? 0 : (b[key] ?? -1) - (a[key] ?? -1)
+    ) || a.name.localeCompare(b.name));
+    tableBody.replaceChildren(...sorted.map(row => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('role', 'row');
+      const name = element('th', row.name);
+      name.scope = 'row';
+      name.setAttribute('role', 'rowheader');
+      tr.append(name, ...performanceColumns.map(([column, label]) => {
+        const cell = document.createElement('td');
+        cell.setAttribute('role', 'cell');
+        const smallLabel = element('span', label);
+        smallLabel.className = 'lodgingPerformanceMobileLabel';
+        smallLabel.setAttribute('aria-hidden', 'true');
+        cell.append(smallLabel, element('span', countLabel(row[column])));
+        return cell;
+      }));
+      const cell = document.createElement('td');
+      cell.setAttribute('role', 'cell');
+      cell.className = 'lodgingPerformancePreferredCell';
+      if (typeof row.preferred === 'boolean') {
+        const button = element('button', row.preferred ? '★ Preferred' : '☆ Prefer');
+        button.className = 'lodgingPerformancePreference';
+        button.type = 'button';
+        button.dataset.lodgingPreferred = row.id;
+        button.setAttribute('aria-label', 'Preferred status for ' + row.name);
+        button.setAttribute('aria-pressed', String(row.preferred));
+        button.disabled = refreshing || pending.has(row.id);
+        cell.append(button);
+      } else {
+        cell.textContent = '—';
+      }
+      tr.append(cell);
+      return tr;
+    }));
+  }
+
+  function refreshUI() {
+    onPreferred(report?.preferred || {}, pending, refreshing);
+    render();
+  }
+
+  async function refresh() {
+    if (refreshing || pending.size) return;
+    refreshing = true;
+    refreshButton.disabled = true;
+    status.textContent = 'Refreshing lodging activity and partner sheet…';
+    refreshUI();
+    try {
+      report = await fetchReport();
+      const format = day => dateLabel.format(new Date(day + 'T00:00:00Z'));
+      periodText.textContent = 'Last 30 days · ' + format(report.period.start) + ' to ' + format(report.period.end);
+      const messages = [];
+      if (!report.websiteAvailable) messages.push('Website activity is temporarily unavailable.');
+      if (!report.sheetAvailable) messages.push('Confirmed stays and Preferred are temporarily unavailable.');
+      status.textContent = messages.join(' ');
+    } catch {
+      report = undefined;
+      status.textContent = 'Lodging performance could not load. Use Refresh to try again.';
+    } finally {
+      refreshing = false;
+      refreshButton.disabled = false;
+      refreshUI();
+    }
+  }
+
+  async function toggle(id) {
+    const active = report?.preferred?.[id];
+    if (typeof active !== 'boolean' || refreshing || pending.has(id)) return;
+    const row = report.rows.find(item => item.id === id);
+    pending.add(id);
+    refreshButton.disabled = true;
+    refreshUI();
+    try {
+      const saved = await fetchReport('', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ partnerId: id, preferred: !active }),
+      });
+      if (saved.partnerId !== id || saved.preferred !== !active) throw new Error('Preferred update was not confirmed');
+      report.preferred[id] = saved.preferred;
+      if (row) row.preferred = saved.preferred;
+      showToast(saved.preferred ? 'Preferred saved to the partner sheet' : 'Preferred removed in the partner sheet');
+    } catch {
+      delete report.preferred[id];
+      if (row) row.preferred = null;
+      status.textContent = 'The partner sheet could not confirm a Preferred update. Refresh to check the saved value.';
+      showToast('Preferred update could not be confirmed');
+    } finally {
+      pending.delete(id);
+      refreshButton.disabled = pending.size > 0;
+      refreshUI();
+    }
+  }
+
+  tableBody.addEventListener('click', event => {
+    const button = event.target.closest('[data-lodging-preferred]');
+    if (!button) return;
+    const id = button.dataset.lodgingPreferred;
+    toggle(id).then(() => [...tableBody.querySelectorAll('[data-lodging-preferred]')]
+      .find(item => item.dataset.lodgingPreferred === id)?.focus());
+  });
+  refreshButton.addEventListener('click', refresh);
+  sort.addEventListener('change', render);
+
+  exportForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const selectedMonth = exportMonth.value;
+    const id = exportPartner.value;
+    if (!exportForm.reportValidity()) return;
+    exportButton.disabled = true;
+    exportStatus.textContent = 'Preparing report…';
+    try {
+      const monthly = await fetchReport('?month=' + encodeURIComponent(selectedMonth));
+      const row = monthly.rows.find(item => item.id === id);
+      if (!row || performanceColumns.every(([key]) => row[key] == null)) throw new Error('No metrics available');
+      download(partnerPerformanceCsv(monthly.period, row), id + '-performance-' + selectedMonth + '.csv');
+      exportStatus.textContent = 'Report downloaded.';
+    } catch {
+      exportStatus.textContent = 'This report could not be downloaded. Try again.';
+    } finally {
+      exportButton.disabled = false;
+    }
+  });
+
+  return { refresh, toggle, setVisible: visible => { panel.hidden = !visible; } };
+}

@@ -1,8 +1,10 @@
-/* MBW Admin Recommendations Dashboard build 2026.10.08.2 - protected admin asset */
+/* MBW Admin Recommendations Dashboard */
+import { partnerLocations } from "./lodging-performance-model.mjs";
+import { mountLodgingPerformance } from "./lodging-performance.mjs";
 (function () {
   "use strict";
 
-  document.documentElement.dataset.recommendationsBuild = "2026.10.08.2";
+  document.documentElement.dataset.recommendationsBuild = "2026.12.16.1";
 
   var STORAGE_KEY = "mbw-recommendations-dashboard-v1";
   var CATEGORY_LABELS = {
@@ -37,7 +39,6 @@
       followUp: "2027-10-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-09-25",
       replyTaskId: "cabanas-armonia-2026-09-25",
@@ -85,7 +86,6 @@
       followUp: "2027-10-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-09-21",
       replyTaskId: "sachatamia-2026-09-21",
@@ -117,7 +117,6 @@
       followUp: "2026-10-02",
       followUpDue: true,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-09-21",
       replyTaskId: "bellavista-2026-09-21",
@@ -149,7 +148,6 @@
       followUp: "2026-10-05",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-09-25",
       replyTaskId: "maria-viteri-2026-09-25",
@@ -181,7 +179,6 @@
       followUp: "2026-10-05",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-09-25",
       replyTaskId: "maria-viteri-2026-09-25",
@@ -216,7 +213,6 @@
       followUp: "2026-12-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-10-01",
       replyTaskId: "casa-vista-alta-2026-09-25",
@@ -274,7 +270,6 @@
       followUp: "2027-10-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-10-01",
       replyAcknowledged: true,
@@ -332,7 +327,6 @@
       followUp: "2027-10-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-11-19",
       replyAcknowledged: true,
@@ -381,7 +375,6 @@
       followUp: "2026-12-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-10-01",
       replyAcknowledged: true,
@@ -521,7 +514,6 @@
       followUp: "2027-01-05",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-10-08",
       replyTaskId: "septimo-paraiso-2026-10-08",
@@ -589,7 +581,6 @@
       followUp: "2026-10-05",
       followUpDue: true,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-09-28",
       replyTaskId: "mindo-chocolate-2026-09-25",
@@ -644,7 +635,6 @@
       followUp: "2027-01-01",
       followUpDue: false,
       owner: "Juan",
-      preferred: true,
       verifiedResponse: true,
       responseVerifiedAt: "2026-10-01",
       replyAcknowledged: true,
@@ -713,16 +703,38 @@
   var state = loadState();
   var partners = seedPartners.map(function (partner) {
     var merged = Object.assign({ preferred: false, estimateStatus: "loading", estimatedGuests: 0, estimatedStays: 0, lastGuestDate: "" }, partner, state.updates[partner.id] || {});
-    if (merged.verifiedResponse) merged.preferred = true;
+    merged.preferred = null;
     return merged;
   }).concat((state.customPartners || []).map(function (partner) {
-    return Object.assign({ preferred: false, estimateStatus: "not-matched", estimatedGuests: 0, estimatedStays: 0, lastGuestDate: "" }, partner);
+    return Object.assign({ estimateStatus: "not-matched", estimatedGuests: 0, estimatedStays: 0, lastGuestDate: "" }, partner, { preferred: null });
   }));
   var activeCategory = "accommodations";
   var selectedId = partners.find(function (partner) { return partner.category === activeCategory; }).id;
   var currentView = "cards";
   var expandedPartnerId = "";
   var toastTimer;
+  var preferredSelections = {};
+  var preferredPending = new Set();
+  var preferredRefreshing = false;
+  var performance = mountLodgingPerformance({
+    showToast: showToast,
+    onPreferred: function (shared, pending, refreshing) {
+      var changed = partners.some(function (partner) { return Boolean(partner.preferred) !== Boolean(shared[partner.id]); });
+      preferredSelections = shared;
+      preferredPending = pending;
+      preferredRefreshing = refreshing;
+      partners.forEach(function (partner) { partner.preferred = shared[partner.id] ?? null; });
+      updateMetrics();
+      if (changed && elements.signal.value === "preferred") {
+        renderCards();
+        return;
+      }
+      document.querySelectorAll("[data-preferred-slot]").forEach(function (slot) {
+        var partner = partners.find(function (item) { return item.id === slot.dataset.preferredSlot; });
+        if (partner) updatePreferredButton(slot.querySelector("button"), partner);
+      });
+    }
+  });
 
   function loadState() {
     try {
@@ -769,7 +781,6 @@
         followUpDue: partner.followUpDue,
         owner: partner.owner,
         note: partner.note,
-        preferred: Boolean(partner.preferred),
         replyAcknowledged: Boolean(partner.replyAcknowledged)
       };
     }
@@ -811,13 +822,26 @@
   }
 
   function preferredMarkup(partner, detail) {
-    if (partner.verifiedResponse) {
-      return '<span class="recommendationVerified' + (detail ? ' recommendationVerified--detail' : '') + '" title="The partner responded directly and these details were verified">★ <span>Verified response</span></span>';
-    }
-    var active = Boolean(partner.preferred);
-    var label = active ? "Preferred" : "Prefer";
+    var verified = partner.verifiedResponse
+      ? '<span class="recommendationVerified' + (detail ? ' recommendationVerified--detail' : '') + '" title="The partner responded directly and these details were verified">★ <span>Verified response</span></span>'
+      : '';
+    if (!partnerLocations.has(partner.id)) return verified;
     var attribute = detail ? "data-detail-preferred" : "data-preferred";
-    return '<button class="' + (detail ? 'recommendationsDetailPreferred' : 'recommendationPreferred') + '" type="button" ' + attribute + ' aria-pressed="' + active + '" aria-label="' + (active ? 'Remove preferred status for ' : 'Mark as preferred: ') + escapeHtml(partner.name) + '" title="' + (active ? 'Remove preferred status' : 'Mark as preferred') + '">' + (active ? '★' : '☆') + ' <span>' + label + '</span></button>';
+    var active = partner.preferred === true;
+    var enabled = typeof partner.preferred === "boolean" && !preferredRefreshing && !preferredPending.has(partner.id);
+    var label = active ? "★ Preferred" : "☆ Prefer";
+    return verified + '<span data-preferred-slot="' + escapeHtml(partner.id) + '"><button class="' +
+      (detail ? 'recommendationsDetailPreferred' : 'recommendationPreferred') + '" type="button" ' + attribute +
+      ' aria-label="Preferred status for ' + escapeHtml(partner.name) + '" aria-pressed="' + active + '"' +
+      (enabled ? '' : ' disabled') + '>' + label + '</button></span>';
+  }
+
+  function updatePreferredButton(button, partner) {
+    if (!button) return;
+    var active = partner.preferred === true;
+    button.setAttribute("aria-pressed", String(active));
+    button.textContent = active ? "★ Preferred" : "☆ Prefer";
+    button.disabled = typeof partner.preferred !== "boolean" || preferredRefreshing || preferredPending.has(partner.id);
   }
 
   function amenitiesMarkup(partner) {
@@ -885,7 +909,7 @@
     document.getElementById("metricRecommended").textContent = partners.filter(function (partner) { return partner.recommendation === "yes"; }).length;
     document.getElementById("metricPending").textContent = partners.filter(function (partner) { return partner.recommendation === "pending"; }).length;
     document.getElementById("metricDue").textContent = partners.filter(function (partner) { return partner.followUpDue; }).length;
-    document.getElementById("metricPreferred").textContent = partners.filter(function (partner) { return partner.preferred; }).length;
+    document.getElementById("metricPreferred").textContent = Object.keys(preferredSelections).length ? Object.values(preferredSelections).filter(Boolean).length : "—";
     document.getElementById("metricReplies").textContent = replyConversationCount();
     document.querySelectorAll("[data-category-count]").forEach(function (element) {
       element.textContent = categoryPartners(element.dataset.categoryCount).length;
@@ -1077,6 +1101,7 @@
 
   function switchCategory(category) {
     activeCategory = category;
+    performance.setVisible(category === "accommodations");
     document.querySelectorAll("[data-category]").forEach(function (button) {
       button.setAttribute("aria-pressed", String(button.dataset.category === category));
     });
@@ -1176,11 +1201,9 @@
 
     var preferredButton = event.target.closest("[data-preferred]");
     if (preferredButton) {
-      partner.preferred = !partner.preferred;
-      storePartnerUpdate(partner);
-      updateMetrics();
-      renderCards();
-      showToast(partner.preferred ? "Marked as preferred" : "Preferred status removed");
+      performance.toggle(partner.id).then(function () {
+        if (preferredButton.isConnected) preferredButton.focus();
+      });
       return;
     }
 
@@ -1240,12 +1263,11 @@
       return;
     }
 
-    if (event.target.closest("[data-detail-preferred]")) {
-      partner.preferred = !partner.preferred;
-      storePartnerUpdate(partner);
-      updateMetrics();
-      renderCards();
-      showToast(partner.preferred ? "Marked as preferred" : "Preferred status removed");
+    var preferredButton = event.target.closest("[data-detail-preferred]");
+    if (preferredButton) {
+      performance.toggle(partner.id).then(function () {
+        if (preferredButton.isConnected) preferredButton.focus();
+      });
       return;
     }
 
@@ -1314,4 +1336,5 @@
   updateTypeOptions();
   renderCards();
   loadGuestEstimates();
+  performance.refresh();
 })();
