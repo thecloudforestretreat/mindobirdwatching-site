@@ -1,6 +1,6 @@
-import { lodgingPartners, partnerPerformanceCsv, performanceColumns } from './lodging-performance-model.mjs';
+import { lodgingBrands, lodgingPartners, lodgingProof, partnerPerformanceCsv, performanceColumns } from './lodging-performance-model.mjs';
 import { mountMonthlyLodging } from './lodging-monthly.mjs';
-import { mountStayHistory, stayFormData } from './lodging-stay-history.mjs';
+import { brandOptions, fetchStayHistory, mountStayHistory, stayFormData, stayPartners } from './lodging-stay-history.mjs';
 
 const endpoint = '/api/admin/lodging-performance';
 const stayEndpoint = '/api/admin/lodging-stays';
@@ -50,7 +50,10 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   const exportStatus = document.getElementById('lodgingPerformanceExportStatus');
   const exportButton = exportForm.querySelector('button');
   const stayForm = document.getElementById('confirmedStayForm');
+  const stayBrand = document.getElementById('confirmedStayBrand');
   const stayPartner = document.getElementById('confirmedStayPartner');
+  const stayCheckIn = stayForm.elements.namedItem('checkIn');
+  const stayEvidence = stayForm.elements.namedItem('evidence');
   const stayDate = document.getElementById('confirmedStayDate');
   const stayStatus = document.getElementById('confirmedStayStatus');
   const stayButton = stayForm.querySelector('button');
@@ -60,6 +63,8 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   let savingStay = false;
   let exporting = false;
   let refreshRequested = false;
+  let loadingStayPartners = false;
+  let partnerRequest = 0;
 
   const now = new Date();
   const easternMonth = new Intl.DateTimeFormat('en-CA', {
@@ -72,11 +77,11 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   exportMonth.max = year + '-' + month;
   exportMonth.value = new Date(Date.UTC(Number(year), Number(month) - 2, 1)).toISOString().slice(0, 7);
   const partners = [...lodgingPartners].sort((a, b) => a.name.localeCompare(b.name));
-  for (const partner of partners) {
-    exportPartner.add(new Option(partner.name, partner.id));
-    stayPartner.add(new Option(partner.name, partner.id));
-  }
-  stayPartner.add(new Option('Choose a property', '', true, true), 0);
+  for (const partner of partners) exportPartner.add(new Option(partner.name, partner.id));
+  brandOptions(stayBrand);
+  stayPartners(stayPartner, partners);
+  stayEvidence.add(new Option('Choose a source', ''));
+  for (const proof of lodgingProof) stayEvidence.add(new Option(proof, proof));
 
   const monthly = mountMonthlyLodging({ maxMonth: exportMonth.max, defaultMonth: exportMonth.value, download });
   const history = mountStayHistory({ partners, today: stayDate.max, onChange: () => {
@@ -134,7 +139,8 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   function refreshUI() {
     onPreferred(report?.preferred || {}, pending, refreshing || savingStay);
     refreshButton.disabled = refreshing || savingStay || pending.size > 0;
-    stayButton.disabled = refreshing || savingStay || exporting || pending.size > 0;
+    stayBrand.disabled = savingStay;
+    stayButton.disabled = refreshing || savingStay || exporting || loadingStayPartners || stayPartner.disabled || pending.size > 0;
     exportButton.disabled = savingStay || exporting;
     render();
   }
@@ -207,6 +213,35 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   refreshButton.addEventListener('click', refresh);
   sort.addEventListener('change', render);
 
+  stayBrand.addEventListener('change', async () => {
+    const token = ++partnerRequest;
+    const master = stayBrand.value === 'MT';
+    for (const field of [stayCheckIn, stayEvidence]) {
+      field.disabled = !master;
+      field.closest('label').hidden = !master;
+    }
+    loadingStayPartners = master;
+    stayPartner.disabled = master;
+    stayPartners(stayPartner, master ? [] : partners);
+    stayStatus.textContent = master ? 'Loading Mindo Tours properties…' : '';
+    refreshUI();
+    if (!master) return;
+    try {
+      const result = await fetchStayHistory('MT');
+      if (token !== partnerRequest) return;
+      stayPartners(stayPartner, result.partners);
+      stayPartner.disabled = false;
+      stayStatus.textContent = '';
+    } catch {
+      if (token === partnerRequest) stayStatus.textContent = 'Mindo Tours properties could not load. Switch brands and try again.';
+    } finally {
+      if (token === partnerRequest) {
+        loadingStayPartners = false;
+        refreshUI();
+      }
+    }
+  });
+
   stayForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (stayButton.disabled || !stayForm.reportValidity()) return;
@@ -219,18 +254,19 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
         method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.ok || result.date !== body.date) {
+      if (!response.ok || !result?.ok || result.date !== body.date || result.brand !== body.brand) {
         stayStatus.textContent = result?.error || 'The partner sheet did not confirm the save.';
         return;
       }
       stayForm.elements.namedItem('reference').value = '';
       stayForm.elements.namedItem('guests').value = '';
+      stayEvidence.value = '';
       const monthName = new Intl.DateTimeFormat('en-US', {
         month: 'long', year: 'numeric', timeZone: 'UTC',
       }).format(new Date(result.date + 'T00:00:00Z'));
       stayStatus.textContent = result.existing
-        ? 'This stay is already in the ' + monthName + ' report.'
-        : 'Confirmed stay saved to the partner sheet for ' + monthName + '.';
+        ? 'This stay is already in the ' + lodgingBrands.get(body.brand) + ' report for ' + monthName + '.'
+        : 'Confirmed stay saved for ' + lodgingBrands.get(body.brand) + ' · ' + monthName + '.';
       history.refresh();
       monthly.refresh();
       await refresh();

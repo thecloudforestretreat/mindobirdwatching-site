@@ -1,3 +1,5 @@
+import { lodgingBrands } from './lodging-performance-model.mjs';
+
 const endpoint = '/api/admin/lodging-stays';
 const pageSize = 25;
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -7,6 +9,9 @@ export function stayFormData(form) {
   return {
     partnerId: fields.get('partnerId'), date: fields.get('date'), reference: fields.get('reference'),
     guests: fields.get('guests') ? Number(fields.get('guests')) : null,
+    ...(fields.has('brand') ? { brand: fields.get('brand') } : {}),
+    ...(fields.has('checkIn') ? { checkIn: fields.get('checkIn') } : {}),
+    ...(fields.has('evidence') ? { evidence: fields.get('evidence') } : {}),
   };
 }
 
@@ -17,8 +22,26 @@ function text(tag, value, className) {
   return node;
 }
 
+export function brandOptions(select) {
+  for (const [code, label] of lodgingBrands) select.add(new Option(label, code));
+}
+
+export function stayPartners(select, partners, placeholder = 'Choose a property') {
+  select.replaceChildren(new Option(placeholder, ''), ...[...partners]
+    .sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => new Option(name, id)));
+}
+
+export async function fetchStayHistory(brand, filters = {}) {
+  const query = new URLSearchParams({ brand, ...filters });
+  const response = await fetch(endpoint + '?' + query, { cache: 'no-store' });
+  const data = await response.json();
+  if (!response.ok || !data.ok || data.brand !== brand) throw new Error('History unavailable');
+  return data;
+}
+
 export function mountStayHistory({ partners, today, onChange }) {
   const history = document.getElementById('lodgingStayHistory');
+  const brandFilter = document.getElementById('lodgingStayFilterBrand');
   const partnerFilter = document.getElementById('lodgingStayFilterPartner');
   const statusFilter = document.getElementById('lodgingStayFilterStatus');
   const refreshButton = document.getElementById('lodgingStayRefresh');
@@ -34,6 +57,7 @@ export function mountStayHistory({ partners, today, onChange }) {
   const title = document.getElementById('lodgingStayDialogTitle');
   const context = document.getElementById('lodgingStayDialogContext');
   const cancelNote = document.getElementById('lodgingStayCancelNote');
+  const checkInField = document.getElementById('lodgingStayCheckInField');
   const dialogStatus = document.getElementById('lodgingStayDialogStatus');
   const submit = form.querySelector('[type="submit"]');
   const dismiss = [...form.querySelectorAll('[data-stay-dialog-close]')];
@@ -45,25 +69,29 @@ export function mountStayHistory({ partners, today, onChange }) {
   let activeButton;
 
   input('date').max = today;
-  for (const partner of partners) {
-    input('partnerId').add(new Option(partner.name, partner.id));
-    partnerFilter.add(new Option(partner.name, partner.id));
-  }
+  let catalog = partners;
+  brandOptions(brandFilter);
+  stayPartners(partnerFilter, catalog, 'All properties');
 
   function showDialog(action, row, trigger) {
-    current = { action, row };
+    current = { action, row, brand: brandFilter.value };
     activeButton = trigger;
     const editing = action === 'edit';
     fields.hidden = !editing;
     cancelNote.hidden = editing;
     [...fields.querySelectorAll('input, select')].forEach(field => { field.disabled = !editing; });
     title.textContent = editing ? 'Edit stay' : 'Cancel logged stay';
-    context.textContent = row.partner_name + ' · ' + row.reference;
+    context.textContent = lodgingBrands.get(current.brand) + ' · ' + row.partner_name + ' · ' + row.reference;
+    checkInField.hidden = !editing || current.brand !== 'MT';
+    input('checkIn').disabled = checkInField.hidden;
     submit.textContent = editing ? 'Save changes' : 'Mark canceled';
     submit.classList.toggle('lodgingStayDanger', !editing);
     dialogStatus.textContent = '';
     if (editing) {
+      stayPartners(input('partnerId'), catalog);
       input('partnerId').value = row.partnerId;
+      input('partnerId').disabled = Boolean(row.fixed_property);
+      input('checkIn').value = row.check_in ?? '';
       input('date').value = row.date;
       input('reference').value = row.reference;
       input('guests').value = row.guests ?? '';
@@ -80,6 +108,7 @@ export function mountStayHistory({ partners, today, onChange }) {
     const date = row.date ? dateFormat.format(new Date(row.date + 'T00:00:00Z')) : 'Date unavailable';
     const guests = row.guests == null ? '' : row.guests + (row.guests === 1 ? ' guest' : ' guests');
     details.append(text('span', row.status, 'lodgingStayBadge'), text('span', [date, guests].filter(Boolean).join(' · ')));
+    if (row.check_in) details.append(text('span', 'Check-in ' + dateFormat.format(new Date(row.check_in + 'T00:00:00Z'))));
     const controls = text('div', '', 'lodgingStayRowActions');
     if (row.editable) {
       for (const [action, label] of [['edit', 'Edit'], ['cancel', 'Cancel stay']]) {
@@ -103,12 +132,15 @@ export function mountStayHistory({ partners, today, onChange }) {
     pages.hidden = true;
     status.textContent = 'Loading stay history…';
     refreshButton.disabled = true;
-    const query = new URLSearchParams({ page, partner: partnerFilter.value, status: statusFilter.value });
+    const brand = brandFilter.value;
+    const partner = partnerFilter.value;
     try {
-      const response = await fetch(endpoint + '?' + query, { cache: 'no-store' });
-      const result = await response.json();
+      const result = await fetchStayHistory(brand, { page, partner, status: statusFilter.value });
       if (id !== requestNo) return;
-      if (!response.ok || !result.ok) throw new Error('History unavailable');
+      catalog = brand === 'MT' ? result.partners : partners;
+      stayPartners(partnerFilter, catalog, 'All properties');
+      if (catalog.some(item => item.id === partner)) partnerFilter.value = partner;
+      partnerFilter.disabled = false;
       const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
       if (page > lastPage) {
         page = lastPage;
@@ -131,6 +163,12 @@ export function mountStayHistory({ partners, today, onChange }) {
 
   history.addEventListener('toggle', () => { if (history.open) refresh(); });
   refreshButton.addEventListener('click', () => refresh());
+  brandFilter.addEventListener('change', () => {
+    page = 1;
+    stayPartners(partnerFilter, [], 'All properties');
+    partnerFilter.disabled = true;
+    refresh();
+  });
   for (const field of [partnerFilter, statusFilter]) {
     field.addEventListener('change', () => { page = 1; refresh(); });
   }
@@ -146,9 +184,10 @@ export function mountStayHistory({ partners, today, onChange }) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (changing || !current) return;
-    const { action, row } = current;
-    const body = { action, referralId: row.referral_id, revision: row.revision,
+    const { action, row, brand } = current;
+    const body = { action, brand, referralId: row.referral_id, revision: row.revision,
       ...(action === 'edit' ? stayFormData(form) : {}) };
+    if (action === 'edit' && row.fixed_property) body.partnerId = row.partnerId;
     changing = true;
     dialogStatus.textContent = 'Saving to the partner sheet…';
     submit.disabled = true;
@@ -158,7 +197,7 @@ export function mountStayHistory({ partners, today, onChange }) {
         method: 'PATCH', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.ok) {
+      if (!response.ok || !result?.ok || result.brand !== brand) {
         dialogStatus.textContent = result?.error || 'Could not verify the change. Refresh before retrying.';
         return;
       }
