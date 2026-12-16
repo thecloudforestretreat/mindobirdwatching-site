@@ -4,7 +4,7 @@ import { mountLodgingPerformance } from "./lodging-performance.mjs";
 (function () {
   "use strict";
 
-  document.documentElement.dataset.recommendationsBuild = "2026.12.16.1";
+  document.documentElement.dataset.recommendationsBuild = "2026.12.16.2";
 
   var STORAGE_KEY = "mbw-recommendations-dashboard-v1";
   var CATEGORY_LABELS = {

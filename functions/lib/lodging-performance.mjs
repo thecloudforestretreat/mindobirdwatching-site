@@ -47,9 +47,9 @@ export async function lodgingSheetCall(env, body, send = fetch) {
     redirect: 'error',
     signal: AbortSignal.timeout(14000),
   });
-  if (!response.ok) throw new Error('lodging_sheet_unavailable');
+  if (!response.ok) throw new Error('lodging_sheet_http_' + response.status);
   const result = await response.json();
-  if (!result?.ok) throw new Error('lodging_sheet_unavailable');
+  if (!result?.ok) throw new Error('lodging_sheet_invalid_response');
   return result;
 }
 
@@ -63,7 +63,10 @@ export async function lodgingPerformance(env, period) {
     lodgingSheetCall(env, { action: 'read', start: period.start, end: period.end }),
   ]);
   const activities = activity.status === 'fulfilled' ? activity.value : null;
-  const sheetData = sheet.status === 'fulfilled' ? sheet.value : null;
+  const sheetData = sheet.status === 'fulfilled' && Array.isArray(sheet.value?.partners) ? sheet.value : null;
+  const sheetError = sheetData ? undefined
+    : /^lodging_sheet_[a-z0-9_]+$/.test(sheet.reason?.message || '')
+      ? sheet.reason.message : 'lodging_sheet_unavailable';
   const locations = new Map([...partnerLocations].map(([id, locationId]) => [locationId, id]));
   const preferred = {};
   const connected = new Set();
@@ -88,5 +91,5 @@ export async function lodgingPerformance(env, period) {
       confirmedStays: connected.has(locationId) ? stays.get(locationId) ?? null : null,
     };
   });
-  return { ok: true, period, websiteAvailable: Boolean(activities), sheetAvailable: Boolean(sheetData), preferred, rows };
+  return { ok: true, period, websiteAvailable: Boolean(activities), sheetAvailable: Boolean(sheetData), sheetError, preferred, rows };
 }
