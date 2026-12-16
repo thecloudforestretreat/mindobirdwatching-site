@@ -141,7 +141,7 @@ export async function linkAmazonReferral(db, env, id, actor) {
           email: record.email, guest_email: record.email, status: "active", guest_type: "Amazon trip inquiry",
           total_inquiries: "1", total_confirmed_bookings: "0", created_at: record.created_at, updated_at: record.updated_at,
         },
-      }, env);
+      }, env, { protectedGateway: true });
       const verified = await result.json();
       target = verified.record;
       if (!result.ok || target?.inquiry_id !== proposed || !isAmazonCrmLead(target)) {
