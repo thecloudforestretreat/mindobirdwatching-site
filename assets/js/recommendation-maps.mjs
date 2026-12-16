@@ -1,4 +1,4 @@
-import { distanceFromSign, lodgingPins, mindoSign } from './recommendation-map-pins.mjs?v=2';
+import { distanceFromSign, lodgingPins, mindoSign } from './recommendation-map-pins.mjs?v=3';
 
 const radiusMeters = 4000;
 const spanish = document.documentElement.lang.startsWith('es');
@@ -20,6 +20,7 @@ const labels = spanish ? {
   walkDistance: distance => `Recorrido de ${distance}`,
   resetOverview: 'Volver a la vista de 4 km',
   resetRoute: 'Centrar en la ruta a pie',
+  resetLocation: 'Volver a ver el alojamiento y las letras de Mindo',
   expand: 'Ampliar',
   collapse: 'Reducir',
   closePhoto: 'Cerrar foto',
@@ -40,6 +41,7 @@ const labels = spanish ? {
   walkDistance: distance => `${distance} by route`,
   resetOverview: 'Reset to the 4 km view',
   resetRoute: 'Reset to the walking route',
+  resetLocation: 'Show the lodging and the MINDO sign again',
   expand: 'Expand',
   collapse: 'Shrink',
   closePhoto: 'Close photo',
@@ -66,7 +68,7 @@ function lodgingEntry(id, name, url) {
 function popup(entry) {
   const box = document.createElement('div');
   const name = document.createElement('strong');
-  name.textContent = entry.name;
+  name.textContent = entry.pin.landmark || entry.name;
   const distance = document.createElement('p');
   distance.textContent = distanceLabel(entry);
   box.append(name, distance);
@@ -165,15 +167,17 @@ function mountMap(root, getEntries, isHub) {
   const markers = leaflet.layerGroup().addTo(map);
   const options = { padding: [20, 20], maxZoom: 16, animate: false };
   const mapped = () => getEntries().filter(entry => entry.pin);
+  let overview;
   const resetView = () => {
     selected = null;
     map.closePopup();
     const bounds = isHub ? ring.getBounds() : [mindoSign, detail.pin.point, ...(path || [])];
     map.fitBounds(bounds, isHub ? { ...options, padding: [20, 10] } : {
       ...options,
-      paddingTopLeft: [58, 34],
+      paddingTopLeft: [58, 54],
       paddingBottomRight: [24, 24],
     });
+    overview = { center: map.getCenter(), zoom: map.getZoom() };
   };
   const updateStatus = () => {
     if (!isHub) return;
@@ -230,7 +234,7 @@ function mountMap(root, getEntries, isHub) {
   const reset = leaflet.DomUtil.create('button', 'recMapReset', zoom.getContainer());
   reset.type = 'button';
   reset.dataset.mapReset = '';
-  reset.title = isHub ? labels.resetOverview : labels.resetRoute;
+  reset.title = isHub ? labels.resetOverview : path ? labels.resetRoute : labels.resetLocation;
   reset.setAttribute('aria-label', reset.title);
   reset.textContent = '↺';
   reset.addEventListener('click', refresh);
@@ -273,6 +277,15 @@ function mountMap(root, getEntries, isHub) {
     maxZoom: 19,
     referrerPolicy: 'strict-origin-when-cross-origin',
   }).addTo(map);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => {
+      const { x, y } = map.getSize();
+      if (!canvas.clientWidth || !canvas.clientHeight || (x === canvas.clientWidth && y === canvas.clientHeight)) return;
+      const usingOverview = overview && map.getZoom() === overview.zoom && map.getCenter().equals(overview.center);
+      map.invalidateSize({ animate: false });
+      if (usingOverview) refresh();
+    }).observe(canvas);
+  }
 
   return {
     refresh,
@@ -300,12 +313,19 @@ function init(root) {
   let map;
   let viewport;
 
-  if (detail?.pin.walk) {
+  if (detail?.pin?.walk) {
     const { minutes, meters } = detail.pin.walk;
-    const distance = meters.map(value => kilometerNumber.format(value / 1000)).join('–') + '\u00a0km';
+    const distance = meters.length === 1
+      ? formatDistance(meters[0])
+      : meters.map(value => kilometerNumber.format(value / 1000)).join('–') + '\u00a0km';
     root.querySelector('[data-map-walk-time]').textContent = labels.walkTime(minutes.join('–'));
     root.querySelector('[data-map-walk-distance]').textContent = labels.walkDistance(distance);
     root.querySelector('[data-map-walk]').hidden = false;
+  }
+  const locationDistance = root.querySelector('[data-map-location-distance]');
+  if (locationDistance && detail?.pin) {
+    locationDistance.textContent = `${formatDistance(detail.distance)} ${labels.distance}`;
+    locationDistance.hidden = false;
   }
 
   const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : [detail];
