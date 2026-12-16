@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import {
   amazonCrmProjections, linkAmazonReferral, matchingCrmInquiry, projectAmazonLead,
   referralCrmRecord, visibleAmazonCrmLead,
@@ -61,7 +62,9 @@ test("a referral link persists across retries and only standalone CRM inquiries 
   const lead = await createLead(db, { ...referral, brand: "experience_the_amazon" }, "staff@example.test");
   const rows = [];
   let creates = 0;
-  t.mock.method(globalThis, "fetch", async (_url, options) => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://crm.example.test");
+    assert.equal(options.headers["X-MBW-CRM-Key"], "test");
     const payload = JSON.parse(new URLSearchParams(options.body).get("payload"));
     if (payload.action === "create_guest_and_inquiry") {
       creates++;
@@ -78,4 +81,18 @@ test("a referral link persists across retries and only standalone CRM inquiries 
   assert.equal(creates, 1);
   rows.push(amazon, { ...amazon, inquiry_id: "INQ-QA-ARCHIVED", status: "duplicate" });
   assert.deepEqual((await amazonCrmProjections(db, env)).map(row => row.crm_inquiry_id), [amazon.inquiry_id]);
+});
+
+const gatewayRequest = new Function("$input", readFileSync(new URL("../../deployment/mobile-app/crm-gateway-request.js", import.meta.url), "utf8"));
+
+test("the protected gateway permits only branded, reference-bound Amazon creates", () => {
+  const request = body => gatewayRequest({ first: () => ({ json: { body: { payload: JSON.stringify(body) } } }) });
+  const record = referralCrmRecord(referral, "INQ-" + referral.reference, "G-" + referral.reference);
+  const payload = { action: "create_guest_and_inquiry", request_id: referral.reference.slice(4), record, guest_row: { guest_id: record.guest_id } };
+  const [result] = request({ ...payload, inquiry_row: { inquiry_id: "INQ-UNRELATED", payment_status: "paid" } });
+  assert.deepEqual(JSON.parse(result.json.payload).inquiry_row, record);
+  for (const patch of [{ marketing_brand_id: "mbw" }, { inquiry_id: "INQ-UNRELATED" }, { payment_status: "paid" }]) {
+    assert.throws(() => request({ ...payload, record: { ...record, ...patch } }), /Invalid Amazon referral/);
+  }
+  assert.equal(request({ action: "list_inquiries" })[0].json.action, "list_inquiries");
 });

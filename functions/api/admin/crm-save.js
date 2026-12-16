@@ -1,6 +1,6 @@
 import { invalidateInquiryIndex } from "../../lib/crm-inquiry-index.mjs";
 import { authorize } from "../whatsapp/index.js";
-import { extractRecords } from "../../lib/mobile-crm.mjs";
+import { crmCall, extractRecords } from "../../lib/mobile-crm.mjs";
 
 const CRM = "https://n8n.mindobirdwatching.com/webhook/mbw-crm-admin-api";
 const actions = new Set(["update_inquiry", "create_guest_and_inquiry", "create_returning_inquiry"]);
@@ -53,7 +53,8 @@ export async function onRequestPost({request, env}) {
 
 // The HTTP route controls its own rollout. Internal callers must already have
 // authenticated and authorized the staff request.
-export async function saveVerifiedInquiry(body, env) {
+export async function saveVerifiedInquiry(body, env, { protectedGateway = false } = {}) {
+  const call = protectedGateway ? (payload, timeout) => crmCall(env, payload.action, payload, timeout) : callCrm;
   const {action, request_id: requestId, record, guest_row: guestRow, expected_updated_at: expectedUpdatedAt, expected_archived: expectedArchived} = body || {};
   if (!actions.has(action) || !uuid.test(requestId || "") || !record || !inquiryId.test(record.inquiry_id || "") ||
       (action !== "update_inquiry" && (!guestRow || !record.guest_id || guestRow.guest_id !== record.guest_id))) {
@@ -82,14 +83,14 @@ export async function saveVerifiedInquiry(body, env) {
       // A create payload can predate the durable claim. Persist the claim
       // timestamp so read-back can distinguish the new row from stale data.
       const writeRecord = action === "update_inquiry" ? record : {...record, updated_at:entry.started_at};
-      const upstream = await callCrm({action, record:writeRecord, inquiry_row:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
+      const upstream = await call({action, record:writeRecord, inquiry_row:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
       if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
     }
     catch (error) { upstreamStatus = error.status; /* An ambiguous write may already have committed. */ }
     finally { await invalidateInquiryIndex(env); }
   }
   try {
-    const read = await callCrm({action:"list_inquiries", filters:{inquiry_id:record.inquiry_id}, verification_only:true}, 8500);
+    const read = await call({action:"list_inquiries", filters:{inquiry_id:record.inquiry_id}, verification_only:true}, 8500);
     if (read?.ok === false || read?.success === false) throw new Error("read_failed");
     const rows = extractRecords(read).filter(row => clean(row.inquiry_id) === clean(record.inquiry_id));
     const saved = rows.length === 1 ? rows[0] : null;
