@@ -88,9 +88,15 @@ test('authenticates requests, blocks cross-origin changes, and verifies the upst
   const upstream = await lodgingSheetCall({ N8N_CRM_ADMIN_TOKEN: 'fixture' }, { action: 'read' }, async (url, init) => {
     assert.ok(url.endsWith('/mbw-lodging-partners'));
     assert.equal(init.headers['X-MBW-CRM-Key'], 'fixture');
+    assert.equal(init.redirect, 'manual');
     return Response.json({ ok: true, partners: [] });
   });
   assert.deepEqual(upstream, { ok: true, partners: [] });
+  await assert.rejects(
+    lodgingSheetCall({ N8N_CRM_ADMIN_TOKEN: 'fixture' }, { action: 'read' }, async () =>
+      Response.redirect('https://example.com/', 302)),
+    /lodging_sheet_http_302/,
+  );
   const original = globalThis.fetch;
   try {
     globalThis.fetch = async (url, init) => {
