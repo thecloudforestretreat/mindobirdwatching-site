@@ -41,7 +41,7 @@ return [{ json: validateLodgingRequest($input.first().json.body, ${locations}) }
 return [{ json: prepareLodgingSheetResult($input.first().json.valueRanges, $('Validate request').first().json, ${locations}) }];`),
     node('if', 'Save Preferred?', 2.2, [960, 0], {
       conditions: { options: { caseSensitive: true, typeValidation: 'strict', version: 2 }, combinator: 'and',
-        conditions: [{ id: randomUUID(), leftValue: '={{ $json.action }}', rightValue: 'set_preferred', operator: { type: 'string', operation: 'equals' } }] },
+        conditions: [{ id: randomUUID(), leftValue: "={{ $json.action || 'read' }}", rightValue: 'set_preferred', operator: { type: 'string', operation: 'equals' } }] },
     }),
     google('Write Preferred checkbox', [1200, -120], `={{ '${sheetValues}/' + encodeURIComponent('partner_details!BT' + $json.row) + '?valueInputOption=RAW' }}`, {
       method: 'PUT', sendBody: true, specifyBody: 'json', jsonBody: '={{ JSON.stringify({ values: [[$json.preferred]] }) }}',
