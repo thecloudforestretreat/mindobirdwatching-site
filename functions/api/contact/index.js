@@ -55,6 +55,15 @@ export async function onRequestPost({ request, env }) {
       return iframeReply("ok", "");
     }
 
+    // Drop unsolicited gambling promotions before forwarding the submission.
+    const message = formData.getAll("message_questions").join(" ");
+    const jackpotLink = /https?:\/\/(?:www\.)?itsjackpottime\.com(?:[/?#\s]|$)/i.test(message);
+    if (jackpotLink || (/https?:\/\//i.test(message)
+        && /\b(?:gambling|casino|winnings|spin away|apuestas|casino en línea)\b/i.test(message)
+        && /\b(?:claim|bonus(?:es)?|rewards?|reclama|bonos?|premios?)\b/i.test(message))) {
+      return iframeReply("ok", "");
+    }
+
     // Turnstile token from the browser
     const token = formData.get("cf-turnstile-response");
     if (!token) {
