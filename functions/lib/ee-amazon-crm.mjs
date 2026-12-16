@@ -1,5 +1,6 @@
 import { REF, activity, decodeLead, text } from "./ee-referrals.mjs";
-import { crmCall, listRecords } from "./mobile-crm.mjs";
+import { listRecords } from "./mobile-crm.mjs";
+import { saveVerifiedInquiry } from "../api/admin/crm-save.js";
 
 export const AMAZON_BRAND = "experience-the-amazon";
 export const AMAZON_REFERRAL_BRAND = "experience_the_amazon";
@@ -129,13 +130,17 @@ export async function linkAmazonReferral(db, env, id, actor) {
       const existing = rows.find(row => matchesIdentity(referral, row) && clean(row.guest_id));
       const guestId = existing?.guest_id || "G-" + referral.reference;
       const record = referralCrmRecord(referral, proposed, guestId);
-      // A timed-out write may still succeed. The stable inquiry ID lets a later attempt find it.
-      await crmCall(env, existing ? "create_returning_inquiry" : "create_guest_and_inquiry", {
-        record, guest_row: record, inquiry_row: record,
-      });
-      const verified = await listRecords(env, "list_inquiries", { inquiry_id: proposed });
-      target = verified.find(row => row.inquiry_id === proposed && isAmazonCrmLead(row));
-      if (!target) throw Error("The CRM save has not been verified. Refresh before retrying.");
+      // Use the same verified write as Guest CRM. Both the request and inquiry
+      // identifiers stay stable even when an upstream write times out.
+      const result = await saveVerifiedInquiry({
+        action: existing ? "create_returning_inquiry" : "create_guest_and_inquiry",
+        request_id: referral.reference.slice(4), record, guest_row: record,
+      }, env);
+      const verified = await result.json();
+      target = verified.record;
+      if (!result.ok || target?.inquiry_id !== proposed || !isAmazonCrmLead(target)) {
+        throw Error("The CRM save has not been verified. Refresh before retrying.");
+      }
     }
     const linked = await db.prepare("UPDATE ee_amazon_crm_links SET crm_inquiry_id=?,lease_token=NULL,lease_until=0 WHERE lead_id=? AND lease_token=?")
       .bind(target.inquiry_id, id, token).run();
