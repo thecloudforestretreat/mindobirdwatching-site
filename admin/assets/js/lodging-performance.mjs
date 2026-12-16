@@ -1,6 +1,7 @@
 import { lodgingPartners, partnerPerformanceCsv, performanceColumns } from './lodging-performance-model.mjs';
 
 const endpoint = '/api/admin/lodging-performance';
+const stayEndpoint = '/api/admin/lodging-stays';
 const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const numberLabel = new Intl.NumberFormat('en-US');
 
@@ -46,9 +47,16 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   const exportMonth = document.getElementById('lodgingPerformanceExportMonth');
   const exportStatus = document.getElementById('lodgingPerformanceExportStatus');
   const exportButton = exportForm.querySelector('button');
+  const stayForm = document.getElementById('confirmedStayForm');
+  const stayPartner = document.getElementById('confirmedStayPartner');
+  const stayDate = document.getElementById('confirmedStayDate');
+  const stayStatus = document.getElementById('confirmedStayStatus');
+  const stayButton = stayForm.querySelector('button');
   const pending = new Set();
   let report;
   let refreshing = false;
+  let savingStay = false;
+  let exporting = false;
 
   const now = new Date();
   const easternMonth = new Intl.DateTimeFormat('en-CA', {
@@ -56,9 +64,16 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   }).formatToParts(now);
   const year = easternMonth.find(part => part.type === 'year').value;
   const month = easternMonth.find(part => part.type === 'month').value;
+  const day = easternMonth.find(part => part.type === 'day').value;
+  stayDate.max = stayDate.value = year + '-' + month + '-' + day;
   exportMonth.max = year + '-' + month;
   exportMonth.value = new Date(Date.UTC(Number(year), Number(month) - 2, 1)).toISOString().slice(0, 7);
-  exportPartner.replaceChildren(...[...lodgingPartners].sort((a, b) => a.name.localeCompare(b.name)).map(partner => new Option(partner.name, partner.id)));
+  const partners = [...lodgingPartners].sort((a, b) => a.name.localeCompare(b.name));
+  for (const partner of partners) {
+    exportPartner.add(new Option(partner.name, partner.id));
+    stayPartner.add(new Option(partner.name, partner.id));
+  }
+  stayPartner.add(new Option('Choose a property', '', true, true), 0);
 
   function render() {
     const rows = report?.rows || [];
@@ -97,7 +112,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
         button.dataset.lodgingPreferred = row.id;
         button.setAttribute('aria-label', 'Preferred status for ' + row.name);
         button.setAttribute('aria-pressed', String(row.preferred));
-        button.disabled = refreshing || pending.has(row.id);
+        button.disabled = refreshing || savingStay || pending.has(row.id);
         cell.append(button);
       } else {
         cell.textContent = '—';
@@ -108,7 +123,10 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   }
 
   function refreshUI() {
-    onPreferred(report?.preferred || {}, pending, refreshing);
+    onPreferred(report?.preferred || {}, pending, refreshing || savingStay);
+    refreshButton.disabled = refreshing || savingStay || pending.size > 0;
+    stayButton.disabled = refreshing || savingStay || exporting || pending.size > 0;
+    exportButton.disabled = savingStay || exporting;
     render();
   }
 
@@ -138,7 +156,7 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
 
   async function toggle(id) {
     const active = report?.preferred?.[id];
-    if (typeof active !== 'boolean' || refreshing || pending.has(id)) return;
+    if (typeof active !== 'boolean' || refreshing || savingStay || pending.has(id)) return;
     const row = report.rows.find(item => item.id === id);
     pending.add(id);
     refreshButton.disabled = true;
@@ -174,12 +192,50 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
   refreshButton.addEventListener('click', refresh);
   sort.addEventListener('change', render);
 
+  stayForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (stayButton.disabled || !stayForm.reportValidity()) return;
+    const fields = new FormData(stayForm);
+    const body = {
+      partnerId: fields.get('partnerId'), date: fields.get('date'),
+      reference: fields.get('reference'), guests: fields.get('guests') ? Number(fields.get('guests')) : null,
+    };
+    savingStay = true;
+    stayStatus.textContent = 'Checking the partner sheet…';
+    refreshUI();
+    try {
+      const response = await fetch(stayEndpoint, {
+        method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok || result.date !== body.date) {
+        stayStatus.textContent = result?.error || 'The partner sheet did not confirm the save.';
+        return;
+      }
+      stayForm.elements.namedItem('reference').value = '';
+      stayForm.elements.namedItem('guests').value = '';
+      const monthName = new Intl.DateTimeFormat('en-US', {
+        month: 'long', year: 'numeric', timeZone: 'UTC',
+      }).format(new Date(result.date + 'T00:00:00Z'));
+      stayStatus.textContent = result.existing
+        ? 'This stay is already in the ' + monthName + ' report.'
+        : 'Confirmed stay saved to the partner sheet for ' + monthName + '.';
+      await refresh();
+    } catch {
+      stayStatus.textContent = 'Could not confirm the save. Try the same reference again in one minute.';
+    } finally {
+      savingStay = false;
+      refreshUI();
+    }
+  });
+
   exportForm.addEventListener('submit', async event => {
     event.preventDefault();
     const selectedMonth = exportMonth.value;
     const id = exportPartner.value;
-    if (!exportForm.reportValidity()) return;
-    exportButton.disabled = true;
+    if (exportButton.disabled || !exportForm.reportValidity()) return;
+    exporting = true;
+    refreshUI();
     exportStatus.textContent = 'Preparing report…';
     try {
       const monthly = await fetchReport('?month=' + encodeURIComponent(selectedMonth));
@@ -190,7 +246,8 @@ export function mountLodgingPerformance({ onPreferred, showToast }) {
     } catch {
       exportStatus.textContent = 'This report could not be downloaded. Try again.';
     } finally {
-      exportButton.disabled = false;
+      exporting = false;
+      refreshUI();
     }
   });
 

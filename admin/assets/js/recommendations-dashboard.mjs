@@ -1,6 +1,6 @@
 /* MBW Admin Recommendations Dashboard */
 import { partnerLocations } from "./lodging-performance-model.mjs";
-import { mountLodgingPerformance } from "./lodging-performance.mjs";
+import { mountLodgingPerformance } from "./lodging-performance.mjs?v=confirmed-stays-1";
 (function () {
   "use strict";
 
