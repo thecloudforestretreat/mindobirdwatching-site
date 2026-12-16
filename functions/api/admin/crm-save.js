@@ -83,14 +83,18 @@ export async function saveVerifiedInquiry(body, env, { protectedGateway = false 
       // A create payload can predate the durable claim. Persist the claim
       // timestamp so read-back can distinguish the new row from stale data.
       const writeRecord = action === "update_inquiry" ? record : {...record, updated_at:entry.started_at};
-      const upstream = await call({action, record:writeRecord, inquiry_row:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived}, 17000);
+      const payload = {action, record:writeRecord, guest_row:guestRow, request_id:requestId, expected_updated_at:expectedUpdatedAt, expected_archived:expectedArchived};
+      if (!protectedGateway) payload.inquiry_row = writeRecord; // The protected gateway supplies this alias.
+      const upstream = await call(payload, 17000);
       if (upstream?.error === "inquiry_revision_conflict") return result(409, {ok:false,error:upstream.error});
     }
     catch (error) { upstreamStatus = error.status; /* An ambiguous write may already have committed. */ }
     finally { await invalidateInquiryIndex(env); }
   }
   try {
-    const read = await call({action:"list_inquiries", filters:{inquiry_id:record.inquiry_id}, verification_only:true}, 8500);
+    const lookup = {action:"list_inquiries", filters:{inquiry_id:record.inquiry_id}, verification_only:true};
+    const firstRead = call(lookup, 8500);
+    const read = await (protectedGateway ? firstRead.catch(() => call(lookup, 8500)) : firstRead);
     if (read?.ok === false || read?.success === false) throw new Error("read_failed");
     const rows = extractRecords(read).filter(row => clean(row.inquiry_id) === clean(record.inquiry_id));
     const saved = rows.length === 1 ? rows[0] : null;

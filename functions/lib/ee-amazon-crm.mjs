@@ -97,7 +97,7 @@ export function referralCrmRecord(referral, inquiryId, guestId) {
     source_page: "https://experiencetheamazon.com/contact/", marketing_brand_id: AMAZON_BRAND, billing_brand_id: "mbw",
     requested_date: dates[0] || "", requested_date_start: dates[0] || "", requested_date_end: dates[1] || dates[0] || "",
     requested_date_text: clean(referral.travel_dates), guest_count: clean(referral.guest_count),
-    guest_count_text: clean(referral.guest_count), notes: clean(referral.request), message_questions: clean(referral.request),
+    guest_count_text: clean(referral.guest_count), message_questions: clean(referral.request),
     internal_notes: "Linked from Guest Referrals · " + referral.reference,
     tour_type: "Amazon trip inquiry", tour_category: "Amazon trip inquiry", interest_category: "Amazon trip inquiry",
     service_type: "Custom", record_type: "guest", status: "new", quote_status: "not_sent", payment_status: "unpaid",
