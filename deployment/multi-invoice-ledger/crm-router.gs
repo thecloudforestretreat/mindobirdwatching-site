@@ -281,6 +281,7 @@ function routeAllNewRawRows() {
     return mapWhatsappInquiryRow_(row, rowNumber, whatsappGuestLookup);
   }, startedAt, maxMillis, stats);
   routeRawSheetRows_(ss, "pending_guests", alreadyRouted, mapPendingGuestRow_, startedAt, maxMillis, stats);
+  routeAmazonFormReceipts_(ss, alreadyRouted, startedAt, maxMillis, stats);
 
   // Recurring routing is intentionally append/update-only. Destructive cleanup,
   // deduplication, invoice migration, and legacy repair functions must be run
@@ -1568,6 +1569,7 @@ function upsertGuest_(ss, input, now) {
 }
 
 function websiteSellingBrand_(sourceType, sourcePage) {
+  if (sourceType === "site_amazon_inquiry") return "experience-the-amazon";
   if (sourceType !== "site_contact" && sourceType !== "site_book_tour") return "";
   const match = /^https?:\/\/(?:www\.)?(mindotours\.com|chocoandinotours\.com|mindobirdwatching\.com)(?::[0-9]+)?(?=[/?#]|$)/i.exec(clean_(sourcePage));
   if (!match) return "";
@@ -1719,6 +1721,9 @@ function findExistingInquiryForInput_(sh, guest, input, candidate) {
     if (sourceRecordId && splitMergedField_(row.source_record_id).indexOf(sourceRecordId) >= 0) {
       return item;
     }
+    const amazonBrand = "experience-the-amazon";
+    const rowIsAmazon = clean_(row.marketing_brand_id) === amazonBrand || clean_(row.source_type) === "site_amazon_inquiry";
+    if ((input.sourceType === "site_amazon_inquiry") !== rowIsAmazon) continue;
     const sameEmail = Boolean(email) &&
       clean_(row.email_normalized || row.email).toLowerCase() === email;
     const samePhone = !email && Boolean(phone) &&
