@@ -1,3 +1,5 @@
+import { lodgingIds } from "../../../assets/js/recommendation-event-data.mjs";
+
 const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' };
 const reply = (body, status = 200) => Response.json(body, { status, headers });
 
@@ -11,7 +13,7 @@ const aliases = new Map(Object.entries({
 const ai = new Set(['chatgpt', 'perplexity', 'claude', 'gemini', 'copilot']);
 const sources = new Set([...ai, 'google', 'google_business_profile', 'bing', 'yahoo', 'duckduckgo', 'ecosia',
   'facebook', 'instagram', 'meta', 'x', 'linkedin', 'tiktok', 'youtube', 'reddit', 'pinterest',
-  'whatsapp', 'experienceecuador', 'mindobirdwatching', 'mbw_guide', 'newsletter', 'email', 'tripadvisor', 'viator']);
+  'whatsapp', 'experienceecuador', 'mindobirdwatching', 'mbw_guide', 'mbw_lodging_partner', 'newsletter', 'email', 'tripadvisor', 'viator']);
 
 function normalizeSource(value) {
   const key = String(value || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
@@ -68,13 +70,20 @@ export async function onRequestGet({ request, env }) {
       COALESCE(NULLIF(${prefix}_touch_medium, ''), 'unknown') AS medium, COUNT(*) AS count
       FROM sessions s WHERE ${windowFor('s.session_started_at')}${realSessions}
       GROUP BY 1, 2`).bind(...dates);
-    const [first, latest, journey, contacts, outcomes, confirmed, linkedStripe, coverage] = await db.batch([
+    const [first, latest, journey, contacts, outcomes, confirmed, linkedStripe, coverage, partnerReferrals] = await db.batch([
       sourceCounts('first'), sourceCounts('last'),
       db.prepare(`SELECT e.event_name AS name, json_extract(e.event_data, '$.category') AS category,
-        json_extract(e.event_data, '$.language') AS language, json_extract(e.event_data, '$.detail') AS detail, COUNT(*) AS count
+        json_extract(e.event_data, '$.language') AS language,
+        CASE WHEN json_type(e.event_data, '$.detail') = 'object' THEN
+          COALESCE(json_extract(e.event_data, '$.detail.map_action'), json_extract(e.event_data, '$.detail.booking_provider'),
+            json_extract(e.event_data, '$.detail.recommendation_assist'), json_extract(e.event_data, '$.detail.surface'))
+          ELSE json_extract(e.event_data, '$.detail') END AS detail,
+        json_extract(e.event_data, '$.detail.lodging_id') AS lodging_id,
+        json_extract(e.event_data, '$.detail.lodging_option') AS lodging_option,
+        json_extract(e.event_data, '$.detail.placement') AS placement, COUNT(*) AS count
         FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
         WHERE e.event_source = 'website_journey' AND ${windowFor('e.occurred_at')}${realSessions}
-        GROUP BY 1, 2, 3, 4 ORDER BY name, category, language, detail`).bind(...dates),
+        GROUP BY 1, 2, 3, 4, 5, 6, 7 ORDER BY name, category, language, detail`).bind(...dates),
       db.prepare(`SELECT ci.channel, CASE
         WHEN lower(ci.cta_location) LIKE '%float%' OR lower(ci.cta_location) LIKE '%sticky%' THEN 'floating'
         WHEN lower(ci.cta_location) LIKE '%hero%' THEN 'hero'
@@ -103,10 +112,16 @@ export async function onRequestGet({ request, env }) {
         WHERE l.link_status = 'active' AND c.match_status = 'matched'
           AND l.payment_method = 'stripe' AND substr(l.invoice_id,1,3) = 'in_' AND ${realSessions}`).bind(),
       db.prepare(`SELECT MIN(e.occurred_at) AS since FROM attribution_events e JOIN sessions s ON s.session_id = e.session_id
-        WHERE e.event_source = 'website_journey' AND ${realSessions}`).bind()
+        WHERE e.event_source = 'website_journey' AND ${realSessions}`).bind(),
+      db.prepare(`SELECT s.last_touch_content AS lodging_id, COUNT(*) AS count FROM sessions s
+        WHERE ${windowFor('s.session_started_at')}${realSessions}
+          AND s.last_touch_source = 'mbw_lodging_partner' AND s.last_touch_medium = 'partner'
+          AND s.last_touch_campaign = 'mindo_lodging_guide'
+        GROUP BY 1 ORDER BY count DESC, lodging_id`).bind(...dates)
     ]);
     return reply({ ok: true, from, to, first: rollupSources(first.results), latest: rollupSources(latest.results),
       journey: journey.results, contacts: contacts.results, outcomes: outcomes.results,
+      lodging_partner_referrals: partnerReferrals.results.filter(row => lodgingIds.includes(row.lodging_id)),
       journey_since: coverage.results[0]?.since, confirmed_inquiries: confirmed.results.map(row => row.inquiry_id),
       stripe_invoice_links: linkedStripe.results.map(row => ({ inquiry_id: row.inquiry_id, consent_accepted: row.consent_status === "accepted" })) });
   } catch (error) {

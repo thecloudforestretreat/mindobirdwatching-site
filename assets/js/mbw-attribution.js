@@ -1,5 +1,5 @@
 /* Mindo Bird Watching — first-party attribution collector
- * Version: 1.6.2
+ * Version: 1.7.0
  * Stores anonymous visitor/session attribution and sends it to Cloudflare D1.
  */
 (function () {
@@ -8,7 +8,7 @@
   if (window.MBWAttribution && window.MBWAttribution.version) return;
   if (window.top !== window.self) return;
 
-  var VERSION = "1.6.2";
+  var VERSION = "1.7.0";
   var ENDPOINT = "/api/attribution/session";
   var CONTACT_ENDPOINT = "/api/attribution/contact-intent";
   var STORAGE_KEY = "mbw_attribution_v1";
@@ -150,12 +150,19 @@
       if (!value || !/^[a-z0-9_.-]{1,255}$/i.test(value)) return;
       if (key === "utm_source") {
         value = value.toLowerCase().replace(/\.com$/, "");
-        if (!/^(chatgpt|perplexity(?:\.ai)?|claude(?:\.ai)?|gemini|copilot|google|google_business_profile|bing|yahoo|duckduckgo|ecosia|facebook|instagram|meta|fb|ig|x|twitter|linkedin|tiktok|youtube|reddit|pinterest|whatsapp|experienceecuador|mindobirdwatching|mbw_guide|newsletter|email|tripadvisor|viator)$/.test(value)) return;
+        if (value === "mbw_lodging_partner" && (
+          input.get("utm_medium") !== "partner"
+          || input.get("utm_campaign") !== "mindo_lodging_guide"
+          || !/^(?:terrabambu|mindo-glambird|mindoloft|cabanas-armonia|el-septimo-paraiso|sachatamia|casa-de-vista-alta|bellavista-cloud-forest|mindo-eco|roca-mia|royal-river-suites|toucan-platinum-suites)$/.test(input.get("utm_content") || "")
+          || isInternalReferrer()
+        )) return;
+        if (!/^(chatgpt|perplexity(?:\.ai)?|claude(?:\.ai)?|gemini|copilot|google|google_business_profile|bing|yahoo|duckduckgo|ecosia|facebook|instagram|meta|fb|ig|x|twitter|linkedin|tiktok|youtube|reddit|pinterest|whatsapp|experienceecuador|mindobirdwatching|mbw_guide|mbw_lodging_partner|newsletter|email|tripadvisor|viator)$/.test(value)) return;
         value = value.replace(/\.ai$/, "");
         if (value === "fb") value = "facebook";
         if (value === "ig") value = "instagram";
         if (value === "twitter") value = "x";
       }
+      if (key === "utm_medium" && value.toLowerCase() === "partner" && values.utm_source !== "mbw_lodging_partner") return;
       if (key === "utm_medium" && !/^(ai_referral|organic|social|paid_social|paid_search|cpc|ppc|email|referral|qr|partner|organic_social|affiliate|sms)$/i.test(value)) return;
       if (/^utm_(campaign|content|term)$/.test(key) && !values.utm_source) return;
       if (key === "utm_medium") value = value.toLowerCase();
@@ -730,6 +737,7 @@
     if (/^\/(?:tours|mindo-cloud-forest-tours)(?:\/|$)/.test(path)) return "tour";
     if (/^\/(?:activities|actividades)(?:\/|$)/.test(path)) return "activity";
     if (/^\/(?:contact|contacto)(?:\/|$)/.test(path)) return "contact";
+    if (/^\/(?:recommendations|recomendaciones)(?:\/|$)/.test(path)) return "recommendations";
     if (/^\/(?:shop|tienda)(?:\/|$)/.test(path)) return "shop";
     if (/^\/(?:guide|guia|guides|guias)(?:\/|$)/.test(path)) return "guide";
     return "other";
@@ -743,7 +751,7 @@
     if (!pageId) return null;
     var entry = { page_id: pageId, name: name, category: pageCategory(), language: /^es/i.test(document.documentElement.lang || "") ? "es" : "en", occurred_at: nowIso() };
     if (detail != null) entry.detail = detail;
-    if (/click$/.test(name)) entry.action_id = eventId("a");
+    if (/click$/.test(name) || name === "recommendation_map_use" || name === "tour_inquiry_completed") entry.action_id = eventId("a");
     return entry;
   }
 
@@ -800,6 +808,10 @@
 
   window.MBWAttribution = {
     version: VERSION,
+    trackRecommendation: function (name, detail) {
+      if (!/^(?:recommendation_map_use|lodging_profile_view|partner_booking_click|partner_website_click|tour_inquiry_completed)$/.test(name)) return;
+      recordJourney(name, detail);
+    },
     getPageUrl: function () { return activeState() ? safeLandingPage() : null; },
     getIds: function () {
       var allowed = activeState();

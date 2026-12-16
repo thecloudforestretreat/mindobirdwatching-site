@@ -1,4 +1,5 @@
 import { distanceFromSign, lodgingDetailPins, lodgingPins, mindoSign } from './recommendation-map-pins.mjs?v=4';
+import { trackMapUse } from './recommendation-measurement.mjs?v=1';
 
 const radiusMeters = 4000;
 const spanish = document.documentElement.lang.startsWith('es');
@@ -60,8 +61,8 @@ function distanceLabel(entry) {
   return `${formatDistance(entry.distance)} ${labels.distance}${qualifier}`;
 }
 
-function lodgingEntry(pin, name, url = pin?.url) {
-  return { name, url, pin, distance: pin ? distanceFromSign(pin.point) : Infinity };
+function lodgingEntry(pin, name, url = pin?.url, id) {
+  return { id, name, url, pin, distance: pin ? distanceFromSign(pin.point) : Infinity };
 }
 
 function popup(entry) {
@@ -75,6 +76,10 @@ function popup(entry) {
     const link = document.createElement('a');
     link.href = entry.url;
     link.textContent = labels.view;
+    if (entry.id === 'mindo-eco' && /^https:\/\/(?:www\.)?airbnb\.com\/rooms\//.test(entry.url)) {
+      link.dataset.lodgingLink = 'booking';
+      link.dataset.lodgingOption = entry.url.includes('/6013792') ? 'chalet' : 'suite';
+    }
     box.append(link);
   }
   return box;
@@ -115,6 +120,7 @@ function mountMap(root, getEntries, isHub) {
   if (touchPan) {
     pan.hidden = false;
     pan.addEventListener('click', () => {
+      trackMapUse('drag_toggle');
       const enabling = !map.dragging.enabled();
       if (enabling) map.dragging.enable();
       else map.dragging.disable();
@@ -134,6 +140,8 @@ function mountMap(root, getEntries, isHub) {
   const signMarker = addMarker(mindoSign, labels.sign, signIcon, map, 650);
   let photoDialog;
   function showLandmark() {
+    if (photoDialog?.open) return;
+    trackMapUse('landmark_photo');
     if (!photoDialog) {
       photoDialog = document.createElement('dialog');
       photoDialog.className = 'recMapLandmarkDialog';
@@ -196,6 +204,7 @@ function mountMap(root, getEntries, isHub) {
         const active = entry === selected;
         const marker = addMarker(entry.pin.point, name, active ? selectedIcon : lodgingIcon, markers, active ? 500 : 0);
         marker.bindPopup(popup(entry));
+        marker.on('click', () => trackMapUse('lodging_pin', entry.id));
         if (active) activeMarker = marker;
         continue;
       }
@@ -206,6 +215,7 @@ function mountMap(root, getEntries, isHub) {
       });
       const marker = addMarker(bounds.getCenter(), name, icon, markers, 450);
       const openCluster = () => {
+        trackMapUse('cluster');
         if (map.getZoom() < map.getMaxZoom()) {
           const zoom = Math.max(map.getZoom() + 1, map.getBoundsZoom(bounds, false, leaflet.point(72, 72)));
           map.setView(bounds.getCenter(), Math.min(zoom, map.getMaxZoom()), { animate: false });
@@ -238,7 +248,16 @@ function mountMap(root, getEntries, isHub) {
   reset.title = isHub ? labels.resetOverview : path ? labels.resetRoute : labels.resetLocation;
   reset.setAttribute('aria-label', reset.title);
   reset.textContent = '↺';
-  reset.addEventListener('click', refresh);
+  reset.addEventListener('click', () => {
+    trackMapUse('reset');
+    refresh();
+  });
+  for (const direction of ['in', 'out']) {
+    const button = zoom.getContainer().querySelector(`.leaflet-control-zoom-${direction}`);
+    button?.addEventListener('click', () => {
+      if (!button.classList.contains('leaflet-disabled')) trackMapUse(`zoom_${direction}`);
+    }, { capture: true });
+  }
 
   const controls = leaflet.control({ position: 'topright' });
   controls.onAdd = () => {
@@ -251,6 +270,7 @@ function mountMap(root, getEntries, isHub) {
     expand.setAttribute('aria-expanded', 'false');
     expand.addEventListener('click', () => {
       const expanded = canvas.classList.toggle('recMapCanvas--expanded');
+      trackMapUse(expanded ? 'expand' : 'collapse');
       expand.setAttribute('aria-expanded', String(expanded));
       expand.textContent = expanded ? labels.collapse : labels.expand;
       map.invalidateSize({ animate: false });
@@ -264,12 +284,14 @@ function mountMap(root, getEntries, isHub) {
   if (fitAll) {
     fitAll.hidden = false;
     fitAll.addEventListener('click', () => {
+      trackMapUse('fit_all');
       selected = null;
       map.closePopup();
       map.fitBounds([mindoSign, ...mapped().map(entry => entry.pin.point)], options);
       renderMarkers();
     });
   }
+  map.on('dragend', () => trackMapUse('drag'));
   map.on('zoomend', renderMarkers);
   map.on('moveend', updateStatus);
   refresh();
@@ -310,7 +332,7 @@ function init(root) {
   const isHub = mapId === 'hub';
   const canvas = root.querySelector('[data-map-canvas]');
   const status = root.querySelector('[data-map-status]');
-  const detail = isHub ? null : lodgingEntry(lodgingPins[mapId], root.dataset.mapName);
+  const detail = isHub ? null : lodgingEntry(lodgingPins[mapId], root.dataset.mapName, undefined, mapId);
   let cardEntries = [];
   let map;
   let viewport;
@@ -330,7 +352,7 @@ function init(root) {
     locationDistance.hidden = false;
   }
 
-  const detailEntries = isHub ? [] : [detail, ...(lodgingDetailPins[mapId] || []).map(pin => lodgingEntry(pin, pin.landmark))];
+  const detailEntries = isHub ? [] : [detail, ...(lodgingDetailPins[mapId] || []).map(pin => lodgingEntry(pin, pin.landmark, undefined, mapId))];
   const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : detailEntries;
   const mapAvailable = Boolean(window.L && (isHub || detail?.pin));
   function showMap() {
@@ -348,7 +370,7 @@ function init(root) {
     cardEntries = [...document.querySelectorAll('#lodges [data-stay-card]')].map(card => {
       const name = card.querySelector('.recTitle')?.textContent.trim() || card.id;
       const url = card.querySelector('.recBtns a[href]')?.getAttribute('href');
-      const entry = { ...lodgingEntry(lodgingPins[card.id], name, url), card };
+      const entry = { ...lodgingEntry(lodgingPins[card.id], name, url, card.id), card };
       const meta = document.createElement('div');
       meta.className = 'recMapCardMeta';
       const distance = document.createElement('p');
@@ -362,6 +384,7 @@ function init(root) {
         show.textContent = labels.showShort;
         show.setAttribute('aria-label', labels.show(name));
         show.addEventListener('click', () => {
+          trackMapUse('show_lodging', entry.id);
           root.closest('section').scrollIntoView({ block: 'start' });
           showMap().show(entry);
         });
@@ -380,10 +403,14 @@ function init(root) {
       map?.refresh();
     };
     radius.disabled = false;
-    radius.addEventListener('change', filterCards);
+    radius.addEventListener('change', () => {
+      trackMapUse('filter_radius');
+      filterCards();
+    });
     for (const filter of filters) {
       filter.addEventListener('click', event => {
         event.preventDefault();
+        trackMapUse('filter_type');
         type = filter.dataset.stayFilter;
         for (const link of filters) link.setAttribute('aria-pressed', String(link === filter));
         filterCards();
@@ -395,6 +422,7 @@ function init(root) {
     if (grid) {
       sort.disabled = false;
       sort.addEventListener('change', () => {
+        trackMapUse('sort');
         const ordered = [...cardEntries];
         if (sort.value === 'distance') ordered.sort((a, b) => (a.distance > b.distance) - (a.distance < b.distance));
         grid.append(...ordered.map(entry => entry.card));
@@ -403,6 +431,12 @@ function init(root) {
     filterCards();
   }
 
+  for (const link of root.querySelectorAll('.recMapDirections[href]')) {
+    const mode = new URL(link.href).searchParams.get('travelmode');
+    if (mode === 'walking' || mode === 'driving') {
+      link.addEventListener('click', () => trackMapUse(`${mode}_directions`));
+    }
+  }
   if (!mapAvailable) {
     canvas.hidden = true;
     status.textContent = labels.unavailable;
