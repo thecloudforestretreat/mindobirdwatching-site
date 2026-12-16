@@ -59,15 +59,21 @@ test("a referral link persists across retries and only standalone CRM inquiries 
   const db = database();
   await schema(db);
   await amazonLinkSchema(db);
-  const lead = await createLead(db, { ...referral, brand: "experience_the_amazon" }, "staff@example.test");
+  const longRequest = "A rainforest trip\n".repeat(295).slice(0, 5000).trim();
+  const lead = await createLead(db, { ...referral, brand: "experience_the_amazon", request: longRequest }, "staff@example.test");
   const rows = [];
   let creates = 0;
+  let verificationAttempts = 0;
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "https://crm.example.test");
     assert.equal(options.headers["X-MBW-CRM-Key"], "test");
     const payload = JSON.parse(new URLSearchParams(options.body).get("payload"));
+    if (payload.verification_only && verificationAttempts++ === 0) throw Error("transient read failure");
     if (payload.action === "create_guest_and_inquiry") {
       creates++;
+      assert.ok(new URLSearchParams(options.body).get("payload").length < 16000);
+      assert.equal(payload.inquiry_row, undefined);
+      assert.equal(payload.record.message_questions, longRequest);
       assert.equal(payload.guest_row.status, "active");
       assert.equal(payload.guest_row.inquiry_id, undefined);
       rows.push(payload.record);
@@ -79,6 +85,7 @@ test("a referral link persists across retries and only standalone CRM inquiries 
   assert.equal(first, "INQ-" + referral.reference);
   assert.equal(await linkAmazonReferral(db, env, lead.id, "staff@example.test"), first);
   assert.equal(creates, 1);
+  assert.equal(verificationAttempts, 2);
   rows.push(amazon, { ...amazon, inquiry_id: "INQ-QA-ARCHIVED", status: "duplicate" });
   assert.deepEqual((await amazonCrmProjections(db, env)).map(row => row.crm_inquiry_id), [amazon.inquiry_id]);
 });
