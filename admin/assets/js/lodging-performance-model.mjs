@@ -56,3 +56,10 @@ export function monthlyBookingsCsv({ brand, period, rows, total }) {
     [...context, 'Total confirmed stays', total],
   ].map(values => values.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
+
+export const lodgingProof = [
+  'Supplier confirmation email',
+  'Supplier confirmation message',
+  'Confirmed itinerary or CRM record',
+  'Other written booking confirmation',
+];
