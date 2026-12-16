@@ -16,7 +16,13 @@ const labels = spanish ? {
   cluster: count => `${count} alojamientos en esta zona`,
   show: name => `Ver ${name} en el mapa`,
   showShort: 'Ver en el mapa',
-  walk: (minutes, distance) => `Unos ${minutes} min a pie · ${distance}`,
+  walkTime: minutes => `Unos ${minutes} min a pie`,
+  walkDistance: distance => `Recorrido de ${distance}`,
+  resetOverview: 'Volver a la vista de 4 km',
+  resetRoute: 'Centrar en la ruta a pie',
+  expand: 'Ampliar',
+  collapse: 'Reducir',
+  closePhoto: 'Cerrar foto',
 } : {
   sign: 'MINDO sign · Central Park',
   distance: 'straight-line from the MINDO sign',
@@ -30,7 +36,13 @@ const labels = spanish ? {
   cluster: count => `${count} stays in this area`,
   show: name => `Show ${name} on map`,
   showShort: 'Show on map',
-  walk: (minutes, distance) => `About ${minutes} min on foot · ${distance}`,
+  walkTime: minutes => `About ${minutes} min on foot`,
+  walkDistance: distance => `${distance} by route`,
+  resetOverview: 'Reset to the 4 km view',
+  resetRoute: 'Reset to the walking route',
+  expand: 'Expand',
+  collapse: 'Shrink',
+  closePhoto: 'Close photo',
 };
 
 const metersFormat = new Intl.NumberFormat(locale, { style: 'unit', unit: 'meter' });
@@ -82,7 +94,6 @@ function clusterEntries(map, entries, selected) {
 function mountMap(root, getEntries, isHub) {
   const canvas = root.querySelector('[data-map-canvas]');
   const status = root.querySelector('[data-map-status]');
-  const reset = root.querySelector('[data-map-reset]');
   const fitAll = root.querySelector('[data-map-fit-all]');
   const pan = root.querySelector('[data-map-pan]');
   const leaflet = window.L;
@@ -98,7 +109,7 @@ function mountMap(root, getEntries, isHub) {
     zoomAnimation: false,
     zoomSnap: 0.5,
   }).setView(mindoSign, 13);
-  leaflet.control.zoom({ zoomInTitle: labels.zoomIn, zoomOutTitle: labels.zoomOut }).addTo(map);
+  const zoom = leaflet.control.zoom({ zoomInTitle: labels.zoomIn, zoomOutTitle: labels.zoomOut }).addTo(map);
 
   if (touchPan) {
     pan.hidden = false;
@@ -118,7 +129,33 @@ function mountMap(root, getEntries, isHub) {
     marker.on('add', () => marker.getElement().setAttribute('aria-label', name));
     return marker.addTo(layer);
   }
-  addMarker(mindoSign, labels.sign, signIcon, map, 650).bindPopup(labels.sign);
+  const landmark = root.querySelector('[data-map-landmark]');
+  const figure = isHub ? landmark.content.querySelector('figure') : landmark;
+  const signMarker = addMarker(mindoSign, labels.sign, signIcon, map, 650);
+  let photoDialog;
+  function showLandmark() {
+    if (!photoDialog) {
+      photoDialog = document.createElement('dialog');
+      photoDialog.className = 'recMapLandmarkDialog';
+      photoDialog.setAttribute('aria-label', labels.sign);
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'btn secondary';
+      close.textContent = labels.closePhoto;
+      close.autofocus = true;
+      close.addEventListener('click', () => photoDialog.close());
+      photoDialog.append(figure.cloneNode(true), close);
+      root.append(photoDialog);
+    }
+    photoDialog.showModal();
+  }
+  signMarker.on('click', showLandmark);
+  signMarker.on('keydown', ({ originalEvent }) => {
+    if (originalEvent.key === 'Enter' || originalEvent.key === ' ') {
+      originalEvent.preventDefault();
+      showLandmark();
+    }
+  });
 
   const ring = isHub ? leaflet.circle(mindoSign, {
     radius: radiusMeters, className: 'recMapRing', weight: 2, fillOpacity: 0.07, interactive: false,
@@ -133,7 +170,7 @@ function mountMap(root, getEntries, isHub) {
     selected = null;
     map.closePopup();
     const bounds = isHub ? ring.getBounds() : [mindoSign, detail.pin.point, ...(path || [])];
-    map.fitBounds(bounds, isHub ? options : {
+    map.fitBounds(bounds, isHub ? { ...options, padding: [20, 10] } : {
       ...options,
       paddingTopLeft: [58, 34],
       paddingBottomRight: [24, 24],
@@ -191,8 +228,35 @@ function mountMap(root, getEntries, isHub) {
     updateStatus();
     if (fitAll) fitAll.disabled = mapped().length === 0;
   };
-  reset.hidden = false;
+  const reset = leaflet.DomUtil.create('button', 'recMapReset', zoom.getContainer());
+  reset.type = 'button';
+  reset.dataset.mapReset = '';
+  reset.title = isHub ? labels.resetOverview : labels.resetRoute;
+  reset.setAttribute('aria-label', reset.title);
+  reset.textContent = '↺';
   reset.addEventListener('click', refresh);
+
+  const controls = leaflet.control({ position: 'topright' });
+  controls.onAdd = () => {
+    const toolbar = leaflet.DomUtil.create('div', 'recMapControls');
+    const expand = leaflet.DomUtil.create('button', 'recMapExpand', toolbar);
+    expand.type = 'button';
+    expand.dataset.mapExpand = '';
+    expand.textContent = labels.expand;
+    expand.setAttribute('aria-controls', canvas.id);
+    expand.setAttribute('aria-expanded', 'false');
+    expand.addEventListener('click', () => {
+      const expanded = canvas.classList.toggle('recMapCanvas--expanded');
+      expand.setAttribute('aria-expanded', String(expanded));
+      expand.textContent = expanded ? labels.collapse : labels.expand;
+      map.invalidateSize({ animate: false });
+    });
+
+    leaflet.DomEvent.disableClickPropagation(toolbar);
+    leaflet.DomEvent.disableScrollPropagation(toolbar);
+    return toolbar;
+  };
+  controls.addTo(map);
   if (fitAll) {
     fitAll.hidden = false;
     fitAll.addEventListener('click', () => {
@@ -236,7 +300,9 @@ function init(root) {
   if (detail?.pin.walk) {
     const { minutes, meters } = detail.pin.walk;
     const distance = meters.map(value => kilometerNumber.format(value / 1000)).join('–') + '\u00a0km';
-    root.querySelector('[data-map-walk]').textContent = labels.walk(minutes.join('–'), distance);
+    root.querySelector('[data-map-walk-time]').textContent = labels.walkTime(minutes.join('–'));
+    root.querySelector('[data-map-walk-distance]').textContent = labels.walkDistance(distance);
+    root.querySelector('[data-map-walk]').hidden = false;
   }
 
   const entries = () => isHub ? cardEntries.filter(entry => !entry.card.hidden) : [detail];
