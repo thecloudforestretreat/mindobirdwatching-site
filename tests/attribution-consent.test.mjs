@@ -233,3 +233,23 @@ test("isolated Contact campaign QA submits synthetic fields only after consent",
     assert.deepEqual(calls, []);
   }
 });
+
+test("lodging partner campaign requires opt-in, a verified lodging ID, and an external or direct entry", () => {
+  const base = "https://mindobirdwatching.com/recommendations/";
+  const tags = new URLSearchParams({ utm_source: "mbw_lodging_partner", utm_medium: "partner",
+    utm_campaign: "mindo_lodging_guide", utm_content: "mindo-glambird", email: "private@example.invalid" });
+  const { calls } = loadAttribution({ choice: "accepted", landingUrl: base + "?" + tags });
+  const touch = calls[0].body.session.last_touch;
+  assert.equal(touch.source, "mbw_lodging_partner");
+  assert.equal(touch.content, "mindo-glambird");
+  assert.equal(new URL(touch.landing_page).searchParams.has("email"), false);
+  const internal = loadAttribution({ choice: "accepted", landingUrl: base + "?" + tags, referrer: base });
+  assert.notEqual(internal.calls[0].body.session.last_touch.source, "mbw_lodging_partner");
+  const rejected = loadAttribution({ choice: "rejected", landingUrl: base + "?" + tags });
+  assert.deepEqual(rejected.calls, []);
+
+  tags.set("utm_content", "unknown-lodging");
+  const unknown = loadAttribution({ choice: "accepted", landingUrl: base + "?" + tags });
+  assert.notEqual(unknown.calls[0].body.session.last_touch.source, "mbw_lodging_partner");
+  assert.equal(new URL(unknown.calls[0].body.session.last_touch.landing_page).searchParams.has("utm_medium"), false);
+});

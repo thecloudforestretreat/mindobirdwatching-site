@@ -1642,7 +1642,7 @@ header.topbar a.pill *,
         }
       }
 
-      function completeOk(){
+      function completeOk(reference){
         var notice = document.getElementById("formPendingMsg");
         if(notice) notice.hidden = true;
         if(done) return;
@@ -1665,6 +1665,10 @@ header.topbar a.pill *,
           page_path: window.location.pathname || "/book-tour/",
           page_location: window.location.href
         });
+
+        if (/^ci_[A-Za-z0-9_-]{4,120}$/.test(reference || "")) {
+          document.dispatchEvent(new Event("mbw:tour-inquiry-completed"));
+        }
 
         try{
           form.reset();
@@ -1759,7 +1763,7 @@ header.topbar a.pill *,
               if(!response.ok) throw new Error("unconfirmed_http_response");
               return response.json();
             }).then(function(result){
-              if(result && result.status === "ok") completeOk();
+              if(result && result.status === "ok") completeOk(result.reference);
               else if(result && result.status === "error") completeError(result.message);
               else throw new Error("unconfirmed_response");
             }).catch(function(){
@@ -1783,7 +1787,7 @@ header.topbar a.pill *,
         if(!data) return;
 
         if(data.type === "mbw-booktour" && data.status === "ok"){
-          completeOk();
+          completeOk(data.reference);
           return;
         }
         if(data.type === "mbw-booktour" && data.status === "error"){
@@ -1792,9 +1796,10 @@ header.topbar a.pill *,
       });
     })();
   </script>
-<script defer src="/assets/js/site-config.js?v=1"></script>
+<script defer src="/assets/js/site-config.js?v=20261216-recommendations"></script>
 <script defer src="/assets/js/includes.js?v=20261027-journey"></script>
-<script defer src="/assets/js/site.js?v=20261210-meta"></script>
+<script defer src="/assets/js/site.js?v=20261216-recommendations"></script>
+<script type="module" src="/assets/js/recommendation-measurement.mjs?v=1"></script>
 <script defer src="/assets/js/experience-catalog.js?v=20261027-1"></script>
 <script defer src="/assets/js/booking-context.js?v=20261119-species-source"></script>
 </body>

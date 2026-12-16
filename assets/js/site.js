@@ -247,7 +247,7 @@
   }
 
   var script = document.createElement("script");
-  script.src = "/assets/js/mbw-attribution.js?v=20261211-contact-qa-2";
+  script.src = "/assets/js/mbw-attribution.js?v=20261216-recommendations";
   script.async = true;
   script.setAttribute("data-mbw-attribution", "true");
   window.MBWAttributionReady = new Promise(function (resolve, reject) {
@@ -316,6 +316,8 @@
       htmlLang ||
       "unknown";
   }
+
+  var recommendationSlug = /^(?:terrabambu|mindo-glambird|mindoloft|cabanas-armonia|el-septimo-paraiso|sachatamia|casa-de-vista-alta|bellavista-cloud-forest|mindo-eco|roca-mia|royal-river-suites|toucan-platinum-suites)$/;
 
   function getDeviceType() {
     var width = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
@@ -426,6 +428,23 @@
         if (/^(?:ai_referral|organic|social|paid_search|paid_social|cpc|ppc|email|referral|qr|partner|organic_social|affiliate|sms)$/.test(touch.medium || "")) safe.campaign_medium = touch.medium;
       }
     }
+    if (name === "page_view" && touch && touch.source === "mbw_lodging_partner" && touch.medium === "partner"
+        && touch.campaign === "mindo_lodging_guide" && recommendationSlug.test(touch.content || "")) {
+      safe.campaign_source = "mbw_lodging_partner";
+      safe.campaign_medium = "partner";
+      safe.campaign_name = "mindo_lodging_guide";
+      safe.campaign_content = touch.content;
+    }
+    if (/^(?:recommendation_map_use|lodging_profile_view|partner_booking_click|partner_website_click|tour_inquiry_completed)$/.test(name)) {
+      if (!/^(?:recommendations_hub|lodging_profile|tour_request)$/.test(data.surface || "")) return;
+      safe.content_group = data.surface;
+      if (recommendationSlug.test(data.lodging_id || "")) safe.lodging_id = data.lodging_id;
+      if (/^(?:filter_type|filter_radius|sort|show_lodging|lodging_pin|cluster|landmark_photo|fit_all|reset|expand|collapse|drag_toggle|drag|zoom_in|zoom_out|walking_directions|driving_directions)$/.test(data.map_action || "")) safe.map_action = data.map_action;
+      if (/^(?:recommendation_map|lodging_hero|lodging_content)$/.test(data.placement || "")) safe.cta_location = data.placement;
+      if (/^(?:airbnb|cloudbeds|direct)$/.test(data.booking_provider || "")) safe.booking_provider = data.booking_provider;
+      if (/^(?:chalet|suite|glamping)$/.test(data.lodging_option || "") && safe.lodging_id === "mindo-eco") safe.lodging_option = data.lodging_option;
+      if (name === "tour_inquiry_completed" && /^(?:hub|profile|none)$/.test(data.recommendation_assist || "")) safe.recommendation_assist = data.recommendation_assist;
+    }
     if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
     if (data.cta_location === "date_planning" && (name === "bear_tour_click" || name === "internal_cta")) safe.cta_location = data.cta_location;
@@ -453,7 +472,10 @@
       if (window.__mbwGa4Configured && analyticsAllowed()) gaCommand("consent", "update", { analytics_storage: "granted" });
       recordAnalyticsPage();
     }
-    else if (window.__mbwGa4Configured) gaCommand("consent", "update", { analytics_storage: "denied" });
+    else {
+      try { window.sessionStorage.removeItem("mbw_recommendation_context_v1"); } catch (error) {}
+      if (window.__mbwGa4Configured) gaCommand("consent", "update", { analytics_storage: "denied" });
+    }
   });
 
   document.addEventListener("mbw:consent-update", syncMetaPixel);
@@ -483,6 +505,7 @@
     sendEvent("page_view", {page_view_reason:"browser_history_restore"});
   });
   window.mbwAnalyticsTrack = sendEvent;
+  window.mbwAnalyticsAllowed = analyticsAllowed;
   window.mbwAnalyticsContext = getPageContext;
 
   window.mbwAnalyticsDebugTest = function () {
@@ -599,7 +622,7 @@
     document.addEventListener("click", function (e) {
       var el = e.target && e.target.closest ? e.target.closest("[data-faq-question], .faq-question, .faq-toggle, .faq-card, .faq-item button, [aria-controls][aria-expanded]") : null;
       if (!el) return;
-      if (el.closest("[data-analytics-event]")) return;
+      if (el.closest("[data-analytics-event], [data-recommendation-map]")) return;
       if (el.tagName && el.tagName.toLowerCase() === "a") return;
 
       var expanded = el.getAttribute("aria-expanded");
@@ -777,7 +800,7 @@
 
     successSelectors.forEach(function (sel) {
       Array.prototype.slice.call(document.querySelectorAll(sel)).forEach(function (el) {
-        if (!elementIsVisible(el)) return;
+        if (!elementIsVisible(el) || el.closest("[data-recommendation-map]")) return;
         var formName = el.getAttribute("data-analytics-form") || el.getAttribute("data-form-success") || "form";
         var key = "success:" + formName + ":" + cleanText(el.textContent);
         if (visibleFormStates[key]) return;

@@ -18,7 +18,7 @@
 
   window.MBW_SITE_CONFIG = window.MBW_SITE_CONFIG || {};
 
-  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261211-contact-qa-2";
+  var ATTRIBUTION_SCRIPT_URL = "/assets/js/mbw-attribution.js?v=20261216-recommendations";
   var ATTRIBUTION_FAILURE_ENDPOINT = "/api/attribution/client-error";
   var ATTRIBUTION_WAIT_MS = 1800;
 

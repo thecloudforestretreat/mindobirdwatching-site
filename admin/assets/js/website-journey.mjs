@@ -2,6 +2,9 @@ const root = document.getElementById('websiteJourney');
 const names = new Map(Object.entries({
   page_view: 'Page view', scroll_depth: 'Scroll milestone',
   booking_click: 'Booking link click', contact_click: 'Contact link click',
+  recommendation_map_use: 'Lodging map use', lodging_profile_view: 'Lodging profile view',
+  partner_booking_click: 'Lodging booking link click', partner_website_click: 'Lodging website click',
+  tour_inquiry_completed: 'Completed tour enquiry', mbw_lodging_partner: 'Lodging partner',
   provider_receipt: 'Provider receipt', confirmed_booking: 'Confirmed booking',
   email_form: 'Email form', email_link: 'Email link', whatsapp: 'WhatsApp',
   google_business_profile: 'Google Business Profile', chatgpt: 'ChatGPT', meta: 'Meta',
@@ -38,6 +41,7 @@ function group(rows, getKey) {
 }
 
 function channel(row) {
+  if (row.source === 'mbw_lodging_partner') return 'Lodging partner referrals';
   if (row.source === 'google_business_profile') return 'Google Business Profile';
   if (row.medium === 'ai_referral') return 'AI referrals';
   if (row.medium === 'organic') return 'Organic search';
@@ -130,7 +134,23 @@ function activityDetails(data, selectedSource) {
   activityTables.append(table('Matched Stripe outcomes by source', ['Outcome', 'Source', 'Count'],
     data.outcomes.map(row => [label(row.name), label(row.source), number.format(row.count)])));
   activity.append(activityTables);
-  return [sources, activity];
+  const lodging = node('details', null, 'journeyDetails');
+  lodging.append(node('summary', 'Lodging recommendations'));
+  const lodgingTables = node('div', null, 'journeyTables');
+  const lodgingEvents = new Set(['recommendation_map_use', 'lodging_profile_view', 'partner_booking_click',
+    'partner_website_click', 'tour_inquiry_completed']);
+  const lodgingRows = data.journey.filter(row => lodgingEvents.has(row.name));
+  lodgingTables.append(
+    table('Lodging activity totals', ['Event', 'Count'],
+      group(lodgingRows, row => label(row.name)).map(row => [row.key, number.format(row.count)])),
+    table('Lodging activity by property', ['Event', 'Lodging', 'Stay option', 'Language', 'Action or placement', 'Count'],
+      lodgingRows.map(row => [label(row.name), row.lodging_id || '—', row.lodging_option || '—', row.language.toUpperCase(),
+        [row.detail, row.placement].filter(Boolean).map(label).join(' · ') || '—', number.format(row.count)])),
+    table('Sessions from tagged lodging partner links', ['Lodging', 'Sessions'],
+      (data.lodging_partner_referrals || []).map(row => [row.lodging_id, number.format(row.count)]))
+  );
+  lodging.append(lodgingTables);
+  return [sources, activity, lodging];
 }
 
 export function renderJourney(root, data, selection) {
