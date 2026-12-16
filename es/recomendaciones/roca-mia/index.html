@@ -32,6 +32,10 @@
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20260723-5" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendation-detail.css?v=20261008-1" rel="stylesheet"/>
+<link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=6" rel="stylesheet"/>
+<script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=5"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">
@@ -163,6 +167,33 @@
 </div>
 <div class="visualFooter visualFooter--text"><div><strong>Roca Mía</strong><span>Una estadía enfocada en hábitat para huéspedes que buscan bosque y actividad temprana cerca.</span></div></div>
 </div>
+</section>
+<section class="section" id="stay-map" aria-labelledby="stay-map-heading">
+  <div class="sectionHead"><h2 id="stay-map-heading">Dónde está Reserva Roca Mía</h2></div>
+  <div class="recMapPanel" data-recommendation-map="roca-mia" data-map-name="Reserva Roca Mía">
+    <div class="recMapCopy">
+      <p class="recMapLocationDistance" data-map-location-distance hidden></p>
+      <p class="recMapAccess">La reserva está en El Bravo. Confirma el estado de la vía y el punto de encuentro antes de salir de Mindo.</p>
+      <a class="btn primary recMapDirections" href="https://www.google.com/maps/dir/?api=1&amp;origin=-0.052606467476981666%2C-78.77468471581238&amp;destination=-0.0845625%2C-78.7404375&amp;travelmode=driving" data-analytics-event="primary_cta_click" data-analytics-label="Reserva Roca Mía driving directions" data-analytics-location="recommendation_map">
+        <span>Cómo llegar en auto</span>
+        <span>desde el Parque Central</span>
+      </a>
+    </div>
+    <div class="recMapFrame">
+      <div class="recMapCanvas" id="stay-map-canvas" role="region" aria-label="Mapa de Reserva Roca Mía y las letras de Mindo" data-map-canvas></div>
+      <div class="recMapKey">
+        <span class="recMapLegend recMapLegend--point">Ubicación del alojamiento</span>
+        <p class="recMapStatus" data-map-status role="status"></p>
+        <div class="recMapTools">
+          <button class="recMapCardLink recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Arrastrar mapa</button>
+        </div>
+      </div>
+    </div>
+    <figure class="recMapLandmark" data-map-landmark>
+      <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Letras multicolores que forman la palabra MINDO"/>
+      <figcaption>Letras de Mindo · Parque Central</figcaption>
+    </figure>
+  </div>
 </section>
 <section class="section"><h2 class="sectionTitle">Por qué Roca Mía destaca para birders</h2><p class="sectionLead">Su valor está en el entorno: los huéspedes permanecen cerca del hábitat privado, el río y una experiencia emblemática de aves.</p><div class="featureGrid"><article class="featureCard"><div class="featureNum">1</div><h3>Reserva privada</h3><p>Hospédate cerca del hábitat y actividad natural del bosque nublado.</p></article><article class="featureCard"><div class="featureNum">2</div><h3>Acceso al gallo de la peña</h3><p>La propiedad está asociada a un lek activo; confirma las condiciones actuales.</p></article><article class="featureCard"><div class="featureNum">3</div><h3>Ambiente junto al río</h3><p>Una base tranquila después de birding o fotografía temprana.</p></article><article class="featureCard"><div class="featureNum">4</div><h3>Coordinación directa</h3><p>Juan puede confirmar hospedaje, desayuno, acceso y llegada.</p></article></div></section>
 <section class="section"><h2 class="sectionTitle">Cómo es la estadía en Roca Mía</h2><div class="stayGrid"><article class="stayCard"><div class="stayImage"><img alt="Roca Mía riverside lodge and cloud forest habitat near Mindo" decoding="async" loading="lazy" src="/recommendations/roca-mia/roca-mia_001.jpeg"/></div><div class="stayBody"><div class="cardTop"><h3>Cabañas rústicas</h3><span class="miniBadge">Naturaleza primero</span></div><div class="cardCopy"><p>Cabañas sencillas para quienes prefieren bosque y tranquilidad sobre servicios de resort.</p></div><div class="chipRow"><span class="chip">Comodidad rústica</span><span class="chip">Noches tranquilas</span><span class="chip">Bosque</span></div><div class="cardActions"><a class="btn secondary" href="https://wa.me/593983098751" rel="noopener" target="_blank">Consultar disponibilidad</a></div></div></article>

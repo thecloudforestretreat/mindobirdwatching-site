@@ -32,6 +32,10 @@
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20260723-5" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendation-detail.css?v=20261008-1" rel="stylesheet"/>
+<link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=6" rel="stylesheet"/>
+<script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=5"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">
@@ -163,6 +167,33 @@
 </div>
 <div class="visualFooter visualFooter--text"><div><strong>El Séptimo Paraíso</strong><span>Una base integral para huéspedes que buscan bosque, comida y recuperación en un mismo lugar.</span></div></div>
 </div>
+</section>
+<section class="section" id="stay-map" aria-labelledby="stay-map-heading">
+  <div class="sectionHead"><h2 id="stay-map-heading">Dónde está El Séptimo Paraíso</h2></div>
+  <div class="recMapPanel" data-recommendation-map="el-septimo-paraiso" data-map-name="El Séptimo Paraíso">
+    <div class="recMapCopy">
+      <p class="recMapLocationDistance" data-map-location-distance hidden></p>
+      <p class="recMapAccess">El lodge está fuera del centro. Pide a reservas las indicaciones para llegar en taxi o coordinar un traslado.</p>
+      <a class="btn primary recMapDirections" href="https://www.google.com/maps/dir/?api=1&amp;origin=-0.052606467476981666%2C-78.77468471581238&amp;destination=-0.0306104%2C-78.7634382&amp;travelmode=driving" data-analytics-event="primary_cta_click" data-analytics-label="El Séptimo Paraíso driving directions" data-analytics-location="recommendation_map">
+        <span>Cómo llegar en auto</span>
+        <span>desde el Parque Central</span>
+      </a>
+    </div>
+    <div class="recMapFrame">
+      <div class="recMapCanvas" id="stay-map-canvas" role="region" aria-label="Mapa de El Séptimo Paraíso y las letras de Mindo" data-map-canvas></div>
+      <div class="recMapKey">
+        <span class="recMapLegend recMapLegend--point">Ubicación del alojamiento</span>
+        <p class="recMapStatus" data-map-status role="status"></p>
+        <div class="recMapTools">
+          <button class="recMapCardLink recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Arrastrar mapa</button>
+        </div>
+      </div>
+    </div>
+    <figure class="recMapLandmark" data-map-landmark>
+      <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Letras multicolores que forman la palabra MINDO"/>
+      <figcaption>Letras de Mindo · Parque Central</figcaption>
+    </figure>
+  </div>
 </section>
 <section class="section"><h2 class="sectionTitle">Por qué El Séptimo Paraíso funciona como base integral</h2><p class="sectionLead">Es adecuado para quienes prefieren mantener habitaciones, comida, senderos y descanso dentro de una propiedad establecida.</p><div class="featureGrid"><article class="featureCard"><div class="featureNum">1</div><h3>Bosque en la propiedad</h3><p>Senderos y naturaleza mantienen el bosque cerca entre salidas guiadas.</p></article><article class="featureCard"><div class="featureNum">2</div><h3>Comodidad completa</h3><p>Restaurante, piscinas y jacuzzi facilitan el descanso después de días activos.</p></article><article class="featureCard"><div class="featureNum">3</div><h3>Útil para grupos</h3><p>Un inventario mayor de habitaciones puede servir a familias y viajes organizados.</p></article><article class="featureCard"><div class="featureNum">4</div><h3>Planificación para birding</h3><p>Funciona con viajeros de naturaleza, pero confirma desayuno temprano.</p></article></div></section>
 <section class="section"><h2 class="sectionTitle">Qué ofrece el lodge</h2><div class="stayGrid"><article class="stayCard"><div class="stayImage"><img alt="Guest room at El Séptimo Paraíso cloud forest lodge" decoding="async" loading="lazy" src="/assets/images/pages/recommendations/el-septimo-paraiso/el-septimo-room.webp"/></div><div class="stayBody"><div class="cardTop"><h3>Habitaciones y servicios</h3><span class="miniBadge">Propiedad establecida</span></div><div class="cardCopy"><p>Un lodge grande con varios tipos de habitación y apoyo de un equipo en el sitio.</p></div><div class="chipRow"><span class="chip">30 habitaciones</span><span class="chip">Wi-Fi</span><span class="chip">Parqueadero</span></div><div class="cardActions"><a class="btn secondary" href="https://www.septimoparaiso.com/" rel="noopener" target="_blank">Visitar el lodge</a></div></div></article>

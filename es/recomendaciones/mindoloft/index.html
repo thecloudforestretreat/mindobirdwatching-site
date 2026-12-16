@@ -33,6 +33,10 @@
 <link href="/assets/css/header.css?v=1" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendations.css?v=20260723-5" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendation-detail.css?v=20261008-1" rel="stylesheet"/>
+<link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=6" rel="stylesheet"/>
+<script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=5"></script>
 <script defer src="/assets/js/head.js"></script>
 <script defer src="/assets/js/site-config.js"></script>
 <script type="application/ld+json">
@@ -160,7 +164,33 @@
 <div class="visualFooter"><img alt="Logotipo de Mindoloft" decoding="async" height="768" loading="lazy" src="/recommendations/mindoloft/mindoloft_logo_color_01.png" width="1366"/><div><strong>Mindoloft</strong><span>Una base privada para estadías independientes y salidas tempranas de birding en Mindo.</span></div></div>
 </div>
 </section>
-
+<section class="section" id="stay-map" aria-labelledby="stay-map-heading">
+  <div class="sectionHead"><h2 id="stay-map-heading">Dónde está Mindoloft</h2></div>
+  <div class="recMapPanel" data-recommendation-map="mindoloft" data-map-name="Mindoloft">
+    <div class="recMapCopy">
+      <p class="recMapLocationDistance" data-map-location-distance hidden></p>
+      <p class="recMapAccess">La anfitriona recomienda tomar un taxi para ir al centro. Si llegas sin auto, consulta por el traslado desde Mindo.</p>
+      <a class="btn primary recMapDirections" href="https://www.google.com/maps/dir/?api=1&amp;origin=-0.052606467476981666%2C-78.77468471581238&amp;destination=-0.0680533%2C-78.7717839&amp;travelmode=driving" data-analytics-event="primary_cta_click" data-analytics-label="Mindoloft driving directions" data-analytics-location="recommendation_map">
+        <span>Cómo llegar en auto</span>
+        <span>desde el Parque Central</span>
+      </a>
+    </div>
+    <div class="recMapFrame">
+      <div class="recMapCanvas" id="stay-map-canvas" role="region" aria-label="Mapa de Mindoloft y las letras de Mindo" data-map-canvas></div>
+      <div class="recMapKey">
+        <span class="recMapLegend recMapLegend--point">Ubicación del alojamiento</span>
+        <p class="recMapStatus" data-map-status role="status"></p>
+        <div class="recMapTools">
+          <button class="recMapCardLink recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Arrastrar mapa</button>
+        </div>
+      </div>
+    </div>
+    <figure class="recMapLandmark" data-map-landmark>
+      <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Letras multicolores que forman la palabra MINDO"/>
+      <figcaption>Letras de Mindo · Parque Central</figcaption>
+    </figure>
+  </div>
+</section>
 <section aria-label="Por qué Mindoloft funciona para una estadía en Mindo" class="section" data-analytics-content-group="recommendations" data-analytics-event="content_section_view" data-analytics-guide="mindoloft_recommendation" data-analytics-page-language="es" data-analytics-page-type="local_recommendation_page" data-analytics-region="mindo" data-analytics-section="Por que Mindoloft funciona para birders">
 <h2 class="sectionTitle">Por qué Mindoloft funciona para una estadía independiente</h2>
 <p class="sectionLead">La ventaja práctica es el control: tienes el loft completo, puedes preparar el desayuno cuando lo necesites y salir temprano sin esperar recepción. El entorno forestal aporta privacidad mientras Mindo queda a poca distancia en vehículo.</p>
