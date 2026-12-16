@@ -44,7 +44,8 @@ export async function lodgingSheetCall(env, body, send = fetch) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-MBW-CRM-Key': token },
     body: JSON.stringify(body),
-    redirect: 'error',
+    // Reject redirects below without forwarding the Admin header to a different URL.
+    redirect: 'manual',
     signal: AbortSignal.timeout(14000),
   });
   if (!response.ok) throw new Error('lodging_sheet_http_' + response.status);
