@@ -35,9 +35,9 @@
 <link href="/assets/css/pages/recommendations.css?v=20260723-5" rel="stylesheet"/>
 <link href="/assets/css/pages/recommendation-detail.css?v=20261008-2" rel="stylesheet"/>
 <link href="/assets/vendor/leaflet-1.9.4/leaflet.css" rel="stylesheet"/>
-<link href="/assets/css/pages/recommendation-maps.css?v=2" rel="stylesheet"/>
+<link href="/assets/css/pages/recommendation-maps.css?v=3" rel="stylesheet"/>
 <script defer src="/assets/vendor/leaflet-1.9.4/leaflet.js"></script>
-<script type="module" src="/assets/js/recommendation-maps.mjs?v=2"></script>
+<script type="module" src="/assets/js/recommendation-maps.mjs?v=3"></script>
 <script defer="" src="/assets/js/head.js"></script>
 <script defer="" src="/assets/js/site-config.js"></script>
 
@@ -222,24 +222,25 @@
   <div class="sectionHead"><h2 id="stay-map-heading">Where to find Mindo Glambird</h2></div>
   <div class="recMapPanel" data-recommendation-map="mindo-glambird" data-map-name="Mindo Glambird">
     <div class="recMapCopy">
-      <p>Estimated walk to the MINDO sign in Central Park</p>
-      <p class="recMapWalk" data-map-walk></p>
+      <div class="recMapWalk" data-map-walk hidden>
+        <p class="recMapWalkTime" data-map-walk-time></p>
+        <p class="recMapWalkDistance" data-map-walk-distance></p>
+      </div>
       <p class="recMapAccess">Ask reception which exit to use on foot.</p>
       <a class="btn primary" href="https://www.google.com/maps/dir/?api=1&amp;origin=-0.0564683%2C-78.7721405&amp;destination=-0.052606467476981666%2C-78.77468471581238&amp;travelmode=walking" data-analytics-event="primary_cta_click" data-analytics-label="Mindo Glambird walking directions" data-analytics-location="recommendation_map">Walking directions to the MINDO sign</a>
-      <figure class="recMapLandmark">
+      <figure class="recMapLandmark" data-map-landmark>
         <img src="/assets/images/pages/new/mbw_mindo_sign_001.jpeg" width="1600" height="1200" loading="lazy" decoding="async" alt="Colorful letters spelling MINDO"/>
         <figcaption>MINDO sign · Central Park</figcaption>
       </figure>
     </div>
     <div class="recMapFrame">
-      <div class="recMapActions">
-        <button class="btn secondary" type="button" data-map-reset hidden>Reset route view</button>
-        <button class="btn secondary recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Enable map drag</button>
-      </div>
-      <div class="recMapCanvas" role="region" aria-label="Map of Mindo Glambird and the MINDO sign" data-map-canvas></div>
+      <div class="recMapCanvas" id="stay-map-canvas" role="region" aria-label="Map of Mindo Glambird and the MINDO sign" data-map-canvas></div>
       <div class="recMapKey">
         <span class="recMapLegend recMapLegend--walk">One mapped walking route</span>
         <p class="recMapStatus" data-map-status role="status"></p>
+        <div class="recMapTools">
+          <button class="recMapCardLink recMapPan" type="button" data-map-pan aria-pressed="false" hidden>Drag map</button>
+        </div>
       </div>
     </div>
   </div>

@@ -1,4 +1,5 @@
 .recMapPanel {
+  --map-height: 280px;
   display: grid;
   grid-template-columns: minmax(0, 2.15fr) minmax(13rem, 1fr);
   gap: clamp(.85rem, 2vw, 1.25rem);
@@ -14,30 +15,31 @@
 .recMapPanel [hidden], #lodges [data-stay-card][hidden] { display: none !important; }
 .recMapCopy { grid-column: 2; grid-row: 1; min-width: 0; }
 .recMapCopy p { margin: 0 0 .5rem; color: var(--muted); }
-.recMapCopy .recMapWalk { color: var(--forest); font-size: 1.2rem; font-weight: 800; }
-.recMapWalk:empty, .recMapStatus:empty, .recMapActions:not(:has(button:not([hidden]))) { display: none; }
+.recMapCopy .recMapWalkTime { margin-block-end: .15rem; color: var(--forest); font-size: 1.2rem; font-weight: 800; }
+.recMapWalkDistance { font-size: .92rem; }
+.recMapStatus:empty, .recMapTools:not(:has(button:not([hidden]))) { display: none; }
 .recMapCopy .recMapAccess { font-size: .875rem; }
 .recMapCopy .btn { margin-block-start: .35rem; }
-.recMapLandmark { display: flex; align-items: center; gap: .55rem; margin: .75rem 0 0; }
-.recMapLandmark img { display: block; width: 4.5rem; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: calc(var(--r) - 6px); }
+.recMapLandmark { margin: .7rem 0 0; max-width: 11rem; }
+.recMapLandmark img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; border-radius: calc(var(--r) - 6px); }
 .recMapLandmark figcaption, .recMapStatus, .recMapLegend { color: var(--muted); font-size: .875rem; }
+.recMapLandmark figcaption { margin-block-start: .3rem; }
 
-[data-recommendation-map="hub"] { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+[data-recommendation-map="hub"] { --map-height: 320px; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
 [data-recommendation-map="hub"] :is(.recMapCopy, .recMapFrame) { grid-column: 1; grid-row: auto; }
-[data-recommendation-map="hub"] .recMapCopy { display: flex; justify-content: space-between; align-items: end; gap: .75rem 1rem; flex-wrap: wrap; }
-[data-recommendation-map="hub"] .recMapLandmark { margin: 0; }
 
 .recMapFilters { display: flex; align-items: end; flex-wrap: wrap; gap: .5rem .85rem; }
-.recMapFilters label { display: block; margin-block-end: .2rem; font-weight: 700; }
-.recMapFilters select { display: block; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; padding: .45rem .65rem; background: #fff; color: var(--ink); font: inherit; }
+.recMapFilters > div { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.recMapFilters label { display: block; font-weight: 700; }
+.recMapFilters select { display: block; width: auto; max-width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: .65rem; padding: .45rem .65rem; background: #fff; color: var(--ink); font: inherit; }
 .recMapFilters .recMapRadius { display: flex; align-items: center; gap: .35rem; min-height: 44px; margin: 0; cursor: pointer; }
 .recMapRadius input { width: 1.05em; height: 1.05em; margin: 0; accent-color: var(--forest); }
 
 .recMapFrame { grid-column: 1; grid-row: 1; min-width: 0; }
-.recMapActions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block-end: .5rem; }
-.recMapActions .btn { min-height: 44px; font-size: .875rem; }
-.recMapPan[aria-pressed="true"] { background: var(--forest); color: #fff; }
-.recMapKey { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; margin-block-start: .45rem; }
+.recMapKey { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .9rem; margin-block-start: .4rem; }
+.recMapTools { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .85rem; margin-inline-start: auto; }
+.recMapTools .recMapPan { padding-inline: .4rem; }
+.recMapPan[aria-pressed="true"] { border-radius: .35rem; background: var(--forest); color: #fff; }
 .recMapKey .recMapStatus { margin: 0; }
 .recMapLegend { display: inline-flex; align-items: center; gap: .4rem; }
 .recMapLegend::before { content: ""; width: 1.1rem; border-top: 2px dashed var(--forest); }
@@ -46,8 +48,7 @@
 .recMapCanvas {
   position: relative;
   isolation: isolate;
-  min-height: 17rem;
-  height: clamp(17rem, 40vw, 29rem);
+  height: var(--map-height);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: calc(var(--r) - 4px);
@@ -55,6 +56,14 @@
   font-family: var(--font-body);
 }
 .recMapCanvas .leaflet-tile { max-width: none !important; padding: 0; border: 0; border-radius: 0; }
+.recMapControls { display: none; }
+.recMapCanvas :is(.recMapReset, .recMapExpand) { display: grid; place-items: center; min-width: 36px; min-height: 36px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: .4rem; background: #fff; color: var(--forest); font-family: inherit; font-weight: 700; cursor: pointer; }
+.recMapCanvas :is(.recMapReset, .recMapExpand):hover { background: var(--card-strong); }
+.recMapCanvas .recMapReset { width: 100%; padding: 0; border: 0; border-radius: 0 0 2px 2px; font-size: 1.35rem; }
+.recMapLandmarkDialog { width: min(28rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: .9rem; margin: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--card-strong); color: var(--ink); }
+.recMapLandmarkDialog::backdrop { background: rgb(15 34 24 / .66); }
+.recMapLandmarkDialog .recMapLandmark { max-width: none; margin: 0; }
+.recMapLandmarkDialog .btn { display: block; margin: .6rem 0 0 auto; }
 .recMapCanvas .leaflet-popup-content p { margin: .3em 0; }
 .recMapCanvas .leaflet-popup-content div + div { margin-top: .75em; }
 .recMapCanvas .leaflet-control-zoom a { width: 36px; height: 36px; line-height: 36px; }
@@ -73,10 +82,19 @@
 .recMapEmpty { color: var(--muted); }
 
 @media (max-width: 720px) {
-  .recMapPanel { grid-template-columns: minmax(0, 1fr); }
+  .recMapPanel, [data-recommendation-map="hub"] { --map-height: 250px; }
+  .recMapPanel { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
   .recMapCopy, .recMapFrame { grid-column: 1; grid-row: auto; }
-  .recMapFilters { align-items: start; }
-  .recMapCopy .recMapWalk { font-size: 1.05rem; }
-  .recMapActions .btn { padding-inline: .65rem; }
+  .recMapCopy .recMapLandmark { display: none; }
+  .recMapCopy .recMapWalkTime { font-size: 1.1rem; }
+  .recMapFilters { align-items: end; gap: .35rem .55rem; }
+  .recMapFilters > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .18rem; flex: 1 1 8.5rem; }
+  .recMapFilters select { width: 100%; }
+  .recMapLegend, .recMapStatus { font-size: .8rem; }
+  .recMapTools { margin-inline-start: 0; }
+  .recMapTools button { min-height: 44px; }
+  .recMapControls { display: block; }
+  .recMapCanvas :is(.recMapReset, .recMapExpand) { min-width: 44px; min-height: 44px; }
+  .recMapCanvas--expanded { height: clamp(320px, 66vh, 480px); height: clamp(320px, 66svh, 480px); }
   .recMapCanvas .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 }
