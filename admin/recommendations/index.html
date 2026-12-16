@@ -14,7 +14,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
-  <link rel="stylesheet" href="/assets/css/admin-recommendations.css?v=20261001-1" />
+  <link rel="stylesheet" href="/assets/css/admin-recommendations.css?v=20261216-1" />
   <script>
     if (location.protocol.indexOf("http") === 0 &&
         location.hostname !== "admin.mindobirdwatching.com" &&
@@ -61,8 +61,8 @@
         </article>
         <article class="recommendationsMetric">
           <span>Preferred</span>
-          <strong id="metricPreferred">0</strong>
-          <small>verified or manually starred</small>
+          <strong id="metricPreferred">—</strong>
+          <small>from the shared partner sheet</small>
         </article>
         <article class="recommendationsMetric recommendationsMetric--reply">
           <span>Replies due</span>
@@ -96,6 +96,62 @@
           </span>
           <span class="recommendationsCategoryCount" data-category-count="services">0</span>
         </button>
+      </section>
+
+      <section class="lodgingPerformance" id="lodgingPerformance" aria-labelledby="lodgingPerformanceHeading">
+        <div class="lodgingPerformanceHeader">
+          <div>
+            <h2 id="lodgingPerformanceHeading">Lodging performance</h2>
+            <p id="lodgingPerformancePeriod">Last 30 days</p>
+          </div>
+          <button type="button" id="lodgingPerformanceRefresh" class="lodgingPerformanceButton">Refresh</button>
+        </div>
+
+        <div class="lodgingPerformanceTotals" id="lodgingPerformanceTotals" aria-label="30-day totals"></div>
+        <p class="lodgingPerformanceStatus" id="lodgingPerformanceStatus" role="status">Loading lodging activity and partner sheet…</p>
+
+        <details class="lodgingPerformanceBreakdown">
+          <summary>View performance by property</summary>
+          <div class="lodgingPerformanceControls">
+            <label for="lodgingPerformanceSort">Sort by</label>
+            <select id="lodgingPerformanceSort">
+              <option value="views">Profile views</option>
+              <option value="bookingClicks">Booking clicks</option>
+              <option value="assistedInquiries">Assisted tour inquiries</option>
+              <option value="confirmedStays">Confirmed stays</option>
+              <option value="preferred">Preferred</option>
+              <option value="name">Property name</option>
+            </select>
+          </div>
+          <div class="lodgingPerformanceTableWrap" tabindex="0" role="region" aria-label="30-day performance by property">
+            <table class="lodgingPerformanceTable" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Property</th>
+                  <th scope="col" role="columnheader">Profile views</th>
+                  <th scope="col" role="columnheader">Booking clicks</th>
+                  <th scope="col" role="columnheader">Assisted tour inquiries</th>
+                  <th scope="col" role="columnheader">Confirmed stays</th>
+                  <th scope="col" role="columnheader">Preferred</th>
+                </tr>
+              </thead>
+              <tbody id="lodgingPerformanceRows" role="rowgroup"></tbody>
+            </table>
+          </div>
+          <p class="lodgingPerformanceNote">Assisted inquiries are completed tour requests credited to a property profile. A dash means data is unavailable for that metric.</p>
+          <p class="lodgingPerformanceNote">For confirmed stays, log the booking date, Location ID, Mindo Bird Watching as the brand, booking reference and status in the <a href="https://docs.google.com/spreadsheets/d/1Zu4nJISRAHbI3DcPBWeiNOVug0PV9pCeDT49vH_KJ-8/edit?gid=810002#gid=810002" target="_blank" rel="noopener noreferrer">partner referral log</a>.</p>
+        </details>
+
+        <details class="lodgingPerformanceExport">
+          <summary>Export a monthly partner report</summary>
+          <form class="lodgingPerformanceExportForm" id="lodgingPerformanceExport">
+            <label>Property<select id="lodgingPerformanceExportPartner" required></select></label>
+            <label>Month<input type="month" id="lodgingPerformanceExportMonth" required></label>
+            <button type="submit" class="lodgingPerformanceButton">Download partner CSV</button>
+          </form>
+          <p class="lodgingPerformanceNote">Each CSV contains the selected property's four metrics. For the current month, the report runs through today.</p>
+          <p class="lodgingPerformanceStatus" id="lodgingPerformanceExportStatus" role="status"></p>
+        </details>
       </section>
 
       <section class="recommendationsToolbar" aria-label="Recommendation filters">
@@ -143,7 +199,7 @@
       </section>
 
       <footer class="recommendationsSync">
-        <span><strong id="recommendationsDataStatus">Loading invoice estimates</strong> · Stars and tracking stay in this browser.</span>
+        <span><strong id="recommendationsDataStatus">Loading invoice estimates</strong> · Preferred syncs to the partner sheet. Follow-up tracking stays in this browser.</span>
         <span><span id="recommendationsDataMessage">Guest estimates use completed tours and invoice pickup locations.</span> <a href="https://docs.google.com/spreadsheets/d/1Zu4nJISRAHbI3DcPBWeiNOVug0PV9pCeDT49vH_KJ-8/edit?gid=1482090107#gid=1482090107" target="_blank" rel="noopener noreferrer">Open source sheet ↗</a></span>
       </footer>
     </section>
@@ -178,6 +234,6 @@
   <div class="recommendationsToast" id="recommendationsToast" role="status" aria-live="polite"></div>
 
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
-  <script defer src="/assets/js/admin-recommendations.js?v=20261008-2"></script>
+  <script type="module" src="/assets/js/admin-recommendations.js?v=20261216-1"></script>
 </body>
 </html>

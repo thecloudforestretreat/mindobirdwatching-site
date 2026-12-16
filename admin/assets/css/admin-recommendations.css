@@ -1516,3 +1516,221 @@ a {
     box-shadow: none;
   }
 }
+
+.lodgingPerformance {
+  min-width: 0;
+  margin-block: 16px;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--rec-line);
+  border-radius: 16px;
+  background: var(--rec-card);
+}
+
+.lodgingPerformance[hidden] { display: none; }
+
+.lodgingPerformanceHeader,
+.lodgingPerformanceControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lodgingPerformanceHeader h2 {
+  margin: 0;
+  color: var(--rec-green);
+  font-size: clamp(20px, 3vw, 25px);
+}
+
+.lodgingPerformanceHeader p,
+.lodgingPerformanceNote,
+.lodgingPerformanceStatus {
+  margin: 5px 0 0;
+  color: var(--rec-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lodgingPerformanceStatus:empty { display: none; }
+
+.lodgingPerformanceTotals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.lodgingPerformanceTotals > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--rec-soft);
+  color: var(--rec-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lodgingPerformanceTotals strong {
+  color: var(--rec-green);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lodgingPerformanceBreakdown,
+.lodgingPerformanceExport {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rec-line);
+}
+
+.lodgingPerformance summary {
+  cursor: pointer;
+  color: var(--rec-green-dark);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.lodgingPerformanceControls {
+  justify-content: flex-start;
+  margin-block: 12px 8px;
+  color: var(--rec-muted);
+  font-size: 13px;
+}
+
+.lodgingPerformanceTableWrap {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--rec-line);
+  border-radius: 10px;
+}
+
+.lodgingPerformanceTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.lodgingPerformanceTable th,
+.lodgingPerformanceTable td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--rec-line);
+}
+
+.lodgingPerformanceTable thead { background: var(--rec-soft); }
+.lodgingPerformanceTable thead th:not(:first-child) { text-align: center; }
+.lodgingPerformanceMobileLabel { display: none; }
+.lodgingPerformanceTable td { text-align: center; font-variant-numeric: tabular-nums; }
+.lodgingPerformanceTable th:first-child { min-width: 140px; }
+.lodgingPerformanceTable tr:last-child td,
+.lodgingPerformanceTable tbody tr:last-child th { border-bottom: 0; }
+
+.lodgingPerformanceButton,
+.lodgingPerformancePreference,
+.lodgingPerformance input,
+.lodgingPerformance select {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--rec-line);
+  border-radius: 9px;
+  background: var(--rec-card);
+  color: var(--rec-ink);
+  font-size: 13px;
+}
+
+.lodgingPerformanceButton,
+.lodgingPerformancePreference {
+  cursor: pointer;
+  background: var(--rec-soft-2);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lodgingPerformancePreference[aria-pressed="true"] {
+  background: var(--rec-amber-soft);
+  color: var(--rec-amber);
+}
+
+.lodgingPerformance button:disabled,
+.recommendationPreferred:disabled,
+.recommendationsDetailPreferred:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.lodgingPerformanceExportForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-block: 12px 8px;
+}
+
+.lodgingPerformanceExportForm label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--rec-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lodgingPerformanceNote a { color: var(--rec-green); text-decoration: underline; }
+
+@media (max-width: 580px) {
+  .lodgingPerformanceTotals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lodgingPerformanceControls label { white-space: nowrap; }
+  .lodgingPerformanceControls select { min-width: 0; }
+  .lodgingPerformanceTableWrap { border: 0; }
+  .lodgingPerformanceTable,
+  .lodgingPerformanceTable tbody { display: block; }
+  .lodgingPerformanceTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .lodgingPerformanceTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid var(--rec-line);
+    border-radius: 10px;
+    margin-bottom: 8px;
+  }
+  .lodgingPerformanceTable th,
+  .lodgingPerformanceTable td,
+  .lodgingPerformanceTable tr:last-child td,
+  .lodgingPerformanceTable tbody tr:last-child th {
+    min-width: 0;
+    padding: 6px 9px;
+    text-align: left;
+    border: 0;
+  }
+  .lodgingPerformanceTable th:first-child {
+    min-width: 0;
+    align-self: center;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .lodgingPerformanceTable .lodgingPerformancePreferredCell {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+  }
+  .lodgingPerformanceMobileLabel {
+    display: block;
+    color: var(--rec-muted);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .lodgingPerformanceExportForm { display: grid; }
+  .lodgingPerformanceExportForm select,
+  .lodgingPerformanceExportForm input { width: 100%; }
+}
