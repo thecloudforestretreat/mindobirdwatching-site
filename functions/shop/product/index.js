@@ -31,7 +31,8 @@ export async function onRequestGet(context) {
 
   const selectedVariant = findVariant(product, variantId);
   const optionDetails = getVariantOptionDetails(product, selectedVariant);
-  const canonicalUrl = buildCanonicalUrl(productId, selectedVariant);
+  const canonicalUrl = buildProductUrl(productId);
+  const productUrl = buildProductUrl(productId, selectedVariant);
   const priceCents = selectedVariant
     ? Number(selectedVariant.price)
     : Number(product.min_price);
@@ -66,7 +67,7 @@ export async function onRequestGet(context) {
   html = replaceMeta(html, "property", "og:type", "product");
   html = replaceMeta(html, "property", "og:title", pageTitle);
   html = replaceMeta(html, "property", "og:description", metaDescription);
-  html = replaceMeta(html, "property", "og:url", canonicalUrl);
+  html = replaceMeta(html, "property", "og:url", productUrl);
   html = replaceMeta(html, "property", "og:image", product.image);
   html = replaceMeta(
     html,
@@ -108,7 +109,7 @@ export async function onRequestGet(context) {
     product,
     selectedVariant,
     optionDetails,
-    canonicalUrl,
+    productUrl,
     description,
     priceCents,
     maxPriceCents
@@ -162,7 +163,7 @@ function getVariantOptionDetails(product, variant) {
   return details;
 }
 
-function buildCanonicalUrl(productId, variant) {
+function buildProductUrl(productId, variant) {
   const url = new URL("https://mindobirdwatching.com/shop/product/");
   url.searchParams.set("id", productId);
   if (variant && variant.id) url.searchParams.set("variant", String(variant.id));
@@ -192,7 +193,7 @@ function buildProductSchema({
   product,
   selectedVariant,
   optionDetails,
-  canonicalUrl,
+  productUrl,
   description,
   priceCents,
   maxPriceCents
@@ -200,7 +201,7 @@ function buildProductSchema({
   const schema = {
     "@context": "https://schema.org",
     "@type": "Product",
-    "@id": `${canonicalUrl}#product`,
+    "@id": `${productUrl}#product`,
     name: product.title,
     description,
     image: (product.images || []).map((image) => image.src).filter(Boolean).slice(0, 10),
@@ -208,7 +209,7 @@ function buildProductSchema({
       ? `${product.id}-${selectedVariant.id}`
       : String(product.id),
     brand: { "@type": "Brand", name: "Mindo Bird Watching" },
-    url: canonicalUrl
+    url: productUrl
   };
 
   if (optionDetails.color) schema.color = optionDetails.color;
@@ -217,7 +218,7 @@ function buildProductSchema({
   if (selectedVariant) {
     schema.offers = {
       "@type": "Offer",
-      url: canonicalUrl,
+      url: productUrl,
       priceCurrency: "USD",
       price: centsToDecimal(priceCents),
       availability: "https://schema.org/InStock",
@@ -226,7 +227,7 @@ function buildProductSchema({
   } else {
     schema.offers = {
       "@type": "AggregateOffer",
-      url: canonicalUrl,
+      url: productUrl,
       priceCurrency: "USD",
       lowPrice: centsToDecimal(priceCents),
       highPrice: centsToDecimal(maxPriceCents || priceCents),
