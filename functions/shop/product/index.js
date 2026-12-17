@@ -8,6 +8,14 @@ const LEGACY_PRODUCT_REDIRECTS = new Map([
   ["mbw_sport_bottle", "6a9ac794af238959ba07ade5"]
 ]);
 
+const UNMAPPED_LEGACY_PRODUCTS = new Set([
+  "mbw_tri_toucan_flag_two_shirt",
+  "mbw_tri_humming_mug_black",
+  "mbw_toucan_mug_black",
+  "mbw_three_amigos_shirt",
+  "mbw_familia_mug_white"
+]);
+
 export async function onRequestGet(context) {
   const requestUrl = new URL(context.request.url);
   const productId = cleanId(requestUrl.searchParams.get("id"));
@@ -29,6 +37,12 @@ export async function onRequestGet(context) {
       cf: { cacheEverything: true, cacheTtl: 900 }
     })
   ]);
+
+  if (assetResponse.ok && catalogResponse.status === 404 && UNMAPPED_LEGACY_PRODUCTS.has(productId)) {
+    const headers = new Headers(assetResponse.headers);
+    headers.set("X-Robots-Tag", "noindex");
+    return new Response(assetResponse.body, { status: 404, headers });
+  }
 
   if (!assetResponse.ok || !catalogResponse.ok) {
     return assetResponse;
