@@ -17,26 +17,33 @@
   color: #46584f;
   font-size: .85rem;
 }
+.departure-quote__summary {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 960px) {
+  .departure-quote__summary--paired {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
 .departure-quote__opportunity {
-  padding: 10px 14px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 16px;
   border: 1px solid #c2d8ba;
   border-left: 4px solid #437b44;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #edf6e9;
   color: #233d2b;
 }
-.departure-quote__opportunity ul {
-  margin: 4px 0;
-  padding-left: 1.15rem;
-}
 .departure-quote__opportunity p {
-  font-size: .82rem;
+  font-size: .85rem;
 }
 .departure-quote__range {
   display: grid;
   gap: 10px;
   padding: 14px 16px;
-  max-width: 36rem;
   border: 1px solid #294234;
   border-radius: 12px;
   background: #17281f;
@@ -83,7 +90,7 @@
   text-align: right;
 }
 .departure-quote__bounds strong {
-  font-size: 1.25rem;
+  font-size: 1.65rem;
   font-variant-numeric: tabular-nums;
 }
 .departure-quote__settings {
@@ -109,13 +116,36 @@
   font-weight: 700;
 }
 .departure-quote__party {
+  display: grid;
+  gap: 3px;
   padding: 7px 0;
+}
+.departure-quote__party-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  color: #203e2d;
+  font-size: .92rem;
+}
+.departure-quote__badge {
+  border-radius: 999px;
+  background: #e9eeea;
+  color: #374b3d;
+  padding: 2px 8px;
+  font-size: .73rem;
+  font-weight: 700;
+}
+.departure-quote__badge[data-stage="booked"],
+.departure-quote__badge[data-stage="deposit_paid"] {
+  background: #d7ebd5;
+  color: #194828;
 }
 .departure-quote__party label {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 6px;
   color: #2e4c3a;
   font-size: .84rem;
 }

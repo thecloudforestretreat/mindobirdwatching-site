@@ -7,6 +7,8 @@ const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currenc
 const roundedDollars = cents => wholeDollars.format(cents / 100);
 const tourName = code => code === HALF_DAY ? "Cock-of-the-Rock" : "Quest";
 const halfDayPrice = { minimumCents: 8500, maximumCents: 10000 };
+const stageRank = { booked: 0, deposit_paid: 1, quoted: 2 };
+const tourDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export function joinOpportunities(lead, parties) {
   return parties.filter(party => ["booked", "deposit_paid"].includes(party.stage)
@@ -24,10 +26,11 @@ export function mountDepartureQuotePreview(panel, readLead) {
   panel.innerHTML = `
     <h3 class="formSectionTitle">Group quote preview</h3>
     <p class="departure-quote__context" data-field="context"></p>
+    <div class="departure-quote__summary" data-field="summary">
     <section class="departure-quote__opportunity" data-field="opportunity" hidden aria-label="Join opportunity">
       <h4>Potential shared departure</h4>
-      <ul data-field="opportunity-parties"></ul>
-      <p data-field="opportunity-next"></p>
+      <div data-field="opportunity-parties"></div>
+      <p><strong>Before quoting</strong> <span data-field="opportunity-next"></span></p>
     </section>
     <div class="departure-quote__range" data-field="range" data-state="review">
       <div class="departure-quote__range-header"><strong data-field="status-title"></strong><span>Per guest · USD</span></div>
@@ -38,6 +41,11 @@ export function mountDepartureQuotePreview(panel, readLead) {
       </div>
       <p data-field="result" role="status"></p>
     </div>
+    </div>
+    <section class="departure-quote__activity" data-field="parties" hidden aria-label="Other same-date activity">
+      <h4>Other same-date activity</h4>
+      <div data-field="choices"></div>
+    </section>
     <div class="departure-quote__settings">
       <label data-field="maximum-label" for="departureQuoteMaximum">Maximum per guest (USD)</label>
       <input id="departureQuoteMaximum" data-field="maximum" type="number" min="0.01" step="0.01">
@@ -54,11 +62,6 @@ export function mountDepartureQuotePreview(panel, readLead) {
       </div>
       <p>Use the cost before the advertising reserve and the existing party’s full tour price, including any deposit. Keep the solo price until at least two guests are confirmed.</p>
     </details>
-    <section class="departure-quote__activity" data-field="parties" hidden aria-label="Same-date activity">
-      <h4>Same-date activity</h4>
-      <p>Only include priced parties you’ve verified are sharing the departure.</p>
-      <div data-field="choices"></div>
-    </section>
     <details class="departure-quote__scenario"><summary>Test with a hypothetical party</summary>
       <p>Changing these fields only changes the preview.</p><div class="three">
         <label class="field">Tour<select data-field="test-product"><option value="MBW005">Cock-of-the-Rock</option><option value="MBW006">Quest</option></select></label>
@@ -103,51 +106,50 @@ export function mountDepartureQuotePreview(panel, readLead) {
   function makePartyRow(party, lead, selected, changedLead) {
     const row = document.createElement("div");
     row.className = "departure-quote__party";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.value = party.id;
-    input.disabled = party.stage === "quoted" || !party.revenueCents;
-    input.checked = !input.disabled && (selected.has(party.id) ||
-      (changedLead && Boolean(lead.departureId && lead.departureId === party.departureId)));
-    const label = document.createElement("label");
+    const heading = document.createElement("div");
+    heading.className = "departure-quote__party-heading";
     const name = document.createElement("strong");
     name.textContent = party.name;
-    const status = { booked: "Booked", deposit_paid: "Deposit paid", quoted: party.quoteSent ? "Quote sent" : "Quote on file" }[party.stage];
-    const detail = document.createElement("span");
-    detail.textContent = `${status} · ${party.guests} guest(s) · ${tourName(party.productCode)}`;
-    label.append(input, name, detail);
+    const status = document.createElement("span");
+    status.className = "departure-quote__badge";
+    status.dataset.stage = party.stage;
+    status.textContent = { booked: "Booked", deposit_paid: "Deposit paid", quoted: party.quoteSent ? "Quote sent" : "Quote on file" }[party.stage];
+    heading.append(name, status);
     const rates = document.createElement("p");
+    const detail = `${party.guests} ${party.guests === 1 ? "guest" : "guests"} · ${tourName(party.productCode)}`;
     if (party.revenueCents) {
-      rates.textContent = `Recorded booking rate: ${dollars(Math.round(party.revenueCents / party.guests))} per guest.`;
+      rates.textContent = `${detail} · ${dollars(Math.round(party.revenueCents / party.guests))} per guest booked`;
     } else if (party.quotes.length) {
-      rates.textContent = party.quotes.map(q => `${tourName(q.code)} ${dollars(q.cents)} ${q.perGuest ? "per guest" : "total"}`).join(" · ")
-        + (party.quoteSent ? " · Quoted" : " · Sending not confirmed");
+      const match = party.quotes.find(quote => quote.code === party.productCode);
+      rates.textContent = party.stage !== "quoted" && match
+        ? `${detail} · ${dollars(match.cents)} ${match.perGuest ? "per guest" : "total"} quoted`
+        : `${detail} · ${party.quotes.map(q => `${tourName(q.code)} ${dollars(q.cents)} ${q.perGuest ? "per guest" : "total"}`).join(" · ")}`
+          + (party.quoteSent ? "" : " · Sending not confirmed");
     } else {
-      rates.textContent = "No tour price recorded.";
+      rates.textContent = `${detail} · Tour price unavailable`;
     }
-    if (party.stage === "deposit_paid" && !party.departureId) {
-      rates.textContent += " · Shared departure unverified";
+    row.append(heading, rates);
+    if (party.stage !== "quoted" && party.revenueCents) {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = party.id;
+      input.dataset.partyChoice = "";
+      input.checked = selected.has(party.id) || (changedLead && Boolean(lead.departureId && lead.departureId === party.departureId));
+      label.append(input, "Include if sharing is confirmed");
+      row.append(label);
     }
-    row.append(label, rates);
     return row;
   }
 
-  function showOpportunities(lead, opportunities) {
+  function showOpportunities(lead, opportunities, selected, changedLead) {
     field("opportunity").hidden = opportunities.length === 0;
-    field("opportunity-parties").replaceChildren(...opportunities.map(party => {
-      const row = document.createElement("li");
-      const matchingQuote = party.quotes.find(quote => quote.code === party.productCode);
-      const price = party.revenueCents
-        ? ` · ${dollars(Math.round(party.revenueCents / party.guests))} per guest booked`
-        : matchingQuote ? ` · ${dollars(matchingQuote.cents)} ${matchingQuote.perGuest ? "per guest" : "total"} ${party.quoteSent ? "quoted" : "on file"}` : "";
-      const sharedMorning = party.productCode !== lead.productCode ? " · Shared morning possible" : "";
-      row.textContent = `${party.name} · ${party.guests} ${tourName(party.productCode)} guest(s) · ${party.stage === "deposit_paid" ? "Deposit paid" : "Booked"}${price}${sharedMorning}`;
-      return row;
-    }));
+    field("summary").classList.toggle("departure-quote__summary--paired", opportunities.length > 0);
+    field("opportunity-parties").replaceChildren(...opportunities.map(party => makePartyRow(party, lead, selected, changedLead)));
     const hasUnverifiedMatch = opportunities.some(party => !lead.departureId || party.departureId !== lead.departureId);
     field("opportunity-next").textContent = hasUnverifiedMatch
-      ? "Confirm the shared start time, pickup and seat availability with the guide before quoting."
-      : "Verify seat availability before quoting.";
+      ? "Confirm the shared start time, pickup, and available seats with the guide."
+      : "Confirm available seats with the guide.";
   }
 
   function refresh() {
@@ -167,16 +169,17 @@ export function mountDepartureQuotePreview(panel, readLead) {
       field("agreed").open = false;
     }
 
-    const parties = valid ? lead.parties : [];
+    const parties = valid ? [...lead.parties].sort((a, b) => (stageRank[a.stage] ?? 3) - (stageRank[b.stage] ?? 3)) : [];
     const opportunities = valid ? joinOpportunities(lead, parties) : [];
     const mixedParties = lead.productCode === HALF_DAY ? opportunities.filter(party => party.productCode === FULL_DAY && party.guests === 1) : [];
     const partiesKey = JSON.stringify(parties);
     if (changedLead || partiesKey !== previousParties) {
-      const selected = changedLead ? new Set() : new Set([...choices.querySelectorAll("input:checked")].map(input => input.value));
+      const selected = changedLead ? new Set() : new Set([...panel.querySelectorAll("[data-party-choice]:checked")].map(input => input.value));
       previousParties = partiesKey;
-      field("parties").hidden = parties.length === 0;
-      choices.replaceChildren(...parties.map(party => makePartyRow(party, lead, selected, changedLead)));
-      showOpportunities(lead, opportunities);
+      const otherParties = parties.filter(party => !opportunities.includes(party));
+      field("parties").hidden = otherParties.length === 0;
+      choices.replaceChildren(...otherParties.map(party => makePartyRow(party, lead, selected, changedLead)));
+      showOpportunities(lead, opportunities, selected, changedLead);
       const oldParty = changedLead ? "" : agreedParty.value;
       field("agreed").hidden = mixedParties.length === 0;
       agreedParty.replaceChildren(new Option("Select the confirmed shared party", ""),
@@ -192,7 +195,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       agreedRevenue.value = party?.revenueCents ? (party.revenueCents / 100).toFixed(2) : "";
     }
 
-    field("context").textContent = valid ? `${lead.date} · ${tourName(lead.productCode)} · ${lead.guests} guest(s)` +
+    field("context").textContent = valid ? `${tourDate.format(new Date(lead.date))} · ${tourName(lead.productCode)} · ${lead.guests} ${lead.guests === 1 ? "guest" : "guests"}` +
       (lead.date < "2027-01-01" ? " · Before Jan 1 cutover" : "") : "";
     if (!valid) {
       show("review", "No range yet", "Choose Cock-of-the-Rock or Quest, a tour date, and 1–4 guests on the lead.");
@@ -218,7 +221,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       return;
     }
 
-    const checked = new Set([...choices.querySelectorAll("input:checked:not(:disabled)")].map(input => input.value));
+    const checked = new Set([...panel.querySelectorAll("[data-party-choice]:checked")].map(input => input.value));
     const included = parties.filter(party => checked.has(party.id));
     const departureIds = new Set([lead.departureId, ...included.map(party => party.departureId)].filter(Boolean));
     if (departureIds.size > 1) {
@@ -244,7 +247,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
         && opportunities.some(party => party.productCode === FULL_DAY && party.guests === 1);
       if (mixedNeedsRate) {
         show("provisional", "Guest add-on range · Provisional",
-          "Confirm the shared departure and check the 30% margin before quoting.",
+          "30% margin still needs checking.",
           { minimumCents: halfDayPrice.minimumCents, ceilingCents: halfDayPrice.maximumCents }, roundedDollars);
       } else show("review", "Manual pricing review", result.reason);
       return;
