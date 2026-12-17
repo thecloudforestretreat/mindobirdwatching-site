@@ -3,8 +3,20 @@ import { calculateDepartureQuote, calculateQuoteFromGuideCost, HALF_DAY, FULL_DA
 const supported = new Set([HALF_DAY, FULL_DAY]);
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const dollars = cents => money.format(cents / 100);
+const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const roundedDollars = cents => wholeDollars.format(cents / 100);
 const tourName = code => code === HALF_DAY ? "Cock-of-the-Rock" : "Quest";
 const halfDayPrice = { minimumCents: 8500, maximumCents: 10000 };
+const sharedQuestScenarioCents = 12500;
+
+export function halfDayGuideCostLimits({ guests, existingGuests, existingRevenueCents }) {
+  return [8500, 9000, 9500, 10000].map(priceCents => {
+    const revenueCents = existingRevenueCents + priceCents * guests;
+    // 30% margin and 5% estimated fees leave 65% for the guide before reserve.
+    const grossCents = Math.floor(revenueCents * 65 / 10000) * 100;
+    return { priceCents, grossCents, cashCents: Math.max(0, grossCents - (guests + existingGuests) * 500) };
+  });
+}
 
 export function joinOpportunities(lead, parties) {
   return parties.filter(party => ["booked", "deposit_paid"].includes(party.stage)
@@ -26,6 +38,15 @@ export function mountDepartureQuotePreview(panel, readLead) {
       <h4>Potential shared departure</h4>
       <ul data-field="opportunity-parties"></ul>
       <p data-field="opportunity-next"></p>
+      <section class="departure-quote__limits" data-field="guide-limits" hidden aria-label="Guide payout limits">
+        <h4>Maximum guide payout at 30% margin</h4>
+        <p data-field="guide-limits-context"></p>
+        <table aria-label="Whole-dollar guide payout limits by half-day quote">
+          <thead><tr><th scope="col">Half-day quote per guest</th><th scope="col">Max guide cost before reserve</th><th scope="col">Max cash payout after reserve</th></tr></thead>
+          <tbody data-field="guide-limits-rows"></tbody>
+        </table>
+        <p>Payout limits round down to whole dollars. Shared pricing is conditional until at least two guests are confirmed.</p>
+      </section>
       <fieldset data-field="agreed" hidden><legend>Price with Chicho’s agreed guide cost</legend>
         <label class="field">Shared party<select data-field="agreed-party"></select></label>
         <div class="two">
@@ -77,25 +98,45 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const output = field("result");
   let previousLead, previousParties, previousAgreedParty;
 
-  function show(state, title, message, amount) {
+  function show(state, title, message, amount, format = dollars) {
     field("range").dataset.state = state;
     field("status-title").textContent = title;
     field("track").hidden = state !== "priced";
     field("bounds").hidden = !amount;
     field("minimum-label").textContent = state === "below_target" ? "Required minimum" : "Minimum";
-    field("minimum").textContent = amount ? dollars(amount.minimumCents) : "";
-    field("maximum-display").textContent = amount ? dollars(amount.ceilingCents) : "";
+    field("minimum").textContent = amount ? format(amount.minimumCents) : "";
+    field("maximum-display").textContent = amount ? format(amount.ceilingCents) : "";
     output.textContent = message;
   }
 
   function showQuote(result, lead, note) {
     const halfDay = lead.productCode === HALF_DAY;
-    const amount = halfDay ? { ...result, minimumCents: Math.max(halfDayPrice.minimumCents, result.minimumCents) } : result;
+    const amount = halfDay ? { ...result, minimumCents: Math.max(halfDayPrice.minimumCents, Math.ceil(result.minimumCents / 100) * 100) } : result;
     if (result.status === "below_target" && halfDay) {
-      show("below_target", "30% minimum exceeds $100", note, amount);
+      show("below_target", "30% minimum exceeds $100", note, amount, roundedDollars);
       return;
     }
-    show(result.status, result.status === "priced" ? "Quote range" : "Maximum below required minimum", note, amount);
+    show(result.status, result.status === "priced" ? "Quote range" : "Maximum below required minimum", note, amount, halfDay ? roundedDollars : dollars);
+  }
+
+  function showGuideLimits(lead, party) {
+    field("guide-limits").hidden = !party;
+    if (!party) return;
+    const enteredCents = agreedRevenue.checkValidity() ? Math.round(Number(agreedRevenue.value) * 100) : 0;
+    const existingRevenueCents = enteredCents || sharedQuestScenarioCents;
+    const scenarioPrice = existingRevenueCents % 100 ? dollars(existingRevenueCents) : roundedDollars(existingRevenueCents);
+    field("guide-limits-context").textContent = enteredCents
+      ? `Uses the ${scenarioPrice} tour total entered for ${party.name}.`
+      : `Uses a ${scenarioPrice} shared Quest scenario for ${party.name}. Enter a different tour total below to compare.`;
+    const rows = halfDayGuideCostLimits({ guests: lead.guests, existingGuests: party.guests, existingRevenueCents });
+    field("guide-limits-rows").replaceChildren(...rows.map(({ priceCents, grossCents, cashCents }) => {
+      const row = document.createElement("tr");
+      for (const amount of [priceCents, grossCents, cashCents]) {
+        const cell = row.insertCell();
+        cell.textContent = roundedDollars(amount);
+      }
+      return row;
+    }));
   }
 
   function makePartyRow(party, lead, selected, changedLead) {
@@ -159,7 +200,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     field("selling-band").hidden = !halfDay;
     if (changedLead) {
       previousLead = leadKey;
-      maximum.value = halfDay ? (halfDayPrice.maximumCents / 100).toFixed(2) : lead.defaultMaximum || "";
+      maximum.value = halfDay ? String(halfDayPrice.maximumCents / 100) : lead.defaultMaximum || "";
       testGuests.value = "";
       testRate.value = "";
     }
@@ -188,6 +229,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       const party = mixedParties.find(candidate => candidate.id === agreedParty.value);
       agreedRevenue.value = party?.revenueCents ? (party.revenueCents / 100).toFixed(2) : "";
     }
+    showGuideLimits(lead, mixedParties.find(party => party.id === agreedParty.value));
 
     field("context").textContent = valid ? `${lead.date} · ${tourName(lead.productCode)} · ${lead.guests} guest(s)` +
       (lead.date < "2027-01-01" ? " · Before Jan 1 cutover" : "") : "";
