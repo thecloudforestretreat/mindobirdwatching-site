@@ -4103,6 +4103,20 @@
       }
     })();
   </script>
+  <script type="module">
+    if (location.hostname === "admin.mindobirdwatching.com" &&
+        new URLSearchParams(location.search).get("departure-sync") === "preview") {
+      const acceptedQuote = document.getElementById("quotedAmountInput");
+      if (acceptedQuote) {
+        const link = document.createElement("a");
+        link.href = "https://script.google.com/macros/s/AKfycbzer0aAFl0JczWuNbcurrjjXIYzbyhISWa32_GWikH8WeGgJhEoPBAOJlJEbV16wQWl/exec";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Check departure pricing release status";
+        acceptedQuote.closest(".two").before(link);
+      }
+    }
+  </script>
   <script defer src="/assets/js/admin-nav.js?v=20261215-local-brand"></script>
 </body>
 </html>
