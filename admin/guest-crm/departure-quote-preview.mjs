@@ -1,4 +1,4 @@
-import { calculateDepartureQuote, HALF_DAY, FULL_DAY } from "../assets/js/departure-rates.mjs";
+import { calculateDepartureQuote, calculateQuoteFromGuideCost, HALF_DAY, FULL_DAY } from "../assets/js/departure-rates.mjs";
 
 const supported = new Set([HALF_DAY, FULL_DAY]);
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -25,6 +25,16 @@ export function mountDepartureQuotePreview(panel, readLead) {
       <h4>Potential shared departure</h4>
       <ul data-field="opportunity-parties"></ul>
       <p data-field="opportunity-next"></p>
+      <fieldset data-field="agreed" hidden><legend>Price with Chicho’s agreed guide cost</legend>
+        <label class="field">Shared party<select data-field="agreed-party"></select></label>
+        <div class="two">
+          <label class="field">Agreed guide cost for the whole group (USD)
+            <input data-field="agreed-cost" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal"></label>
+          <label class="field">Confirmed tour total for the existing party (USD)
+            <input data-field="agreed-revenue" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal"></label>
+        </div>
+        <p>Enter the cost before the advertising reserve. Use the full agreed tour price for the existing party, including any deposit already paid.</p>
+      </fieldset>
     </section>
     <div class="departure-quote__range" data-field="range" data-state="review">
       <div class="departure-quote__range-header"><strong data-field="status-title"></strong><span>Per guest · USD</span></div>
@@ -59,8 +69,11 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const testProduct = field("test-product");
   const testGuests = field("test-guests");
   const testRate = field("test-rate");
+  const agreedParty = field("agreed-party");
+  const agreedCost = field("agreed-cost");
+  const agreedRevenue = field("agreed-revenue");
   const output = field("result");
-  let previousLead, previousParties;
+  let previousLead, previousParties, previousAgreedParty;
 
   function show(state, title, message, amount) {
     field("range").dataset.state = state;
@@ -138,6 +151,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
 
     const parties = valid ? lead.parties : [];
     const opportunities = valid ? joinOpportunities(lead, parties) : [];
+    const mixedParties = lead.productCode === HALF_DAY ? opportunities.filter(party => party.productCode === FULL_DAY && party.guests === 1) : [];
     const partiesKey = JSON.stringify(parties);
     if (changedLead || partiesKey !== previousParties) {
       const selected = changedLead ? new Set() : new Set([...choices.querySelectorAll("input:checked")].map(input => input.value));
@@ -145,6 +159,19 @@ export function mountDepartureQuotePreview(panel, readLead) {
       field("parties").hidden = parties.length === 0;
       choices.replaceChildren(...parties.map(party => makePartyRow(party, lead, selected, changedLead)));
       showOpportunities(lead, opportunities);
+      const oldParty = changedLead ? "" : agreedParty.value;
+      field("agreed").hidden = mixedParties.length === 0;
+      agreedParty.replaceChildren(new Option("Select the confirmed shared party", ""),
+        ...mixedParties.map(party => new Option(party.name, party.id)));
+      agreedParty.value = mixedParties.some(party => party.id === oldParty) ? oldParty
+        : mixedParties.length === 1 ? mixedParties[0].id : "";
+    }
+    const agreementKey = JSON.stringify([leadKey, agreedParty.value]);
+    if (agreementKey !== previousAgreedParty) {
+      previousAgreedParty = agreementKey;
+      agreedCost.value = "";
+      const party = mixedParties.find(candidate => candidate.id === agreedParty.value);
+      agreedRevenue.value = party?.revenueCents ? (party.revenueCents / 100).toFixed(2) : "";
     }
 
     field("context").textContent = valid ? `${lead.date} · ${tourName(lead.productCode)} · ${lead.guests} guest(s)` +
@@ -155,6 +182,21 @@ export function mountDepartureQuotePreview(panel, readLead) {
     }
     if (!maximum.checkValidity() || Number(maximum.value) <= 0) {
       show("review", "Maximum needed", "Enter a positive maximum per guest.");
+      return;
+    }
+
+    if (mixedParties.length && (agreedCost.value || agreedRevenue.value)) {
+      const party = mixedParties.find(candidate => candidate.id === agreedParty.value);
+      if (!party || !agreedCost.checkValidity() || !agreedRevenue.checkValidity()
+          || Number(agreedCost.value) <= 0 || Number(agreedRevenue.value) <= 0) {
+        show("review", "Agreed price inputs needed", "Select the shared party and enter both the agreed guide cost and the confirmed existing tour total.");
+        return;
+      }
+      const result = calculateQuoteFromGuideCost({ grossCents: Math.round(Number(agreedCost.value) * 100),
+        guests: lead.guests, ceilingCents: Math.round(Number(maximum.value) * 100),
+        confirmedRevenueCents: Math.round(Number(agreedRevenue.value) * 100) });
+      show(result.status, result.status === "priced" ? "Quote range" : "Maximum below required minimum",
+        `Uses the agreed guide cost and ${dollars(Math.round(Number(agreedRevenue.value) * 100))} for ${party.name}’s existing tour. Preview only.`, result);
       return;
     }
 

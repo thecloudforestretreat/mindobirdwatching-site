@@ -40,24 +40,31 @@ export function calculateChichoPayout({ halfDayGuests, fullDayGuests }) {
   return { status: "priced", grossCents, halfDayCents, fullDayCents, reserveCents, cashCents: grossCents - reserveCents };
 }
 
-export function calculateDepartureQuote({ productCode, guests, ceilingCents, halfDayGuests = 0,
-  fullDayGuests = 0, confirmedRevenueCents = 0, feeBps = 500 }) {
-  if (![HALF_DAY, FULL_DAY].includes(productCode) || !Number.isSafeInteger(guests) || guests < 1
+export function calculateQuoteFromGuideCost({ grossCents, guests, ceilingCents, confirmedRevenueCents = 0, feeBps = 500 }) {
+  if (!Number.isSafeInteger(grossCents) || grossCents <= 0 || !Number.isSafeInteger(guests) || guests < 1
       || !Number.isSafeInteger(ceilingCents) || ceilingCents < 0
       || !Number.isSafeInteger(confirmedRevenueCents) || confirmedRevenueCents < 0
       || !Number.isSafeInteger(feeBps) || feeBps < 0 || feeBps >= 7000) {
-    throw new RangeError("Enter a valid tour, party size, quote ceiling, and fee.");
+    throw new RangeError("Enter valid pricing inputs and a positive guide cost.");
+  }
+  const revenueMarginBps = 7000 - feeBps;
+  const minimumCents = Math.max(0, Math.ceil(
+    (grossCents * 10000 - confirmedRevenueCents * revenueMarginBps) / (revenueMarginBps * guests)
+  ));
+  return { status: minimumCents <= ceilingCents ? "priced" : "below_target", minimumCents, ceilingCents, targetMarginBps: 3000 };
+}
+
+export function calculateDepartureQuote({ productCode, guests, ceilingCents, halfDayGuests = 0,
+  fullDayGuests = 0, confirmedRevenueCents = 0, feeBps = 500 }) {
+  if (![HALF_DAY, FULL_DAY].includes(productCode) || !Number.isSafeInteger(guests) || guests < 1) {
+    throw new RangeError("Enter a valid tour and party size.");
   }
   const rate = calculateChichoPayout({
     halfDayGuests: halfDayGuests + (productCode === HALF_DAY ? guests : 0),
     fullDayGuests: fullDayGuests + (productCode === FULL_DAY ? guests : 0),
   });
   if (rate.status !== "priced") return rate;
-  const revenueMarginBps = 7000 - feeBps;
-  const minimumCents = Math.max(0, Math.ceil(
-    (rate.grossCents * 10000 - confirmedRevenueCents * revenueMarginBps) / (revenueMarginBps * guests)
-  ));
-  return { status: minimumCents <= ceilingCents ? "priced" : "below_target", minimumCents, ceilingCents, targetMarginBps: 3000 };
+  return calculateQuoteFromGuideCost({ grossCents: rate.grossCents, guests, ceilingCents, confirmedRevenueCents, feeBps });
 }
 
 const emptyState = { departures: [], bookings: [], payouts: [] };
