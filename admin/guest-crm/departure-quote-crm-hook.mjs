@@ -20,6 +20,7 @@ export function attachDepartureQuoteToCrm({ panel, fields, getRecords, getSelect
     const departureId = selected?.inquiry_id === id && toDate(selected.requested_date_start || selected.requested_date) === date
       ? String(selected.departure_id ?? "").trim() : "";
     const matching = new Map();
+    let hasSameDateActivity = false;
     for (const record of getRecords()) {
       const stage = normalizeStatus(record.status);
       if (record.inquiry_id === id || isArchived(record) || !["booked", "deposit_paid", "quoted"].includes(stage)
@@ -27,9 +28,9 @@ export function attachDepartureQuoteToCrm({ panel, fields, getRecords, getSelect
       const item = primaryItem(record);
       const bookedCode = productCode(item.product_selected);
       const guests = Number(item.guests);
-      if (item.date !== date || !["MBW005", "MBW006"].includes(bookedCode)
-          || ["cancelled", "did_not_book", "completed"].includes(normalizeStatus(item.status))
-          || !Number.isInteger(guests) || guests < 1 || guests > 4) continue;
+      if (item.date !== date || ["cancelled", "did_not_book", "completed"].includes(normalizeStatus(item.status))) continue;
+      hasSameDateActivity = true;
+      if (!["MBW005", "MBW006"].includes(bookedCode) || !Number.isInteger(guests) || guests < 1 || guests > 4) continue;
 
       // Never attribute a combined itinerary total to a single tour.
       const basis = item.pricing_basis;
@@ -51,7 +52,7 @@ export function attachDepartureQuoteToCrm({ panel, fields, getRecords, getSelect
         name: [record.first_name, record.last_name].filter(Boolean).join(" ") || record.invoice_no || record.inquiry_id });
     }
     return { id, date, productCode: code, departureId, guests: Number(fields.guestCountInput.value),
-      defaultMaximum: prices[code], parties: [...matching.values()] };
+      defaultMaximum: prices[code], hasSameDateActivity, parties: [...matching.values()] };
   }
 
   mountDepartureQuotePreview(panel, readLead);

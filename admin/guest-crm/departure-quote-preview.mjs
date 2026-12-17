@@ -44,7 +44,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
   document.head.append(css);
   panel.classList.add("departure-quote");
   panel.innerHTML = `
-    <h3 class="formSectionTitle">Group quote preview</h3>
+    <details data-field="disclosure" class="departure-quote__disclosure">
+    <summary>Group quote preview</summary>
+    <div class="departure-quote__body">
     <p class="departure-quote__context" data-field="context"></p>
     <div class="departure-quote__summary" data-field="summary">
     <section class="departure-quote__opportunity" data-field="opportunity" hidden aria-label="Join opportunity">
@@ -88,9 +90,12 @@ export function mountDepartureQuotePreview(panel, readLead) {
         <label class="field">Guests<input data-field="test-guests" type="number" min="1" max="4" step="1"></label>
         <label class="field">Quoted rate per guest (USD)<input data-field="test-rate" type="number" min="0.01" step="0.01"></label>
       </div>
+    </details>
+    </div>
     </details>`;
 
   const field = name => panel.querySelector(`[data-field="${name}"]`);
+  const disclosure = field("disclosure");
   const maximum = field("maximum");
   const choices = field("choices");
   const testProduct = field("test-product");
@@ -100,7 +105,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const agreedCost = field("agreed-cost");
   const agreedRevenue = field("agreed-revenue");
   const output = field("result");
-  let previousLead, previousParties, previousAgreedParty;
+  let previousLead, previousParties, previousAgreedParty, previousDisclosure;
 
   function show(state, title, message, amount, format = dollars) {
     field("range").dataset.state = state;
@@ -170,7 +175,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       const seats = projectDepartureSeats(lead, party, parties);
       const counts = document.createElement("dl");
       counts.className = "departure-quote__seats";
-      for (const [label, value] of [["Confirmed", seats.confirmed], ["Deposit paid", seats.depositPaid],
+      for (const [label, value] of [["Confirmed", seats.confirmed], ["Held by deposit", seats.depositPaid],
         ["If lead joins", seats.ifJoined], ["Est. spots left", seats.spotsLeft]]) {
         const metric = document.createElement("div");
         const term = document.createElement("dt");
@@ -196,6 +201,12 @@ export function mountDepartureQuotePreview(panel, readLead) {
 
   function refresh() {
     const lead = readLead();
+    const hasSameDateActivity = Boolean(lead.date && (lead.hasSameDateActivity || lead.parties.length));
+    const disclosureKey = JSON.stringify([lead.id, lead.date, hasSameDateActivity]);
+    if (disclosureKey !== previousDisclosure) {
+      previousDisclosure = disclosureKey;
+      disclosure.open = hasSameDateActivity;
+    }
     const valid = supported.has(lead.productCode) && /^\d{4}-\d{2}-\d{2}$/.test(lead.date)
       && Number.isInteger(lead.guests) && lead.guests >= 1 && lead.guests <= DEPARTURE_GUEST_LIMIT;
     const leadKey = JSON.stringify([lead.id, lead.date, lead.productCode, lead.guests, lead.departureId]);
