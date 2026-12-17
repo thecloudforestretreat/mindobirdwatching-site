@@ -27,6 +27,23 @@ try {
     : `editor_json_parse_failed:${error.message}`;
 }
 
+if ($json?.done_reason === 'length') parseError = 'editor_output_limit_reached';
+
+// A transport/truncation failure is not evidence that the saved copy is bad.
+// Preserve the candidate for the existing single targeted repair or human review.
+if (parseError) {
+  const reason = $json?.done_reason === 'length'
+    ? 'editor_output_limit_reached' : parseError;
+  return { json: {
+    ...base, status: 'Draft', input_status: 'READY',
+    local_validation_status: 'FLAGGED', local_validation_flags: reason,
+    copy_review_status: 'HUMAN_REVIEW', supervision_status: 'NEEDS_REVIEW',
+    supervision_notes: reason, final_copy_source: 'DRAFT_ONLY',
+    quality_score: 0, approval_status: 'NEEDS_REVIEW', approval_timestamp: '',
+    error_message: 'COPY REVIEW REQUIRED: ' + reason + '. Saved draft preserved; no post was approved or published.',
+  } };
+}
+
 const genericActivities = new Set(['tour','tours','birding','birdwatching','activity']);
 let activity = clean(review.activity_name) || clean(base.activity_name) || 'Birdwatching Tour';
 if (genericActivities.has(activity.toLowerCase())) activity = 'Birdwatching Tour';

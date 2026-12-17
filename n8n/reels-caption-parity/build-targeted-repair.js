@@ -72,7 +72,7 @@ row._repair_ollama_body = {
   keep_alive: '30m',
   options: {
     temperature: 0.08,
-    num_predict: 1400,
+    num_predict: 4096,
     seed: Number(row.post_id || 1) + 200003,
   },
 };

@@ -104,7 +104,7 @@ row._review_ollama_body = {
   // The editor returns every platform field plus review notes. A larger bounded
   // budget prevents syntactically incomplete JSON without encouraging longer
   // customer-facing captions, whose lengths are validated separately.
-  options: { temperature: 0.18, num_predict: 1400, seed: Number(row.post_id || 1) + 100003 },
+  options: { temperature: 0.18, num_predict: 4096, seed: Number(row.post_id || 1) + 100003 },
 };
 
 return { json: row };
