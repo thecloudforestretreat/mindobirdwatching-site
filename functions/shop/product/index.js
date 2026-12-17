@@ -1,9 +1,21 @@
 const CATALOG_API =
   "https://mbw-shop-api.thecloudforestretreat.workers.dev/catalog/";
 
+const LEGACY_PRODUCT_REDIRECTS = new Map([
+  ["mbw_coffee_mug_black", "6a9ac798af238959ba07adec"],
+  ["mbw_toucan_mindo_cacao_coffee_colors", "6a9ac795af238959ba07ade7"],
+  ["mbw_toucan_mindo_cacao_coffee_dark", "6a9ac797af238959ba07ade9"],
+  ["mbw_sport_bottle", "6a9ac794af238959ba07ade5"]
+]);
+
 export async function onRequestGet(context) {
   const requestUrl = new URL(context.request.url);
   const productId = cleanId(requestUrl.searchParams.get("id"));
+  const replacementId = LEGACY_PRODUCT_REDIRECTS.get(productId);
+  if (replacementId) {
+    requestUrl.searchParams.set("id", replacementId);
+    return Response.redirect(requestUrl.toString(), 301);
+  }
   const variantId = cleanId(requestUrl.searchParams.get("variant"));
 
   if (!productId) {
