@@ -1,4 +1,4 @@
-import { calculateDepartureQuote, calculateQuoteFromGuideCost, HALF_DAY, FULL_DAY } from "../assets/js/departure-rates.mjs";
+import { calculateDepartureQuote, calculateQuoteFromGuideCost, DEPARTURE_GUEST_LIMIT, HALF_DAY, FULL_DAY } from "../assets/js/departure-rates.mjs";
 
 const supported = new Set([HALF_DAY, FULL_DAY]);
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -13,8 +13,28 @@ const tourDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeri
 export function joinOpportunities(lead, parties) {
   return parties.filter(party => ["booked", "deposit_paid"].includes(party.stage)
     && party.date === lead.date && supported.has(party.productCode)
-    && lead.guests + party.guests <= 4
+    && lead.guests + party.guests <= DEPARTURE_GUEST_LIMIT
     && !(lead.departureId && party.departureId && lead.departureId !== party.departureId));
+}
+
+export function projectDepartureSeats(lead, party, parties) {
+  // Same-day inquiries without a shared departure ID must not be added together.
+  const roster = new Map([[party.id, party]]);
+  if (party.departureId) {
+    for (const candidate of parties) {
+      if (candidate.date === party.date && candidate.departureId === party.departureId) roster.set(candidate.id, candidate);
+    }
+  }
+  let confirmed = 0;
+  let depositPaid = 0;
+  for (const guestParty of roster.values()) {
+    if (guestParty.id === lead.id) continue;
+    if (guestParty.stage === "booked") confirmed += guestParty.guests;
+    if (guestParty.stage === "deposit_paid") depositPaid += guestParty.guests;
+  }
+  const ifJoined = confirmed + depositPaid + lead.guests;
+  return { confirmed, depositPaid, ifJoined, spotsLeft: Math.max(0, DEPARTURE_GUEST_LIMIT - ifJoined),
+    exceedsLimit: ifJoined > DEPARTURE_GUEST_LIMIT };
 }
 
 export function mountDepartureQuotePreview(panel, readLead) {
@@ -142,10 +162,32 @@ export function mountDepartureQuotePreview(panel, readLead) {
     return row;
   }
 
-  function showOpportunities(lead, opportunities, selected, changedLead) {
+  function showOpportunities(lead, opportunities, parties, selected, changedLead) {
     field("opportunity").hidden = opportunities.length === 0;
     field("summary").classList.toggle("departure-quote__summary--paired", opportunities.length > 0);
-    field("opportunity-parties").replaceChildren(...opportunities.map(party => makePartyRow(party, lead, selected, changedLead)));
+    field("opportunity-parties").replaceChildren(...opportunities.map(party => {
+      const row = makePartyRow(party, lead, selected, changedLead);
+      const seats = projectDepartureSeats(lead, party, parties);
+      const counts = document.createElement("dl");
+      counts.className = "departure-quote__seats";
+      for (const [label, value] of [["Confirmed", seats.confirmed], ["Deposit paid", seats.depositPaid],
+        ["If lead joins", seats.ifJoined], ["Est. spots left", seats.spotsLeft]]) {
+        const metric = document.createElement("div");
+        const term = document.createElement("dt");
+        term.textContent = label;
+        const count = document.createElement("dd");
+        count.textContent = value;
+        metric.append(term, count);
+        counts.append(metric);
+      }
+      const capacity = document.createElement("p");
+      capacity.className = "departure-quote__capacity";
+      capacity.textContent = seats.exceedsLimit
+        ? `Exceeds the ${DEPARTURE_GUEST_LIMIT}-guest planning limit. Confirm capacity.`
+        : `Capacity needs confirmation · ${DEPARTURE_GUEST_LIMIT}-guest planning limit`;
+      row.append(counts, capacity);
+      return row;
+    }));
     const hasUnverifiedMatch = opportunities.some(party => !lead.departureId || party.departureId !== lead.departureId);
     field("opportunity-next").textContent = hasUnverifiedMatch
       ? "Confirm the shared start time, pickup, and available seats with the guide."
@@ -155,7 +197,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
   function refresh() {
     const lead = readLead();
     const valid = supported.has(lead.productCode) && /^\d{4}-\d{2}-\d{2}$/.test(lead.date)
-      && Number.isInteger(lead.guests) && lead.guests >= 1 && lead.guests <= 4;
+      && Number.isInteger(lead.guests) && lead.guests >= 1 && lead.guests <= DEPARTURE_GUEST_LIMIT;
     const leadKey = JSON.stringify([lead.id, lead.date, lead.productCode, lead.guests, lead.departureId]);
     const changedLead = leadKey !== previousLead;
     const halfDay = lead.productCode === HALF_DAY;
@@ -179,7 +221,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       const otherParties = parties.filter(party => !opportunities.includes(party));
       field("parties").hidden = otherParties.length === 0;
       choices.replaceChildren(...otherParties.map(party => makePartyRow(party, lead, selected, changedLead)));
-      showOpportunities(lead, opportunities, selected, changedLead);
+      showOpportunities(lead, opportunities, parties, selected, changedLead);
       const oldParty = changedLead ? "" : agreedParty.value;
       field("agreed").hidden = mixedParties.length === 0;
       agreedParty.replaceChildren(new Option("Select the confirmed shared party", ""),

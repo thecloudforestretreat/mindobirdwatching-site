@@ -1,9 +1,10 @@
 export const HALF_DAY = "MBW005";
 export const FULL_DAY = "MBW006";
+export const DEPARTURE_GUEST_LIMIT = 4;
 
 // Proposed Chicho terms for the local pilot. No production effective date.
 const CHICHO_RATES = Object.freeze({
-  maxGuests: 4,
+  maxGuests: DEPARTURE_GUEST_LIMIT,
   halfDayBaseCents: 12000,
   halfDayExtraCents: 4000,
   fullDayBaseCents: 16000,
