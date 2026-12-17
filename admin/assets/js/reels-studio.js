@@ -436,6 +436,7 @@
     finally{state.replacementUploading=false;controls.forEach(function(control,index){control.disabled=previous[index];});fileInput.value="";}
   }
   function setBatchStatus(message, tone) { $("batchStatus").textContent = message; $("batchStatus").dataset.tone = tone || ""; }
+  function resetPlatformDefaults() { document.querySelectorAll('input[name="platform"]').forEach(function (input) { if (["instagram", "facebook", "youtube"].includes(input.value)) input.checked = true; }); }
   function selectedDefaults() { var result = {}; document.querySelectorAll('input[name="platform"]').forEach(function (input) { result[input.value] = input.checked; }); return result; }
   function batchPayload() {
     var defaults = selectedDefaults();
@@ -476,6 +477,8 @@
     if (duplicate) { setBatchStatus("Each video URL in the batch must be unique.", "error"); return; }
     var destinations = selectedDefaults();
     if (!destinations.instagram && !destinations.facebook && !destinations.youtube) { setBatchStatus("Select Instagram, Facebook, or YouTube for automated publishing. TikTok currently generates copy only.", "error"); return; }
+    var excluded = ["instagram", "facebook", "youtube"].filter(function (platform) { return !destinations[platform]; });
+    if (excluded.length && !window.confirm("These reels will not publish to " + excluded.map(function (platform) { return {instagram:"Instagram",facebook:"Facebook",youtube:"YouTube"}[platform]; }).join(", ") + ". Continue with those platforms excluded?")) return;
     if (!confirmSchedule(payload.reels, "")) return;
     $("submitBatch").disabled = true; setBatchStatus("Sending " + payload.reels.length + " reel" + (payload.reels.length === 1 ? "" : "s") + " for generation…", "");
     try {
@@ -485,6 +488,7 @@
       window.setTimeout(function () {
         closeComposer();
         $("batchItems").innerHTML = "";
+        resetPlatformDefaults();
         setDefaultBatchSchedule(true);
         addBatchRow();
         state.activeStatus = "review";
@@ -689,6 +693,7 @@
 
   function syncTabs() { document.querySelectorAll(".statusTab").forEach(function (button) { var active = button.dataset.status === state.activeStatus; button.classList.toggle("isActive", active); button.setAttribute("aria-selected", active ? "true" : "false"); }); }
   function bindEvents() {
+    resetPlatformDefaults();
     $("openComposer").addEventListener("click", openComposer);
     document.querySelectorAll("[data-close-modal]").forEach(function (button) { button.addEventListener("click", closeComposer); });
     document.querySelectorAll("[data-close-review]").forEach(function (button) { button.addEventListener("click", closeReview); });

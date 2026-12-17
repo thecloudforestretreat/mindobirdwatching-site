@@ -15,8 +15,8 @@ const code = String(plan.parameters.jsCode || '');
 
 assert.match(code, /truthy\(row\.post_to_x\) \? row\.x_caption : ''/);
 assert.doesNotMatch(code, /row\.tiktok_caption,row\.x_caption\]\.filter/);
-assert.match(code, /post_to_instagram: truthy\(input\.post_to_instagram\)/);
-assert.match(code, /post_to_facebook: truthy\(input\.post_to_facebook\)/);
+assert.match(code, /post_to_instagram: clean\(input\.post_to_instagram\) === '' \? true : truthy\(input\.post_to_instagram\)/);
+assert.match(code, /post_to_facebook: clean\(input\.post_to_facebook\) === '' \? true : truthy\(input\.post_to_facebook\)/);
 assert.match(code, /Instagram\/Facebook caption must contain 35–100 words/);
 
 console.log('reels gateway approval QA passed');

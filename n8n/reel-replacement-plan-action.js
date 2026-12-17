@@ -66,9 +66,9 @@ if (action === 'create_batch') {
       input_status: auto ? 'VERIFIED' : 'READY',
       media_type: 'REELS',
       location: clean(input.location) || 'Mindo, Ecuador',
-      post_to_instagram: truthy(input.post_to_instagram),
-      post_to_facebook: truthy(input.post_to_facebook),
-      post_on_youtube: truthy(input.post_on_youtube),
+      post_to_instagram: clean(input.post_to_instagram) === '' ? true : truthy(input.post_to_instagram),
+      post_to_facebook: clean(input.post_to_facebook) === '' ? true : truthy(input.post_to_facebook),
+      post_on_youtube: clean(input.post_on_youtube) === '' ? true : truthy(input.post_on_youtube),
       post_on_tiktok: truthy(input.post_on_tiktok),
       generate_for_x: true,
       post_to_x: false,
@@ -158,6 +158,15 @@ if (action === 'regenerate_reel') {
 }
 
 if (action === 'publish_overdue') {
+  // Explicit recovery destinations are opt-in; never infer a new platform on retry.
+  if (body.platforms !== undefined) {
+    if (!Array.isArray(body.platforms) || !body.platforms.length || body.platforms.some(platform => !['instagram','facebook','youtube'].includes(platform))) return response(false, 'Choose supported recovery destinations.');
+    const requested = new Set(body.platforms);
+    for (const [platform,field] of [['instagram','post_to_instagram'],['facebook','post_to_facebook'],['youtube','post_on_youtube']]) row[field] = requested.has(platform);
+    // Validate exact saved copy and existing approval before any queue write.
+    try { validateReelForPublishing(row); }
+    catch (error) { return response(false, String(error.message || error)); }
+  }
   if (clean(row.approval_status).toUpperCase() !== 'APPROVED' || Number(row.quality_score || 0) < 92 || clean(row.copy_review_status).toUpperCase() !== 'FINAL') return response(false, 'This reel must have final approved copy with a quality score of at least 92 before recovery.');
   const when = scheduledAt(row);
   if (!when.isValid || when.toMillis() > DateTime.now().setZone('America/New_York').toMillis()) return response(false, 'This reel is not overdue. Keep its future schedule instead.');
