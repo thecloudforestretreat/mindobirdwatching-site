@@ -1,9 +1,29 @@
 const CATALOG_API =
   "https://mbw-shop-api.thecloudforestretreat.workers.dev/catalog/";
 
+const LEGACY_PRODUCT_REDIRECTS = new Map([
+  ["mbw_coffee_mug_black", "6a9ac798af238959ba07adec"],
+  ["mbw_toucan_mindo_cacao_coffee_colors", "6a9ac795af238959ba07ade7"],
+  ["mbw_toucan_mindo_cacao_coffee_dark", "6a9ac797af238959ba07ade9"],
+  ["mbw_sport_bottle", "6a9ac794af238959ba07ade5"]
+]);
+
+const UNMAPPED_LEGACY_PRODUCTS = new Set([
+  "mbw_tri_toucan_flag_two_shirt",
+  "mbw_tri_humming_mug_black",
+  "mbw_toucan_mug_black",
+  "mbw_three_amigos_shirt",
+  "mbw_familia_mug_white"
+]);
+
 export async function onRequestGet(context) {
   const requestUrl = new URL(context.request.url);
   const productId = cleanId(requestUrl.searchParams.get("id"));
+  const replacementId = LEGACY_PRODUCT_REDIRECTS.get(productId);
+  if (replacementId) {
+    requestUrl.searchParams.set("id", replacementId);
+    return Response.redirect(requestUrl.toString(), 301);
+  }
   const variantId = cleanId(requestUrl.searchParams.get("variant"));
 
   if (!productId) {
@@ -17,6 +37,12 @@ export async function onRequestGet(context) {
       cf: { cacheEverything: true, cacheTtl: 900 }
     })
   ]);
+
+  if (assetResponse.ok && catalogResponse.status === 404 && UNMAPPED_LEGACY_PRODUCTS.has(productId)) {
+    const headers = new Headers(assetResponse.headers);
+    headers.set("X-Robots-Tag", "noindex");
+    return new Response(assetResponse.body, { status: 404, headers });
+  }
 
   if (!assetResponse.ok || !catalogResponse.ok) {
     return assetResponse;
