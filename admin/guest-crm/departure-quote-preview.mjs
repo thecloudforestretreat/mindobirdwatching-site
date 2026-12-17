@@ -4,6 +4,7 @@ const supported = new Set([HALF_DAY, FULL_DAY]);
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const dollars = cents => money.format(cents / 100);
 const tourName = code => code === HALF_DAY ? "Cock-of-the-Rock" : "Quest";
+const halfDayPrice = { minimumCents: 8500, maximumCents: 10000 };
 
 export function joinOpportunities(lead, parties) {
   return parties.filter(party => ["booked", "deposit_paid"].includes(party.stage)
@@ -30,10 +31,10 @@ export function mountDepartureQuotePreview(panel, readLead) {
         <div class="two">
           <label class="field">Agreed guide cost for the whole group (USD)
             <input data-field="agreed-cost" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal"></label>
-          <label class="field">Confirmed tour total for the existing party (USD)
+          <label class="field">Existing party’s tour total for this scenario (USD)
             <input data-field="agreed-revenue" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal"></label>
         </div>
-        <p>Enter the cost before the advertising reserve. Use the full agreed tour price for the existing party, including any deposit already paid.</p>
+        <p>Enter the total guide cost before the advertising reserve and the existing party’s full tour price, including any deposit. Preview a lower Quest price here only as a scenario. Keep the solo price until at least two guests are confirmed.</p>
       </fieldset>
     </section>
     <div class="departure-quote__range" data-field="range" data-state="review">
@@ -48,6 +49,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     <div class="departure-quote__settings">
       <label for="departureQuoteMaximum">Maximum per guest (USD)</label>
       <input id="departureQuoteMaximum" data-field="maximum" type="number" min="0.01" step="0.01">
+      <span data-field="selling-band" hidden>MBW005 selling range: $85–$100 per guest</span>
       <span>30% target margin · 5% estimated fees · $5 reserve separate</span>
     </div>
     <section class="departure-quote__activity" data-field="parties" hidden aria-label="Same-date activity">
@@ -84,6 +86,16 @@ export function mountDepartureQuotePreview(panel, readLead) {
     field("minimum").textContent = amount ? dollars(amount.minimumCents) : "";
     field("maximum-display").textContent = amount ? dollars(amount.ceilingCents) : "";
     output.textContent = message;
+  }
+
+  function showQuote(result, lead, note) {
+    const halfDay = lead.productCode === HALF_DAY;
+    const amount = halfDay ? { ...result, minimumCents: Math.max(halfDayPrice.minimumCents, result.minimumCents) } : result;
+    if (result.status === "below_target" && halfDay) {
+      show("below_target", "30% minimum exceeds $100", note, amount);
+      return;
+    }
+    show(result.status, result.status === "priced" ? "Quote range" : "Maximum below required minimum", note, amount);
   }
 
   function makePartyRow(party, lead, selected, changedLead) {
@@ -142,9 +154,12 @@ export function mountDepartureQuotePreview(panel, readLead) {
       && Number.isInteger(lead.guests) && lead.guests >= 1 && lead.guests <= 4;
     const leadKey = JSON.stringify([lead.id, lead.date, lead.productCode, lead.guests, lead.departureId]);
     const changedLead = leadKey !== previousLead;
+    const halfDay = lead.productCode === HALF_DAY;
+    maximum.readOnly = halfDay;
+    field("selling-band").hidden = !halfDay;
     if (changedLead) {
       previousLead = leadKey;
-      maximum.value = lead.defaultMaximum || "";
+      maximum.value = halfDay ? (halfDayPrice.maximumCents / 100).toFixed(2) : lead.defaultMaximum || "";
       testGuests.value = "";
       testRate.value = "";
     }
@@ -180,23 +195,23 @@ export function mountDepartureQuotePreview(panel, readLead) {
       show("review", "No range yet", "Choose Cock-of-the-Rock or Quest, a tour date, and 1–4 guests on the lead.");
       return;
     }
-    if (!maximum.checkValidity() || Number(maximum.value) <= 0) {
+    if (!halfDay && (!maximum.checkValidity() || Number(maximum.value) <= 0)) {
       show("review", "Maximum needed", "Enter a positive maximum per guest.");
       return;
     }
+    const ceilingCents = halfDay ? halfDayPrice.maximumCents : Math.round(Number(maximum.value) * 100);
 
     if (mixedParties.length && (agreedCost.value || agreedRevenue.value)) {
       const party = mixedParties.find(candidate => candidate.id === agreedParty.value);
       if (!party || !agreedCost.checkValidity() || !agreedRevenue.checkValidity()
           || Number(agreedCost.value) <= 0 || Number(agreedRevenue.value) <= 0) {
-        show("review", "Agreed price inputs needed", "Select the shared party and enter both the agreed guide cost and the confirmed existing tour total.");
+        show("review", "Agreed price inputs needed", "Select the shared party and enter both the agreed guide cost and the existing tour total for this scenario.");
         return;
       }
       const result = calculateQuoteFromGuideCost({ grossCents: Math.round(Number(agreedCost.value) * 100),
-        guests: lead.guests, ceilingCents: Math.round(Number(maximum.value) * 100),
+        guests: lead.guests, ceilingCents,
         confirmedRevenueCents: Math.round(Number(agreedRevenue.value) * 100) });
-      show(result.status, result.status === "priced" ? "Quote range" : "Maximum below required minimum",
-        `Uses the agreed guide cost and ${dollars(Math.round(Number(agreedRevenue.value) * 100))} for ${party.name}’s existing tour. Preview only.`, result);
+      showQuote(result, lead, `Uses the agreed guide cost and ${dollars(Math.round(Number(agreedRevenue.value) * 100))} for ${party.name}’s tour. Shared pricing is conditional until at least two guests are confirmed.`);
       return;
     }
 
@@ -218,7 +233,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     }
     const headcount = code => included.filter(party => party.productCode === code).reduce((sum, party) => sum + party.guests, 0);
     const result = calculateDepartureQuote({ productCode: lead.productCode, guests: lead.guests,
-      ceilingCents: Math.round(Number(maximum.value) * 100), halfDayGuests: headcount(HALF_DAY),
+      ceilingCents, halfDayGuests: headcount(HALF_DAY),
       fullDayGuests: headcount(FULL_DAY), confirmedRevenueCents: included.reduce((sum, party) => sum + party.revenueCents, 0) });
 
     if (result.status === "manual_review") {
@@ -232,7 +247,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     const booked = included.length ? `Included: ${included.map(party =>
       `${party.guests} ${tourName(party.productCode)} at ${dollars(Math.round(party.revenueCents / party.guests))} per guest`).join(" · ")}.`
       : "Standalone quote.";
-    show(result.status, result.status === "priced" ? "Quote range" : "Maximum below required minimum", booked, result);
+    showQuote(result, lead, booked);
   }
 
   panel.addEventListener("input", refresh);
