@@ -2,46 +2,317 @@
   "name": "MBW - Guide Sightings Submission",
   "nodes": [
     {
-      "parameters": {"httpMethod":"POST","path":"mbw-guide-tour-recap","responseMode":"lastNode","options":{}},
-      "type":"n8n-nodes-base.webhook","typeVersion":2,"position":[-960,0],"id":"04ed0db2-80dd-43e1-a8ea-5e05654f9b1a","name":"Webhook • Guide Recap","webhookId":"ba63d29a-9d20-4e84-a4b3-c6ef53db46fb"
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mbw-guide-tour-recap",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "id": "04ed0db2-80dd-43e1-a8ea-5e05654f9b1a",
+      "name": "Webhook • Guide Recap",
+      "webhookId": "ba63d29a-9d20-4e84-a4b3-c6ef53db46fb"
     },
     {
-      "parameters":{"documentId":{"__rl":true,"value":"1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk","mode":"id"},"sheetName":{"__rl":true,"value":1022127388,"mode":"list","cachedResultName":"contributors","cachedResultUrl":"https://docs.google.com/spreadsheets/d/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk/edit#gid=1022127388"},"options":{}},
-      "type":"n8n-nodes-base.googleSheets","typeVersion":4.7,"position":[-720,0],"id":"2a720d10-98f2-44ab-a2cd-8afc870fd604","name":"Google Sheets • Read Contributors","alwaysOutputData":true,"credentials":{"googleSheetsOAuth2Api":{"id":"sJdVMmql2IyZ94ti","name":"Google Sheets - MBW"}}
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1022127388,
+          "mode": "list",
+          "cachedResultName": "contributors",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk/edit#gid=1022127388"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        220,
+        200
+      ],
+      "id": "2a720d10-98f2-44ab-a2cd-8afc870fd604",
+      "name": "Google Sheets • Read Contributors",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "sJdVMmql2IyZ94ti",
+          "name": "Google Sheets - MBW"
+        }
+      }
     },
     {
-      "parameters":{"jsCode":"const input = $items('Webhook • Guide Recap')[0].json.body || $items('Webhook • Guide Recap')[0].json;\nconst clean = (v,n=500) => String(v ?? '').trim().slice(0,n);\nconst code = clean(input.contributor_number,3);\nif (!/^\\d{3}$/.test(code)) throw new Error('Invalid contributor number');\nconst activeValues = new Set(['true','yes','1','active']);\nconst contributor = $items('Google Sheets • Read Contributors').map(item => item.json || {}).find(row => {\n  const storedCode = clean(row.contributor_number,12).replace(/\\.0+$/,'').padStart(3,'0');\n  return storedCode === code && activeValues.has(clean(row.active,20).toLowerCase());\n});\nif (!contributor) throw new Error('Contributor number not recognized');\nconst now = clean(input.submitted_at,40) || new Date().toISOString();\nconst recapId = clean(input.recap_id,80) || ('recap_' + Date.now());\nconst species = Array.isArray(input.species) ? input.species.slice(0,300) : [];\nif (!species.length) throw new Error('At least one species is required');\nreturn [{json:{recapId,now,contributorId:'contributor_' + code,guideName:clean(contributor.guide_name,120),bookingReference:clean(input.booking_reference,80),tourDate:clean(input.tour_date,10),tourType:clean(input.tour_type,40),routeName:clean(input.route_name,160),notes:clean(input.general_notes,3000),species}}];"},
-      "type":"n8n-nodes-base.code","typeVersion":2,"position":[-480,0],"id":"3fd1ce92-288d-4453-b694-d746e37eec35","name":"Code • Normalize Recap"
+      "parameters": {
+        "jsCode": "\nconst input = $('Webhook • Guide Recap').first().json.body || {};\nconst clean = (value, length) => String(value ?? '').trim().slice(0, length);\nconst contributorNumber = clean(input.contributor_number, 12);\nconst contributors = $('Google Sheets • Read Contributors').all();\nconst contributor = contributors.find(({json}) =>\n  clean(json.contributor_number, 12).replace(/\\.0+$/, '').padStart(3, '0') === contributorNumber\n  && ['true','yes','1','active'].includes(clean(json.active, 20).toLowerCase())\n);\nif (!/^\\d{3}$/.test(contributorNumber) || !contributor) return [{json:{ok:false,valid_contributor:false}}];\n\nconst recapId = clean(input.recap_id, 80);\nconst tourDate = clean(input.tour_date, 10);\nconst tourType = clean(input.tour_type, 30);\nconst routeName = clean(input.route_name, 160);\nconst notes = clean(input.general_notes, 3000);\nconst bookingReference = clean(input.booking_reference, 80);\nif (!/^recap_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(recapId)\n  || !/^\\d{4}-\\d{2}-\\d{2}$/.test(tourDate) || !routeName\n  || !['half_day','full_day','custom_private','multi_day'].includes(tourType)\n  || !Array.isArray(input.species) || !input.species.length || input.species.length > 300) {\n  return [{json:{ok:false,invalid_submission:true}}];\n}\nconst allowed = ['seen','heard','seen_and_heard'];\nconst species = input.species.map(bird => ({\n  speciesCode: clean(bird?.speciesCode, 24).toLowerCase(),\n  englishName: clean(bird?.englishName, 120),\n  spanishName: clean(bird?.spanishName, 120),\n  seen_or_heard: allowed.includes(bird?.seen_or_heard) ? bird.seen_or_heard : 'seen',\n  quantity: Math.max(1, Math.min(999, Math.trunc(Number(bird?.quantity)) || 1)),\n})).sort((a,b) => a.speciesCode.localeCompare(b.speciesCode));\nif (species.some(bird => !/^[a-z0-9-]{2,24}$/.test(bird.speciesCode))\n  || new Set(species.map(bird => bird.speciesCode)).size !== species.length) {\n  return [{json:{ok:false,invalid_submission:true}}];\n}\nreturn [{json:{\n  ok:true, recapId, tourDate, tourType, routeName, bookingReference, notes, species,\n  contributorId:'contributor_' + contributorNumber,\n  guideName:clean(contributor.json.guide_name, 120),\n  now:new Date().toISOString(),\n}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ],
+      "id": "3fd1ce92-288d-4453-b694-d746e37eec35",
+      "name": "Code • Normalize Recap"
     },
     {
-      "parameters":{"jsCode":"const x=$json; return [{json:{recap_id:x.recapId,tour_date:x.tourDate,tour_type:x.tourType,route_cluster_id:'',route_name:x.routeName,guide_id:x.contributorId,guide_name:x.guideName,tour_id:x.bookingReference,start_time:'',end_time:'',weather:'',guest_count:'',recap_status:'submitted',general_notes:x.notes,submitted_at:x.now,updated_at:x.now}}];"},
-      "type":"n8n-nodes-base.code","typeVersion":2,"position":[-240,0],"id":"f3e4e8cd-9726-4598-bf4a-363991f17df0","name":"Code • Recap Row"
+      "id": "c37c1d7f-3e05-4e65-a400-0ec2742b72ab",
+      "name": "If • Valid Checklist",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "84e8810d-e4dd-49a3-9c5a-a5582811f2be",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
     },
     {
-      "parameters":{"operation":"append","documentId":{"__rl":true,"value":"1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk","mode":"id"},"sheetName":{"__rl":true,"value":41409381,"mode":"list","cachedResultName":"guide_tour_recap","cachedResultUrl":"https://docs.google.com/spreadsheets/d/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk/edit#gid=41409381"},"columns":{"mappingMode":"autoMapInputData","value":{},"matchingColumns":[],"schema":[],"attemptToConvertTypes":false,"convertFieldsToString":false},"options":{}},
-      "type":"n8n-nodes-base.googleSheets","typeVersion":4.7,"position":[0,0],"id":"02b95302-522a-41a2-a045-b864f98f034f","name":"Google Sheets • Append Recap","retryOnFail":true,"maxTries":3,"waitBetweenTries":2000,"credentials":{"googleSheetsOAuth2Api":{"id":"sJdVMmql2IyZ94ti","name":"Google Sheets - MBW"}}
+      "id": "c02d1252-2dfc-4891-b2a9-5561fed1b973",
+      "name": "Code • Build Atomic Checklist Write",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        120
+      ],
+      "parameters": {
+        "jsCode": "\nconst x = $json;\nconst recap = [x.recapId,x.tourDate,x.tourType,'',x.routeName,x.contributorId,x.guideName,x.bookingReference,'','','','','submitted',x.notes,x.now,x.now];\nconst species = x.species.map((bird, i) => {\n  const id = x.recapId+'_'+String(i+1).padStart(3,'0');\n  return [id,x.recapId,bird.speciesCode,bird.seen_or_heard,bird.quantity,'FALSE','',x.routeName,'','',x.now];\n});\nconst sightings = species.map(([id,,code,observation,quantity]) =>\n  ['guide_'+id,'guide',code,x.tourDate,'',x.routeName,'','',quantity,'','',x.contributorId,x.bookingReference,x.recapId,observation,'FALSE','','contributor_reported','',x.notes,x.recapId+'_'+code,x.now,x.now,x.now]\n);\nconst sheets = [[41409381, [recap]], [1305659636, species], [0, sightings]];\nconst append = (sheetId, rows) => ({appendCells:{\n  sheetId, fields:'userEnteredValue',\n  rows:rows.map(row => ({values:row.map(value => ({\n    userEnteredValue: typeof value === 'number' ? {numberValue:value} : {stringValue:value}\n  }))})),\n}});\n// The named range ID is unique in Sheets. Its creation and the three appends commit together.\nconst marker = x.recapId.replace(/-/g,'_');\nconst requests = [{addNamedRange:{namedRange:{\n  namedRangeId:marker, name:marker,\n  range:{sheetId:41409381,startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:1}\n}}}, ...sheets.map(([id,rows]) => append(id,rows))];\nreturn [{json:{requests,recap,species,sightings}}];\n"
+      }
     },
     {
-      "parameters":{"jsCode":"const x=$items('Code • Normalize Recap')[0].json; return x.species.map((b,i)=>({json:{recap_species_id:x.recapId+'_'+String(i+1).padStart(3,'0'),recap_id:x.recapId,speciesCode:String(b.speciesCode||'').trim(),seen_or_heard:['seen','heard','seen_and_heard'].includes(b.seen_or_heard)?b.seen_or_heard:'seen',quantity:Math.max(1,Math.min(999,Number(b.quantity)||1)),notable:'FALSE',exact_location_private:'',location_name:x.routeName,evidence_url:'',notes:'',created_at:x.now}}));"},
-      "type":"n8n-nodes-base.code","typeVersion":2,"position":[240,0],"id":"99d80c0c-6bbf-44b2-bc8a-91cad8c2ffb9","name":"Code • Species Rows"
+      "id": "c6cab3f9-b223-41db-8591-46270ba7c02c",
+      "name": "Google Sheets • Save Checklist Atomically",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        120
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk:batchUpdate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {requests: $json.requests} }}",
+        "options": {
+          "timeout": 12000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "sJdVMmql2IyZ94ti",
+          "name": "Google Sheets - MBW"
+        }
+      },
+      "onError": "continueRegularOutput"
     },
     {
-      "parameters":{"operation":"append","documentId":{"__rl":true,"value":"1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk","mode":"id"},"sheetName":{"__rl":true,"value":1305659636,"mode":"list","cachedResultName":"guide_tour_recap_species","cachedResultUrl":"https://docs.google.com/spreadsheets/d/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk/edit#gid=1305659636"},"columns":{"mappingMode":"autoMapInputData","value":{},"matchingColumns":[],"schema":[],"attemptToConvertTypes":false,"convertFieldsToString":false},"options":{}},
-      "type":"n8n-nodes-base.googleSheets","typeVersion":4.7,"position":[480,0],"id":"aa71c02d-ee69-452b-b157-13ea405a417c","name":"Google Sheets • Append Species","retryOnFail":true,"maxTries":3,"waitBetweenTries":2000,"credentials":{"googleSheetsOAuth2Api":{"id":"sJdVMmql2IyZ94ti","name":"Google Sheets - MBW"}}
+      "id": "3cc1ea55-620f-493e-bba5-d559dcbff7ca",
+      "name": "Google Sheets • Read Saved Checklist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        120
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk/values:batchGet?ranges=guide_tour_recap%21A%3AP&ranges=guide_tour_recap_species%21A%3AK&ranges=sightings_events%21A%3AX&valueRenderOption=UNFORMATTED_VALUE",
+        "options": {
+          "timeout": 12000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "sJdVMmql2IyZ94ti",
+          "name": "Google Sheets - MBW"
+        }
+      },
+      "onError": "continueRegularOutput"
     },
     {
-      "parameters":{"jsCode":"const x=$items('Code • Normalize Recap')[0].json; return x.species.map((b,i)=>({json:{sighting_id:'guide_'+x.recapId+'_'+String(i+1).padStart(3,'0'),source:'guide',speciesCode:String(b.speciesCode||'').trim(),observed_at:x.tourDate,location_id:'',location_name:x.routeName,latitude:'',longitude:'',quantity:Math.max(1,Math.min(999,Number(b.quantity)||1)),ebird_sub_id:'',ebird_obs_id:'',guide_id:x.contributorId,tour_id:x.bookingReference,recap_id:x.recapId,seen_or_heard:['seen','heard','seen_and_heard'].includes(b.seen_or_heard)?b.seen_or_heard:'seen',ebird_notable:'FALSE',mbw_priority:'',verification_status:'contributor_reported',evidence_url:'',notes:x.notes,dedupe_key:x.recapId+'_'+String(b.speciesCode||'').trim(),imported_at:x.now,created_at:x.now,updated_at:x.now}}));"},
-      "type":"n8n-nodes-base.code","typeVersion":2,"position":[720,0],"id":"bedb63e6-ef5e-4dfd-a7fc-8e974e6fe411","name":"Code • Sighting Event Rows"
+      "id": "19241464-ee01-4826-b08c-53b1c4683a1d",
+      "name": "Code • Verify Saved Checklist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        120
+      ],
+      "parameters": {
+        "jsCode": "\nconst x = $('Code • Normalize Recap').first().json;\nconst expected = $('Code • Build Atomic Checklist Write').first().json;\nconst result = $('Google Sheets • Save Checklist Atomically').first().json;\nconst [recaps,species,sightings] = ($json.valueRanges || []).map(range => (range.values || []).slice(1));\nif (!recaps || !species || !sightings) return [{json:{ok:false}}];\n\nconst savedRecaps = recaps.filter(row => row[0] === x.recapId);\nconst savedSpecies = species.filter(row => row[1] === x.recapId);\nconst savedSightings = sightings.filter(row => row[13] === x.recapId);\nconst equals = (a,b,columns) => columns.every(index => String(a[index] ?? '') === String(b[index] ?? ''));\nconst covers = (saved, rows, columns) => saved.length === rows.length\n  && new Set(saved.map(row => row[0])).size === rows.length\n  && rows.every(row => saved.some(other => equals(other,row,columns)));\n\nif (savedRecaps.length !== 1) return [{json:{ok:false}}];\nconst saved = savedRecaps[0];\nconst matches = equals(saved,expected.recap,[0,1,2,4,5,7,13])\n  && covers(savedSpecies,expected.species,[0,1,2,3,4,7])\n  && covers(savedSightings,expected.sightings,[0,1,2,3,5,8,11,12,13,14,19,20]);\nif (!matches) return [{json:{ok:false,conflict:true}}];\nreturn [{json:{\n  ok:true, saved:true, recap_id:x.recapId, tour_date:saved[1], species_count:savedSpecies.length,\n  new_write:result.statusCode >= 200 && result.statusCode < 300 && result.body?.replies?.length === 4,\n}}];\n"
+      }
     },
     {
-      "parameters":{"operation":"append","documentId":{"__rl":true,"value":"1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk","mode":"id"},"sheetName":{"__rl":true,"value":0,"mode":"list","cachedResultName":"sightings_events","cachedResultUrl":"https://docs.google.com/spreadsheets/d/1G5zS888jH7pQMN9x1iZf4DhwnZ77wTrBencbuvmHIRk/edit#gid=0"},"columns":{"mappingMode":"autoMapInputData","value":{},"matchingColumns":[],"schema":[],"attemptToConvertTypes":false,"convertFieldsToString":false},"options":{}},
-      "type":"n8n-nodes-base.googleSheets","typeVersion":4.7,"position":[960,0],"id":"a2ba5e46-07b0-41ee-8e29-c96b9cb813a7","name":"Google Sheets • Append Sightings","retryOnFail":true,"maxTries":3,"waitBetweenTries":2000,"credentials":{"googleSheetsOAuth2Api":{"id":"sJdVMmql2IyZ94ti","name":"Google Sheets - MBW"}}
-    },
-    {
-      "parameters":{"jsCode":"const x=$items('Code • Normalize Recap')[0].json; return [{json:{ok:true,valid_contributor:true,recap_id:x.recapId,species_count:x.species.length}}];"},
-      "type":"n8n-nodes-base.code","typeVersion":2,"position":[1200,0],"id":"c540697b-5b7f-4fde-812a-ecbe732ef900","name":"Code • Success Response"
+      "id": "f2824ac9-baf5-4e07-bb61-1576157a0202",
+      "name": "Respond • Checklist Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1860,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.ok ? { ok:true, saved:true, recap_id:$json.recap_id, tour_date:$json.tour_date, species_count:$json.species_count } : { ok:false, saved:false, valid_contributor:$json.valid_contributor, conflict:$json.conflict } }}",
+        "options": {
+          "responseCode": "={{ $json.ok ? 200 : $json.valid_contributor === false ? 403 : $json.invalid_submission ? 400 : $json.conflict ? 409 : 502 }}"
+        }
+      }
     }
   ],
-  "connections":{"Webhook • Guide Recap":{"main":[[{"node":"Google Sheets • Read Contributors","type":"main","index":0}]]},"Google Sheets • Read Contributors":{"main":[[{"node":"Code • Normalize Recap","type":"main","index":0}]]},"Code • Normalize Recap":{"main":[[{"node":"Code • Recap Row","type":"main","index":0}]]},"Code • Recap Row":{"main":[[{"node":"Google Sheets • Append Recap","type":"main","index":0}]]},"Google Sheets • Append Recap":{"main":[[{"node":"Code • Species Rows","type":"main","index":0}]]},"Code • Species Rows":{"main":[[{"node":"Google Sheets • Append Species","type":"main","index":0}]]},"Google Sheets • Append Species":{"main":[[{"node":"Code • Sighting Event Rows","type":"main","index":0}]]},"Code • Sighting Event Rows":{"main":[[{"node":"Google Sheets • Append Sightings","type":"main","index":0}]]},"Google Sheets • Append Sightings":{"main":[[{"node":"Code • Success Response","type":"main","index":0}]]}},
-  "pinData":{},"settings":{"executionOrder":"v1","timezone":"America/Guayaquil"},"active":false,"versionId":"a91e76a9-c9e2-46c0-8603-f75ee91d9337","meta":{"templateCredsSetupCompleted":true},"tags":[]
+  "connections": {
+    "Webhook • Guide Recap": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets • Read Contributors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets • Read Contributors": {
+      "main": [
+        [
+          {
+            "node": "Code • Normalize Recap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code • Normalize Recap": {
+      "main": [
+        [
+          {
+            "node": "If • Valid Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If • Valid Checklist": {
+      "main": [
+        [
+          {
+            "node": "Code • Build Atomic Checklist Write",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond • Checklist Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code • Build Atomic Checklist Write": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets • Save Checklist Atomically",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets • Save Checklist Atomically": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets • Read Saved Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets • Read Saved Checklist": {
+      "main": [
+        [
+          {
+            "node": "Code • Verify Saved Checklist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code • Verify Saved Checklist": {
+      "main": [
+        [
+          {
+            "node": "Respond • Checklist Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Guayaquil",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
 }
