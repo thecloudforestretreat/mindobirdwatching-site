@@ -292,14 +292,14 @@ export function mountDepartureQuotePreview(panel, readLead) {
 
   function refresh() {
     const lead = readLead();
-    const hasSameDateActivity = Boolean(lead.date && (lead.hasSameDateActivity || lead.parties.length));
-    const disclosureKey = JSON.stringify([lead.id, lead.date, hasSameDateActivity]);
-    if (disclosureKey !== previousDisclosure) {
-      previousDisclosure = disclosureKey;
-      disclosure.open = hasSameDateActivity;
-    }
     const valid = supported.has(lead.productCode) && /^\d{4}-\d{2}-\d{2}$/.test(lead.date)
       && Number.isInteger(lead.guests) && lead.guests >= 1 && lead.guests <= DEPARTURE_GUEST_LIMIT;
+    const autoOpen = valid && !lead.booked && Boolean(lead.hasSameDateActivity || lead.parties.length);
+    const disclosureKey = JSON.stringify([lead.id, lead.date, Boolean(lead.booked), autoOpen]);
+    if (disclosureKey !== previousDisclosure) {
+      previousDisclosure = disclosureKey;
+      disclosure.open = autoOpen;
+    }
     const leadKey = JSON.stringify([lead.id, lead.date, lead.productCode, lead.guests, lead.departureId]);
     const changedLead = leadKey !== previousLead;
     const halfDay = lead.productCode === HALF_DAY;
@@ -404,7 +404,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
 
   panel.addEventListener("input", refresh);
   panel.addEventListener("change", refresh);
-  for (const id of ["dateInput", "productSelectedInput", "guestCountInput"]) {
+  for (const id of ["dateInput", "productSelectedInput", "guestCountInput", "recordStatusInput"]) {
     document.getElementById(id)?.addEventListener("change", refresh);
   }
   document.addEventListener("mbw:quote-preview-refresh", refresh);

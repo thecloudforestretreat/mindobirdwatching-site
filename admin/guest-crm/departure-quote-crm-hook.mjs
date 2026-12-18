@@ -17,6 +17,8 @@ export function attachDepartureQuoteToCrm({ panel, fields, getRecords, getSelect
     const date = fields.dateInput.value;
     const code = productCode(fields.productSelectedInput.value);
     const selected = getSelected();
+    const booked = normalizeStatus(fields.recordStatusInput?.value
+      || (selected?.inquiry_id === id ? selected?.status : "")) === "booked";
     const departureId = selected?.inquiry_id === id && toDate(selected.requested_date_start || selected.requested_date) === date
       ? String(selected.departure_id ?? "").trim() : "";
     const matching = new Map();
@@ -52,7 +54,7 @@ export function attachDepartureQuoteToCrm({ panel, fields, getRecords, getSelect
         name: [record.first_name, record.last_name].filter(Boolean).join(" ") || record.invoice_no || record.inquiry_id });
     }
     return { id, date, productCode: code, departureId, guests: Number(fields.guestCountInput.value),
-      defaultMaximum: prices[code], hasSameDateActivity, parties: [...matching.values()] };
+      defaultMaximum: prices[code], booked, hasSameDateActivity, parties: [...matching.values()] };
   }
 
   mountDepartureQuotePreview(panel, readLead);
