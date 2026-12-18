@@ -9151,7 +9151,7 @@ function buildGoogleMerchantItemXml(product) {
     `      <g:title>${escapeXml(product.title)}</g:title>`,
     `      <g:description>${escapeXml(product.description)}</g:description>`,
     `      <g:link>${escapeXml(product.link)}</g:link>`,
-    `      <g:image_link>${escapeXml(product.image)}</g:image_link>`,
+    `      <g:image_link>${escapeXml(merchantImageProxyUrl(product.image))}</g:image_link>`,
     `      <g:availability>${product.availability}</g:availability>`,
     `      <g:price>${product.price}</g:price>`,
     `      <g:condition>${product.condition}</g:condition>`,
@@ -9173,7 +9173,7 @@ function buildGoogleMerchantItemXml(product) {
 
   for (const image of product.additional_images || []) {
     rows.push(
-      `      <g:additional_image_link>${escapeXml(image)}</g:additional_image_link>`
+      `      <g:additional_image_link>${escapeXml(merchantImageProxyUrl(image))}</g:additional_image_link>`
     );
   }
 
