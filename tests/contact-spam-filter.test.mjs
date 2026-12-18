@@ -106,7 +106,12 @@ test("Contact stores a short-lived decision per request with no raw request data
     assert.equal(writes.length, index + 1);
     const [key, stored, options] = writes[index];
     const decision = JSON.parse(stored);
-    assert.deepEqual(options, { expirationTtl: 604800 });
+    assert.deepEqual(options, {
+      expirationTtl: 604800,
+      metadata: {
+        spam_filter: scenario.spam, turnstile: scenario.token, delivery: scenario.delivery || "not_attempted"
+      }
+    });
     assert.match(decision.request_id, /^[a-f0-9-]{36}$/);
     assert.match(decision.received_at, /^\d{4}-\d{2}-\d{2}T.*Z$/);
     assert.equal(response.headers.get("x-mbw-request-id"), decision.request_id);

@@ -1,0 +1,68 @@
+.contactSecurity {
+  margin-bottom: 30px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  scroll-margin-top: 105px;
+}
+
+.contactSecurity > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  min-height: 56px;
+  color: var(--green);
+  list-style: none;
+  cursor: pointer;
+}
+
+.contactSecurity > summary::-webkit-details-marker { display: none; }
+.contactSecurity > summary::before { content: "▸"; font-size: 16px; }
+.contactSecurity[open] > summary::before { content: "▾"; }
+.contactSecurity > summary span { font: 700 clamp(19px, 2vw, 24px)/1.2 Georgia, serif; }
+.contactSecurity > summary small { color: var(--muted); margin-inline-start: auto; text-align: end; font-weight: 700; }
+.contactSecurity summary:focus-visible, .contactSecurity button:focus-visible { outline: 2px solid var(--green); outline-offset: -3px; }
+
+.contactSecurityBody { padding: 0 20px 20px; }
+.contactSecurityToolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.contactSecurityToolbar p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.contactSecurityToolbar button {
+  min-height: 44px;
+  padding: 6px 14px;
+  background: #fff;
+  color: var(--green);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: 700 14px/1 Arial, sans-serif;
+  cursor: pointer;
+}
+.contactSecurityToolbar button:disabled { opacity: .55; cursor: wait; }
+.contactSecurityTotals { margin: 0 0 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.contactSecurityTotals div { padding: 12px; background: #f4f8ef; border-radius: 10px; border: 1px solid var(--line); }
+.contactSecurityTotals dt { font-size: 13px; font-weight: 700; line-height: 1.25; }
+.contactSecurityTotals dd { margin: 4px 0 0; color: var(--green); font-size: clamp(22px, 3vw, 32px); font-weight: 800; }
+
+.contactSecurityDays { width: 100%; margin: 0; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.contactSecurityDays :is(th, td) { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.contactSecurityDays thead { background: #f4f8ef; }
+.contactSecurityDays tr > :first-child { text-align: left; }
+.contactSecurityDays tbody th { font-weight: 600; }
+.contactSecurityBreakdown { margin-top: 12px; }
+.contactSecurityBreakdown > summary { padding: 10px 3px; color: var(--green); font-size: 14px; font-weight: 700; cursor: pointer; }
+#contactSecurityReasons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#contactSecurityReasons section { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+#contactSecurityReasons h3 { margin: 0 0 8px; color: var(--green); font-size: 14px; }
+#contactSecurityReasons dl { margin: 0; display: grid; gap: 6px; font-size: 13px; }
+#contactSecurityReasons dl div { display: flex; justify-content: space-between; gap: 6px; }
+#contactSecurityReasons dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.contactSecuritySr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+
+@media (max-width: 620px) {
+  .contactSecurity { margin-bottom: 24px; }
+  .contactSecurity > summary { padding-inline: 12px; gap: 8px; }
+  .contactSecurityBody { padding-inline: 10px; }
+  .contactSecurityTotals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contactSecurityDays :is(th, td) { padding-inline: 4px; font-size: 12px; }
+  #contactSecurityReasons { grid-template-columns: 1fr; }
+}

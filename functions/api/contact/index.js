@@ -17,7 +17,12 @@ async function storeContactDecision(namespace, decision, receipt) {
       decision.receipt_fingerprint = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
     }
     await namespace.put(`contact/${decision.received_at}/${decision.request_id}`, JSON.stringify(decision), {
-      expirationTtl: auditRetentionSeconds
+      expirationTtl: auditRetentionSeconds,
+      metadata: {
+        spam_filter: decision.spam_filter,
+        turnstile: decision.turnstile,
+        delivery: decision.delivery
+      }
     });
   } catch {
     // Keep the decision visible in the Pages live log if storage is unavailable.
