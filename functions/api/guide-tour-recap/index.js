@@ -1,6 +1,7 @@
 const PUBLIC_ORIGIN = "https://mindobirdwatching.com";
 const N8N_WEBHOOK = "https://n8n.mindobirdwatching.com/webhook/mbw-guide-tour-recap";
 const TOUR_TYPES = new Set(["half_day", "full_day", "custom_private", "multi_day"]);
+const RECAP_ID = /^recap_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const OBSERVATION_TYPES = new Set(["seen", "heard", "seen_and_heard"]);
 
 function headers(request) {
@@ -25,7 +26,7 @@ async function verifyTurnstile(request, secret, token) {
 
 export async function onRequestPost({ request, env }) {
   let input;
-  try { input = await request.json(); } catch { return json(request, { ok: false, message: "Invalid submission." }, 400); }
+  try { input = await request.json(); if (!input || typeof input !== "object") throw new Error(); } catch { return json(request, { ok: false, message: "Invalid submission." }, 400); }
 
   try {
     if (!(await verifyTurnstile(request, env.TURNSTILE_SECRET_KEY, clean(input.turnstile_token, 2048)))) return json(request, { ok: false, message: "Security check failed. Please try again. / La verificación falló. Intenta otra vez." }, 403);
@@ -42,22 +43,24 @@ export async function onRequestPost({ request, env }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tourDate) || !routeName || !TOUR_TYPES.has(tourType)) return json(request, { ok: false, message: "Tour date, type, and route are required. / La fecha, el tipo y la ruta son obligatorios." }, 400);
   if (!Array.isArray(input.species) || !input.species.length || input.species.length > 300) return json(request, { ok: false, message: "Select between 1 and 300 birds. / Selecciona entre 1 y 300 aves." }, 400);
 
-  const species = input.species.map((bird) => ({ speciesCode: clean(bird.speciesCode, 24), englishName: clean(bird.englishName, 120), spanishName: clean(bird.spanishName, 120), seen_or_heard: OBSERVATION_TYPES.has(bird.seen_or_heard) ? bird.seen_or_heard : "seen", quantity: Math.min(999, Math.max(1, Number(bird.quantity) || 1)) }));
-  if (species.some((bird) => !/^[a-z0-9-]{2,24}$/i.test(bird.speciesCode))) return json(request, { ok: false, message: "The checklist contains an invalid species code." }, 400);
+  const species = input.species.map((bird) => ({ speciesCode: clean(bird?.speciesCode, 24), englishName: clean(bird?.englishName, 120), spanishName: clean(bird?.spanishName, 120), seen_or_heard: OBSERVATION_TYPES.has(bird?.seen_or_heard) ? bird.seen_or_heard : "seen", quantity: Math.min(999, Math.max(1, Math.trunc(Number(bird?.quantity)) || 1)) }));
+  if (species.some((bird) => !/^[a-z0-9-]{2,24}$/i.test(bird.speciesCode)) || new Set(species.map((bird) => bird.speciesCode.toLowerCase())).size !== species.length) return json(request, { ok: false, message: "The checklist contains an invalid species code." }, 400);
 
-  const recapId = "recap_" + crypto.randomUUID();
+  const recapId = input.recap_id ?? ("recap_" + crypto.randomUUID());
+  if (typeof recapId !== "string" || !RECAP_ID.test(recapId)) return json(request, { ok: false, message: "Invalid report reference. / Referencia del reporte no válida." }, 400);
   const payload = { action: "submit_contributor_recap", recap_id: recapId, submitted_at: new Date().toISOString(), contributor_number: contributorNumber, tour_date: tourDate, tour_type: tourType, route_name: routeName, booking_reference: clean(input.booking_reference, 80), general_notes: clean(input.general_notes, 3000), recap_status: "submitted", species };
   try {
     const response = await fetch(env.N8N_GUIDE_TOUR_RECAP_WEBHOOK_URL || N8N_WEBHOOK, { method: "POST", headers: { "content-type": "application/json", "x-mbw-recap-id": recapId }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
-    const text = await response.text();
-    let result = {};
-    try { result = JSON.parse(text || "{}"); } catch {}
-    if (response.status === 401 || response.status === 403 || result.valid_contributor === false) return json(request, { ok: false, message: "Contributor number not recognized. / Número no reconocido." }, 403);
-    if (!response.ok) throw new Error("Contributor recap workflow returned " + response.status + ": " + text.slice(0, 200));
-    return json(request, { ok: true, recap_id: recapId });
+    const result = await response.json().catch(() => null);
+    if (response.status === 401 || response.status === 403 || result?.valid_contributor === false) return json(request, { ok: false, message: "Contributor number not recognized. / Número no reconocido." }, 403);
+    if (result?.conflict === true) return json(request, { ok: false, recap_id: recapId, message: "This reference already has a different saved checklist. Restore the original details or contact MBW before resubmitting. / Esta referencia ya tiene una lista diferente guardada. Recupera los datos originales o contacta con MBW antes de volver a enviar." }, 409);
+    if (!response.ok || result?.ok !== true || result.saved !== true || result.recap_id !== recapId || result.tour_date !== tourDate || result.species_count !== species.length) {
+      throw new Error("Workflow did not confirm the saved checklist (" + response.status + ")");
+    }
+    return json(request, { ok: true, saved: true, recap_id: recapId, tour_date: result.tour_date, species_count: result.species_count });
   } catch (error) {
     console.error("Contributor recap submission failed", { recapId, message: error?.message });
-    return json(request, { ok: false, message: "The report could not be saved. Please try again. / No se pudo guardar. Intenta otra vez.", recap_id: recapId }, 502);
+    return json(request, { ok: false, message: "We could not confirm the save. Retry with the same reference. / No pudimos confirmar el guardado. Reintenta con la misma referencia.", recap_id: recapId }, 502);
   }
 }
 
