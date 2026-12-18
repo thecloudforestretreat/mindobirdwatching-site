@@ -17,7 +17,7 @@ export function joinOpportunities(lead, parties) {
     && !(lead.departureId && party.departureId && lead.departureId !== party.departureId));
 }
 
-export function projectDepartureSeats(lead, party, parties) {
+export function projectDepartureSeats(lead, party, parties, capacity = DEPARTURE_GUEST_LIMIT) {
   // Same-day inquiries without a shared departure ID must not be added together.
   const roster = new Map([[party.id, party]]);
   if (party.departureId) {
@@ -33,8 +33,8 @@ export function projectDepartureSeats(lead, party, parties) {
     if (guestParty.stage === "deposit_paid") depositPaid += guestParty.guests;
   }
   const ifJoined = confirmed + depositPaid + lead.guests;
-  return { confirmed, depositPaid, ifJoined, spotsLeft: Math.max(0, DEPARTURE_GUEST_LIMIT - ifJoined),
-    exceedsLimit: ifJoined > DEPARTURE_GUEST_LIMIT };
+  return { confirmed, depositPaid, ifJoined, spotsLeft: Math.max(0, capacity - ifJoined),
+    exceedsLimit: ifJoined > capacity };
 }
 
 export function mountDepartureQuotePreview(panel, readLead) {
@@ -52,7 +52,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     <section class="departure-quote__opportunity" data-field="opportunity" hidden aria-label="Join opportunity">
       <h4>Potential shared departure</h4>
       <div data-field="opportunity-parties"></div>
-      <p><strong>Before quoting</strong> <span data-field="opportunity-next"></span></p>
+      <p data-field="opportunity-next">Confirm the shared start time and pickup with the guide.</p>
     </section>
     <div class="departure-quote__range" data-field="range" data-state="review">
       <div class="departure-quote__range-header"><strong data-field="status-title"></strong><span>Per guest · USD</span></div>
@@ -106,6 +106,28 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const agreedRevenue = field("agreed-revenue");
   const output = field("result");
   let previousLead, previousParties, previousAgreedParty, previousDisclosure;
+  const sessionCapacities = new Map();
+
+  function readCapacity(key) {
+    if (sessionCapacities.has(key)) return sessionCapacities.get(key);
+    try {
+      const value = Number(localStorage.getItem(key));
+      if (Number.isSafeInteger(value) && value > 0) return value;
+    } catch {
+      // The preview remains usable when browser storage is unavailable.
+    }
+    return null;
+  }
+
+  function saveCapacity(key, value) {
+    sessionCapacities.set(key, value);
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(value));
+    } catch {
+      // The confirmation lasts for the current page when storage is unavailable.
+    }
+  }
 
   function show(state, title, message, amount, format = dollars) {
     field("range").dataset.state = state;
@@ -168,15 +190,18 @@ export function mountDepartureQuotePreview(panel, readLead) {
   }
 
   function showOpportunities(lead, opportunities, parties, selected, changedLead) {
+    const capacityCards = new Map();
     field("opportunity").hidden = opportunities.length === 0;
     field("summary").classList.toggle("departure-quote__summary--paired", opportunities.length > 0);
     field("opportunity-parties").replaceChildren(...opportunities.map(party => {
       const row = makePartyRow(party, lead, selected, changedLead);
+      const key = "mbwQuoteCapacity:" + JSON.stringify([party.date, party.departureId ? "departure" : "inquiry",
+        party.departureId || party.id]);
       const seats = projectDepartureSeats(lead, party, parties);
       const counts = document.createElement("dl");
       counts.className = "departure-quote__seats";
       for (const [label, value] of [["Confirmed", seats.confirmed], ["Held by deposit", seats.depositPaid],
-        ["If lead joins", seats.ifJoined], ["Est. spots left", seats.spotsLeft]]) {
+        ["If lead joins", seats.ifJoined]]) {
         const metric = document.createElement("div");
         const term = document.createElement("dt");
         term.textContent = label;
@@ -185,18 +210,67 @@ export function mountDepartureQuotePreview(panel, readLead) {
         metric.append(term, count);
         counts.append(metric);
       }
-      const capacity = document.createElement("p");
-      capacity.className = "departure-quote__capacity";
-      capacity.textContent = seats.exceedsLimit
-        ? `Exceeds the ${DEPARTURE_GUEST_LIMIT}-guest planning limit. Confirm capacity.`
-        : `Capacity needs confirmation · ${DEPARTURE_GUEST_LIMIT}-guest planning limit`;
-      row.append(counts, capacity);
+      const available = document.createElement("div");
+      available.innerHTML = "<dt></dt><dd></dd>";
+      counts.append(available);
+
+      const controls = document.createElement("div");
+      controls.className = "departure-quote__capacity-controls";
+      controls.innerHTML = `
+        <label>Actual guest capacity<input type="number" min="1" step="1" inputmode="numeric" required></label>
+        <button type="button">Confirm capacity</button>
+        <button type="button" hidden>Clear confirmation</button>
+        <small>Saved in this browser for this departure.</small>`;
+      const input = controls.querySelector("input");
+      const [confirm, clear] = controls.querySelectorAll("button");
+      const status = document.createElement("p");
+      status.className = "departure-quote__capacity";
+      status.setAttribute("role", "status");
+
+      function update(value) {
+        const isConfirmed = value !== null;
+        const projection = projectDepartureSeats(lead, party, parties, value ?? DEPARTURE_GUEST_LIMIT);
+        available.querySelector("dt").textContent = isConfirmed ? "Spots left" : "Est. spots left";
+        available.querySelector("dd").textContent = projection.spotsLeft;
+        status.dataset.state = isConfirmed && !projection.exceedsLimit ? "confirmed" : "review";
+        if (!isConfirmed) {
+          status.textContent = projection.exceedsLimit
+            ? `Capacity needs confirmation · exceeds the ${DEPARTURE_GUEST_LIMIT}-guest planning limit`
+            : `Capacity needs confirmation · ${DEPARTURE_GUEST_LIMIT}-guest planning limit`;
+        } else {
+          status.textContent = projection.exceedsLimit
+            ? `Adding this lead exceeds the confirmed capacity of ${value}.`
+            : `Capacity confirmed · ${value} guest spots`;
+        }
+        input.value = value ?? "";
+        clear.hidden = !isConfirmed;
+      }
+
+      if (!capacityCards.has(key)) capacityCards.set(key, []);
+      capacityCards.get(key).push(update);
+      function confirmCapacity(value) {
+        saveCapacity(key, value);
+        for (const updateCard of capacityCards.get(key)) updateCard(value);
+      }
+      confirm.addEventListener("click", () => {
+        if (!input.reportValidity() || !Number.isSafeInteger(input.valueAsNumber)) return;
+        confirmCapacity(input.valueAsNumber);
+      });
+      clear.addEventListener("click", () => {
+        confirmCapacity(null);
+        input.focus();
+      });
+      input.addEventListener("keydown", event => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        confirm.click();
+      });
+      update(readCapacity(key));
+      row.append(counts, status, controls);
       return row;
     }));
     const hasUnverifiedMatch = opportunities.some(party => !lead.departureId || party.departureId !== lead.departureId);
-    field("opportunity-next").textContent = hasUnverifiedMatch
-      ? "Confirm the shared start time, pickup, and available seats with the guide."
-      : "Confirm available seats with the guide.";
+    field("opportunity-next").hidden = !hasUnverifiedMatch;
   }
 
   function refresh() {
