@@ -62,6 +62,8 @@ export async function summarizeContactSecurity(namespace, now = new Date()) {
   }
   for (const [name, { day, decision }] of entries) {
     const record = decision || previousValues?.get(name);
+    // QA labels are written to the private audit store after verifying the request ID.
+    if (record?.traffic === "qa") continue;
     const outcome = {};
     for (const [stage, counts] of Object.entries(breakdown)) {
       const value = record?.[stage];

@@ -71,7 +71,7 @@
         ["Other errors", delivery.configuration_error + delivery.processing_error], ["Unknown", delivery.unknown]
       ])
     );
-    const notes = [`${shortDate(firstDay)}–${shortDate(lastDay)} ET · Updated ${clock.format(new Date(updatedAt))} ET`];
+    const notes = [`${shortDate(firstDay)}–${shortDate(lastDay)} ET · Updated ${clock.format(new Date(updatedAt))} ET`, "Verified QA excluded"];
     if (firstDay < startedOn) notes.push(`Logging started ${shortDate(startedOn)}.`);
     if (!complete) notes.push("Some records could not be read. Counts may be incomplete.");
     else if (!totals.recorded) notes.push("No requests recorded in this period.");

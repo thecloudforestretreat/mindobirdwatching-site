@@ -53,6 +53,32 @@ test("Contact security reports partial counts when previous records or pages are
   assert.doesNotMatch(JSON.stringify(report), /private storage error/);
 });
 
+test("Verified QA is excluded from totals, date rows, and all decision breakdowns", async () => {
+  const legacyQa = key("2026-12-17T14:00:00.000Z", 10);
+  const report = await summarizeContactSecurity({
+    async list() {
+      return { list_complete: true, keys: [
+        { name: legacyQa },
+        { name: key("2026-12-18T12:00:00.000Z", 11), metadata: { ...spam, traffic: "qa" } },
+        { name: key("2026-12-18T12:01:00.000Z", 12), metadata: { ...rejected, traffic: "qa" } },
+        { name: key("2026-12-18T13:00:00.000Z", 13), metadata: spam },
+        { name: key("2026-12-18T13:01:00.000Z", 14), metadata: rejected },
+        { name: key("2026-12-18T13:02:00.000Z", 15), metadata: accepted }
+      ] };
+    },
+    async get() { return new Map([[legacyQa, { ...accepted, traffic: "qa" }]]); }
+  }, now);
+  assert.deepEqual(report.totals, { recorded: 3, spamBlocked: 1, turnstileStopped: 1, delivered: 1 });
+  assert.deepEqual(report.daily[0], { date: "2026-12-18", ...report.totals });
+  assert.equal(report.daily[1].recorded, 0);
+  assert.equal(report.breakdown.spam_filter.gambling_promotion, 1);
+  assert.equal(report.breakdown.turnstile.missing_token, 1);
+  assert.equal(report.breakdown.turnstile.passed, 1);
+  assert.equal(report.breakdown.delivery.acknowledged, 1);
+  assert.equal(report.complete, true);
+  assert.doesNotMatch(JSON.stringify(report), /"traffic"|"qa"|request_id/);
+});
+
 test("The endpoint denies public access without reading storage and reports admin storage failures", async () => {
   let reads = 0;
   const env = { MBW_CONTACT_SECURITY_AUDIT: { async list() { reads++; throw new Error("private"); } } };
