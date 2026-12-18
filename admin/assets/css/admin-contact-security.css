@@ -22,12 +22,15 @@
 .contactSecurity[open] > summary::before { content: "▾"; }
 .contactSecurity > summary span { font: 700 clamp(19px, 2vw, 24px)/1.2 Georgia, serif; }
 .contactSecurity > summary small { color: var(--muted); margin-inline-start: auto; text-align: end; font-weight: 700; }
-.contactSecurity summary:focus-visible, .contactSecurity button:focus-visible { outline: 2px solid var(--green); outline-offset: -3px; }
+.contactSecurity :is(summary, button, a):focus-visible { outline: 2px solid var(--green); outline-offset: -3px; }
 
 .contactSecurityBody { padding: 0 20px 20px; }
 .contactSecurityToolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .contactSecurityToolbar p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.contactSecurityToolbar button {
+.contactSecurityActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.contactSecurityActions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
   padding: 6px 14px;
   background: #fff;
@@ -35,6 +38,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   font: 700 14px/1 Arial, sans-serif;
+  text-decoration: none;
   cursor: pointer;
 }
 .contactSecurityToolbar button:disabled { opacity: .55; cursor: wait; }

@@ -4,7 +4,13 @@ The public `mindobirdwatching-site` Pages project binds `MBW_CONTACT_SECURITY_AU
 
 Open **Contact form security** in the [MBW Admin Hub](https://admin.mindobirdwatching.com/#contact-security) for seven days of aggregate outcomes in Eastern time, including today. The admin Pages project uses the same private binding. The view reads decision metadata and returns only counts. Use the private KV records below when you need to trace a particular inquiry.
 
-## Exclude a verified QA request
+## Test the live contact forms
+
+Choose **Test English form** or **Test Spanish form** under **Contact form security** in the Admin Hub. Each link opens the live form in staff test mode for 15 minutes. Requests from that tab are tagged automatically and excluded from the dashboard after the server verifies the signed marker. Spam filtering, Turnstile, and delivery still run normally. A successful test submission still reaches intake, so use designated internal test details. Open a fresh link after refreshing the test page or if the link expires.
+
+The public and admin Pages production projects share the `MBW_CONTACT_QA_SIGNING_KEY` secret. The admin issues the marker in a URL fragment, the form removes it before other scripts run, and the contact handler omits it from intake and logs. Keep the signing secret in Pages. Raw form flags, names, and email addresses never trigger automatic exclusion.
+
+## Exclude a verified request from an older or unmarked QA run
 
 Capture `X-MBW-Request-ID` during a production QA submission, or match a delivered test inquiry by its receipt fingerprint. Update that exact record in the private KV namespace to add `"traffic": "qa"` to its metadata and JSON value. Preserve all existing fields and the original expiration. For a legacy record without metadata, copy its `spam_filter`, `turnstile`, and `delivery` fields into the metadata together with the QA label. The dashboard excludes the record from totals, daily rows, and the decision breakdown. The audit record remains available until it expires.
 

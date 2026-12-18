@@ -1,5 +1,6 @@
 import {formSubmissionPage, setInquiryReference} from "../../_shared/form-attribution.js";
 import {productForFormChoice} from "../../_shared/activity-choices.js";
+import {hasContactQaMarker} from "../../_shared/contact-qa.js";
 // functions/api/contact/index.js
 // MBW Contact proxy: Turnstile verify -> forward to Google Apps Script web app
 // Required CF Pages env vars (Production):
@@ -21,7 +22,8 @@ async function storeContactDecision(namespace, decision, receipt) {
       metadata: {
         spam_filter: decision.spam_filter,
         turnstile: decision.turnstile,
-        delivery: decision.delivery
+        delivery: decision.delivery,
+        ...(decision.traffic ? { traffic: decision.traffic } : {})
       }
     });
   } catch {
@@ -84,6 +86,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     }
 
     const formData = await request.formData();
+    if (await hasContactQaMarker(formData.get("contact_qa"), env.MBW_CONTACT_QA_SIGNING_KEY, Date.parse(decision.received_at))) {
+      decision.traffic = "qa";
+    }
     const sourcePage = formSubmissionPage(request, formData.get("source_page"), ["/contact/", "/es/contacto/"]);
     if (sourcePage) decision.language = new URL(sourcePage).pathname === "/es/contacto/" ? "es" : "en";
 
@@ -181,6 +186,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     for (const [k, v] of formData.entries()) {
       if (k === "cf-turnstile-response") continue;
       if (k === "website") continue;
+      if (k === "contact_qa") continue;
       if (canonicalKeys.has(k)) continue;
       body.append(k, v.toString());
     }
