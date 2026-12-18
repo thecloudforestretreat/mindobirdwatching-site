@@ -8,14 +8,41 @@ import {productForFormChoice} from "../../_shared/activity-choices.js";
 //   OR GAS_WEB_APP_URL (fallback if you want to reuse one var)
 // - CF_SHARED_SECRET
 
-export async function onRequestPost({ request, env }) {
+const auditRetentionSeconds = 7 * 24 * 60 * 60;
+
+async function storeContactDecision(namespace, decision, receipt) {
+  try {
+    if (receipt) {
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(receipt));
+      decision.receipt_fingerprint = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+    await namespace.put(`contact/${decision.received_at}/${decision.request_id}`, JSON.stringify(decision), {
+      expirationTtl: auditRetentionSeconds
+    });
+  } catch {
+    // Keep the decision visible in the Pages live log if storage is unavailable.
+    console.warn(JSON.stringify({ event: "contact_security_audit_write_failed", ...decision }));
+  }
+}
+
+export async function onRequestPost({ request, env, waitUntil }) {
   const gasUrl = env.GAS_CONTACT_URL || env.GAS_WEB_APP_URL;
   const turnstileSecret = env.TURNSTILE_SECRET_KEY;
   const sharedSecret = env.CF_SHARED_SECRET;
+  const decision = {
+    request_id: crypto.randomUUID(),
+    received_at: new Date().toISOString(),
+    language: "unknown",
+    spam_filter: "not_run",
+    turnstile: "not_run",
+    delivery: "not_attempted"
+  };
+  let receipt = "";
 
   function iframeReply(status, message, reference = "") {
+    const headers = { "cache-control": "no-store", "x-mbw-request-id": decision.request_id };
     if ((request.headers.get("accept") || "").includes("application/json")) {
-      return Response.json({ status, message: message || "", ...(reference ? {reference} : {}) }, { headers: { "cache-control":"no-store" } });
+      return Response.json({ status, message: message || "", ...(reference ? {reference} : {}) }, { headers });
     }
     const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script>
@@ -31,27 +58,34 @@ export async function onRequestPost({ request, env }) {
     return new Response(html, {
       status: 200,
       headers: {
-        "content-type": "text/html; charset=utf-8",
-        "cache-control": "no-store"
+        ...headers,
+        "content-type": "text/html; charset=utf-8"
       }
     });
   }
 
   try {
-    if (!gasUrl) return iframeReply("error", "Server misconfigured. Missing GAS_CONTACT_URL (or GAS_WEB_APP_URL).");
-    if (!turnstileSecret) return iframeReply("error", "Server misconfigured. Missing TURNSTILE_SECRET_KEY.");
-    if (!sharedSecret) return iframeReply("error", "Server misconfigured. Missing CF_SHARED_SECRET.");
+    if (!gasUrl || !turnstileSecret || !sharedSecret) {
+      decision.delivery = "configuration_error";
+      if (!gasUrl) return iframeReply("error", "Server misconfigured. Missing GAS_CONTACT_URL (or GAS_WEB_APP_URL).");
+      if (!turnstileSecret) return iframeReply("error", "Server misconfigured. Missing TURNSTILE_SECRET_KEY.");
+      return iframeReply("error", "Server misconfigured. Missing CF_SHARED_SECRET.");
+    }
 
     const contentType = request.headers.get("content-type") || "";
     if (!contentType.includes("application/x-www-form-urlencoded")) {
+      decision.delivery = "unsupported_request";
       return iframeReply("error", "Invalid request.");
     }
 
     const formData = await request.formData();
+    const sourcePage = formSubmissionPage(request, formData.get("source_page"), ["/contact/", "/es/contacto/"]);
+    if (sourcePage) decision.language = new URL(sourcePage).pathname === "/es/contacto/" ? "es" : "en";
 
     // Honeypot
     if ((formData.get("website") || "").toString().trim() !== "") {
       // Silently accept (bot)
+      decision.spam_filter = "honeypot";
       return iframeReply("ok", "");
     }
 
@@ -61,12 +95,15 @@ export async function onRequestPost({ request, env }) {
     const gambling = /\b(?:gambling|casino|winnings|winning opportunities|spin away|apuestas|giros gratis|ganancias reales)\b/i;
     const promotion = /\b(?:claim|bonus(?:es)?|rewards?|unleash epic multipliers|start playing|reclama|bonos?|premios?|empieza a jugar)\b/i;
     if (jackpotLink || (/https?:\/\//i.test(message) && gambling.test(message) && promotion.test(message))) {
+      decision.spam_filter = "gambling_promotion";
       return iframeReply("ok", "");
     }
+    decision.spam_filter = "clear";
 
     // Turnstile token from the browser
     const token = formData.get("cf-turnstile-response");
     if (!token) {
+      decision.turnstile = "missing_token";
       return iframeReply("error", "Security check failed. Try again. (missing token)");
     }
 
@@ -84,18 +121,22 @@ export async function onRequestPost({ request, env }) {
       });
       verify = await resp.json();
     } catch (e) {
+      decision.turnstile = "service_error";
       return iframeReply("error", "Security service unavailable.");
     }
 
     if (!verify || !verify.success) {
       const code =
         (verify && verify["error-codes"] && verify["error-codes"][0]) ? verify["error-codes"][0] : "invalid";
+      decision.turnstile = code === "timeout-or-duplicate" ? "expired_or_reused" : "rejected";
       return iframeReply("error", `Security check failed. Try again. (${code})`);
     }
 
     if (verify.action !== "contact" || !["mindobirdwatching.com", "www.mindobirdwatching.com"].includes(verify.hostname)) {
+      decision.turnstile = verify.action !== "contact" ? "action_mismatch" : "hostname_mismatch";
       return iframeReply("error", "Security check failed. Try again. (invalid)");
     }
+    decision.turnstile = "passed";
 
     function canonicalContactFields(data) {
       const raw = String(data.get("preferred_tour_type") || "").trim();
@@ -140,7 +181,6 @@ export async function onRequestPost({ request, env }) {
     }
     Object.entries(canonical).forEach(([key, value]) => body.set(key, value));
 
-    const sourcePage = formSubmissionPage(request, body.get("source_page"), ["/contact/", "/es/contacto/"]);
     if (sourcePage) body.set("source_page", sourcePage);
     else body.delete("source_page");
     const reference = await setInquiryReference(body, request, env, sourcePage);
@@ -187,10 +227,12 @@ export async function onRequestPost({ request, env }) {
     try {
       upstream = await fetchAppsScriptWithRedirects(gasUrl);
     } catch (e) {
+      decision.delivery = "upstream_unreachable";
       return iframeReply("error", "Contact service unreachable.");
     }
 
     if (!upstream.ok) {
+      decision.delivery = "upstream_http_error";
       return iframeReply("error", `Contact failed. Upstream status=${upstream.status}.`);
     }
 
@@ -198,16 +240,23 @@ export async function onRequestPost({ request, env }) {
     try {
       payload = await upstream.json();
     } catch (e) {
+      decision.delivery = "upstream_invalid_response";
       return iframeReply("error", "Invalid server response.");
     }
 
     if (!payload || !payload.ok) {
+      decision.delivery = "upstream_rejected";
       return iframeReply("error", (payload && payload.message) ? payload.message : "Contact failed.");
     }
 
+    decision.delivery = "acknowledged";
+    receipt = reference;
     return iframeReply("ok", "", reference);
   } catch (e) {
+    decision.delivery = "processing_error";
     return iframeReply("error", "Server error. Please try again, or email us at mindobirdwatching@gmail.com.");
+  } finally {
+    if (waitUntil) waitUntil(storeContactDecision(env.MBW_CONTACT_SECURITY_AUDIT, decision, receipt));
   }
 }
 

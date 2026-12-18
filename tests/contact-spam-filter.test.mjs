@@ -63,3 +63,90 @@ test("Contact requires a successful token for the contact action on an allowed h
   }
   assert.equal(fetch.mock.callCount(), 5);
 });
+
+test("Contact stores a short-lived decision per request with no raw request data", async t => {
+  let verification = valid;
+  let forwarded = 0;
+  t.mock.method(globalThis, "fetch", async url => {
+    if (String(url).endsWith("/siteverify")) return Response.json(verification);
+    assert.equal(url, env.GAS_CONTACT_URL);
+    forwarded++;
+    return Response.json({ ok: true });
+  });
+  const writes = [];
+  const namespace = { put: async (...args) => writes.push(args) };
+  const form = {
+    first_name: "Private Name", email: "private@example.test", phone_number: "2025550148",
+    "cf-turnstile-response": "private-token", message_questions: "Hotel https://example.test/private-location",
+    source_page: "https://mindobirdwatching.com/es/contacto/?private-query"
+  };
+  const cases = [
+    { fields: {}, spam: "clear", token: "passed", delivery: "acknowledged" },
+    { fields: { message_questions: "Claim a casino bonus at https://example.test" }, spam: "gambling_promotion", token: "not_run" },
+    { fields: { website: "private-honeypot" }, spam: "honeypot", token: "not_run" },
+    { fields: { "cf-turnstile-response": "" }, spam: "clear", token: "missing_token" },
+    { fields: {}, verify: { success: false, "error-codes": ["private-error"] }, spam: "clear", token: "rejected" },
+    { fields: {}, verify: { ...valid, action: "private-action" }, spam: "clear", token: "action_mismatch" },
+    { fields: {}, verify: { ...valid, hostname: "private-host.example" }, spam: "clear", token: "hostname_mismatch" },
+  ];
+  for (const [index, scenario] of cases.entries()) {
+    verification = scenario.verify || valid;
+    const deferred = [];
+    const response = await onRequestPost({
+      request: new Request("https://mindobirdwatching.com/api/contact", {
+        method: "POST", headers: { accept: "application/json", "CF-Connecting-IP": "192.0.2.15" },
+        body: new URLSearchParams({ ...form, ...scenario.fields })
+      }),
+      env: { ...env, MBW_CONTACT_SECURITY_AUDIT: namespace },
+      waitUntil: promise => deferred.push(promise)
+    });
+    const result = await response.json();
+    assert.equal(deferred.length, 1);
+    await deferred[0];
+    assert.equal(writes.length, index + 1);
+    const [key, stored, options] = writes[index];
+    const decision = JSON.parse(stored);
+    assert.deepEqual(options, { expirationTtl: 604800 });
+    assert.match(decision.request_id, /^[a-f0-9-]{36}$/);
+    assert.match(decision.received_at, /^\d{4}-\d{2}-\d{2}T.*Z$/);
+    assert.equal(response.headers.get("x-mbw-request-id"), decision.request_id);
+    assert.equal(key, `contact/${decision.received_at}/${decision.request_id}`);
+    assert.deepEqual(decision, {
+      request_id: decision.request_id,
+      received_at: decision.received_at,
+      language: "es",
+      spam_filter: scenario.spam,
+      turnstile: scenario.token,
+      delivery: scenario.delivery || "not_attempted",
+      ...(result.reference ? { receipt_fingerprint: decision.receipt_fingerprint } : {})
+    });
+    if (scenario.delivery === "acknowledged") {
+      assert.match(decision.receipt_fingerprint, /^[a-f0-9]{64}$/);
+      assert.ok(!stored.includes(result.reference));
+    }
+    assert.doesNotMatch(stored, /private|2025550148|192\.0\.2\.15|example\.test|https:/i);
+  }
+  assert.equal(forwarded, 1);
+});
+
+test("Contact delivery still succeeds when writing the security log fails", async t => {
+  t.mock.method(globalThis, "fetch", async url => Response.json(
+    String(url).endsWith("/siteverify") ? valid : { ok: true }
+  ));
+  const warning = t.mock.method(console, "warn", () => {});
+  const pending = [];
+  const response = await onRequestPost({
+    request: new Request("https://mindobirdwatching.com/api/contact", {
+      method: "POST", headers: { accept: "application/json" },
+      body: new URLSearchParams({ "cf-turnstile-response": "private-token" })
+    }),
+    env: { ...env, MBW_CONTACT_SECURITY_AUDIT: { put: async () => { throw new Error("private storage exception"); } } },
+    waitUntil: promise => pending.push(promise)
+  });
+  assert.equal((await response.json()).status, "ok");
+  await Promise.all(pending);
+  assert.equal(warning.mock.callCount(), 1);
+  const logged = warning.mock.calls[0].arguments[0];
+  assert.match(logged, /contact_security_audit_write_failed/);
+  assert.doesNotMatch(logged, /private/);
+});
