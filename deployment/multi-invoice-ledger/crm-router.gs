@@ -669,6 +669,10 @@ function repairCrmAfterRouterSetback() {
 }
 
 function sortCrmInquiriesByCreatedAtDesc() {
+  return withCrmGuestWriteLock_(sortCrmInquiriesLocked_);
+}
+
+function sortCrmInquiriesLocked_() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   const sh = ss.getSheetByName(CRM_TABS.inquiries);
   if (!sh || sh.getLastRow() < 3) return;
@@ -1254,14 +1258,18 @@ function routeSubmissionToCrm_(input, ssOpt) {
 
   const now = nowIso_();
   const normalized = normalizeInput_(input);
-  const guest = upsertGuest_(ss, normalized, now);
-  const inquiry = appendInquiry_(ss, guest, normalized, now);
-  if (inquiry._created_new) {
-    createInitialFollowup_(ss, inquiry, now);
-    logActivity_(ss, guest.guest_id, inquiry.inquiry_id, "", "system", "inquiry_created", "", "new", normalized.sourceType);
-  } else {
-    logActivity_(ss, guest.guest_id, inquiry.inquiry_id, "", "system", "inquiry_merged", "", inquiry.status, normalized.sourceType);
-  }
+  const saved = withCrmGuestWriteLock_(function() {
+    const guest = upsertGuestLocked_(ss, normalized, now);
+    const inquiry = appendInquiry_(ss, guest, normalized, now);
+    if (inquiry._created_new) {
+      createInitialFollowup_(ss, inquiry, now);
+    }
+    logActivity_(ss, guest.guest_id, inquiry.inquiry_id, "", "system",
+      inquiry._created_new ? "inquiry_created" : "inquiry_merged", "", inquiry.status, normalized.sourceType);
+    return { guest: guest, inquiry: inquiry };
+  });
+  const guest = saved.guest;
+  const inquiry = saved.inquiry;
 
   syncInquiryAttributionToD1_(inquiry, guest, ss);
 
@@ -1499,26 +1507,66 @@ function syncAllCrmAttributionToD1() {
   Logger.log("D1 CRM attribution sync complete. Synced: " + synced + ", skipped: " + skipped + ", failed: " + failed + ".");
 }
 
+function withCrmGuestWriteLock_(write) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) throw new Error("crm_guest_write_busy");
+  try {
+    return write();
+  } finally {
+    try {
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+    }
+  }
+}
+
+function findCrmGuestIdentity_(items, identity) {
+  const id = clean_(identity.guestId);
+  const email = clean_(identity.emailNormalized).toLowerCase();
+  const phone = clean_(identity.phoneNormalized);
+  const itemEmail = function(item) {
+    return clean_(item.row.email_normalized || item.row.email).toLowerCase();
+  };
+  const matches = id ? items.filter(function(item) {
+    return clean_(item.row.guest_id) === id;
+  }) : items.filter(function(item) {
+    return email && itemEmail(item) === email;
+  });
+  if (!id && !matches.length && phone) {
+    items.forEach(function(item) {
+      if ((!email || !itemEmail(item)) &&
+          normalizePhone_(item.row.phone_normalized || item.row.phone_raw) === phone) matches.push(item);
+    });
+  }
+  if (matches.length > 1) throw new Error("crm_guest_identity_ambiguous");
+  return matches[0] || null;
+}
+
+function nextCrmGuestId_(items) {
+  const inUse = new Set(items.map(function(item) { return clean_(item.row.guest_id); }));
+  let id;
+  do {
+    id = makeId_("G");
+  } while (inUse.has(id));
+  return id;
+}
+
 function upsertGuest_(ss, input, now) {
+  return withCrmGuestWriteLock_(function() {
+    return upsertGuestLocked_(ss, input, now);
+  });
+}
+
+function upsertGuestLocked_(ss, input, now) {
   const sh = ss.getSheetByName(CRM_TABS.guests);
-  const rows = getObjects_(sh);
   const duplicateKey = buildDuplicateKey_(input);
   const sourceContactAt = input.sourceContactAt || now;
-  let existingIndex = -1;
+  const items = getObjectsWithRowNumbers_(sh);
+  const existing = findCrmGuestIdentity_(items, input);
 
-  rows.some(function(row, idx) {
-    const sameKey = row.duplicate_key && row.duplicate_key === duplicateKey;
-    const sameEmail = input.emailNormalized && row.email_normalized === input.emailNormalized;
-    const samePhone = input.phoneNormalized && row.phone_normalized === input.phoneNormalized;
-    if (sameKey || sameEmail || samePhone) {
-      existingIndex = idx;
-      return true;
-    }
-    return false;
-  });
-
-  if (existingIndex >= 0) {
-    const row = rows[existingIndex];
+  if (existing) {
+    const row = existing.row;
     const updated = Object.assign({}, row, {
       updated_at: now,
       first_contact_at: chooseEarliestDateTime_(row.first_contact_at, sourceContactAt),
@@ -1535,12 +1583,12 @@ function upsertGuest_(ss, input, now) {
       total_inquiries: String(Number(row.total_inquiries || 0) + 1),
       notes: mergeNotes_(row.notes, input.internalNotes)
     });
-    writeObjectToRow_(sh, existingIndex + 2, updated);
+    writeObjectToRow_(sh, existing.rowNumber, updated);
     return updated;
   }
 
   const guest = {
-    guest_id: makeId_("G"),
+    guest_id: nextCrmGuestId_(items),
     created_at: now,
     updated_at: now,
     first_contact_at: sourceContactAt,
@@ -3070,7 +3118,7 @@ function valueForSheet_(sheetName, header, value) {
   const v = normalizeValidatedField_(sheetName, header, value);
   const h = String(header || "").toLowerCase();
   if (h.indexOf("phone") >= 0 || h.indexOf("id") >= 0) return "'" + String(v);
-  return v;
+  return typeof v === "string" && v.charAt(0) === "=" ? "'" + v : v;
 }
 
 function normalizeValidatedField_(sheetName, header, value) {
@@ -4524,9 +4572,93 @@ function escapeHtml_(value) {
     .replace(/"/g, "&quot;");
 }
 
+function createStaffInquiry_(payload, ss) {
+  const inquiry = payload.inquiry_row || {};
+  const profile = payload.guest_row || {};
+  const isReturning = payload.mode === "create_returning_inquiry";
+  if (!clean_(inquiry.inquiry_id) || !clean_(inquiry.guest_id) ||
+      (!isReturning && (!clean_(profile.guest_id) || inquiry.guest_id !== profile.guest_id))) {
+    throw new Error("invalid_crm_create_request");
+  }
+  if (clean_(inquiry.quote_sent_at) && ["", "not_sent"].indexOf(clean_(inquiry.quote_status).toLowerCase()) >= 0) {
+    throw new Error("Not saved: this new inquiry is marked Not Sent but has a quote-sent date.");
+  }
+
+  return withCrmGuestWriteLock_(function() {
+    const guests = ss.getSheetByName(CRM_TABS.guests);
+    const inquiries = ss.getSheetByName(CRM_TABS.inquiries);
+    const guestItems = getObjectsWithRowNumbers_(guests);
+    const rows = getObjects_(inquiries);
+    const identity = {
+      emailNormalized: clean_(inquiry.email_normalized || inquiry.email || profile.email_normalized || profile.email).toLowerCase(),
+      phoneNormalized: normalizePhone_(inquiry.phone_normalized || inquiry.phone_number || inquiry.phone_raw ||
+        profile.phone_normalized || profile.phone_raw)
+    };
+    const byId = findCrmGuestIdentity_(guestItems, { guestId: inquiry.guest_id });
+    const identityMatch = isReturning ? byId : findCrmGuestIdentity_(guestItems, identity);
+    const contactlessReplay = byId && !identity.emailNormalized && !identity.phoneNormalized &&
+      !clean_(byId.row.email_normalized || byId.row.email || byId.row.phone_normalized || byId.row.phone_raw) &&
+      clean_(profile.full_name) && clean_(profile.full_name) === clean_(byId.row.full_name);
+    const matched = identityMatch || (contactlessReplay ? byId : null);
+    if (isReturning && !matched) throw new Error("crm_guest_not_found");
+    if (!isReturning && byId && (!matched || matched.row.guest_id !== byId.row.guest_id)) {
+      throw new Error("crm_guest_id_conflict");
+    }
+    const guestId = matched ? matched.row.guest_id : inquiry.guest_id;
+    const existing = rows.filter(function(row) { return row.inquiry_id === inquiry.inquiry_id; });
+    if (existing.length) {
+      const saved = existing[0];
+      if (existing.length !== 1 || saved.guest_id !== guestId ||
+          clean_(saved.email_normalized || saved.email).toLowerCase() !==
+            clean_(inquiry.email_normalized || inquiry.email).toLowerCase() ||
+          normalizeInquiryDateForMatch_(saved) !== normalizeInquiryDateForMatch_(inquiry)) {
+        throw new Error("crm_inquiry_id_conflict");
+      }
+      return { ok: true, record: existing[0], reused_guest: true, replayed: true };
+    }
+    const activeRows = rows.filter(function(row) {
+      return row.guest_id === guestId && !isArchivedInquiryForImport_(row);
+    });
+    const tripDate = normalizeInquiryDateForMatch_(inquiry);
+    const service = clean_(inquiry.service_type || inquiry.tour_type || inquiry.tour_category).toLowerCase();
+    const duplicate = tripDate && activeRows.find(function(row) {
+      const savedService = clean_(row.service_type || row.tour_type || row.tour_category).toLowerCase();
+      return ["completed", "cancelled", "did_not_book"].indexOf(clean_(row.status).toLowerCase()) < 0 &&
+        normalizeInquiryDateForMatch_(row) === tripDate &&
+        (!service || !savedService || service === savedService);
+    });
+    if (duplicate) return { ok: false, error: "Duplicate trip blocked: this guest already has an active record for the same date and service." };
+
+    const now = new Date().toISOString();
+    const record = Object.assign({}, inquiry, {
+      guest_id: guestId, updated_at: now, return_sequence: String(activeRows.length + 1)
+    });
+    if (!matched) {
+      appendObject_(guests, Object.assign({}, profile, {
+        guest_id: guestId, created_at: now, updated_at: now,
+        email_normalized: identity.emailNormalized, phone_normalized: identity.phoneNormalized,
+        total_inquiries: "1"
+      }));
+    }
+    appendObject_(inquiries, record);
+    return { ok: true, action: payload.mode, record: record, inquiry_row: record, reused_guest: Boolean(matched) };
+  });
+}
+
 function doPost(e) {
   try {
     const payload = JSON.parse(e && e.postData && e.postData.contents ? e.postData.contents : "{}");
+    if (payload.action === "create_staff_inquiry") {
+      const secret = PropertiesService.getScriptProperties().getProperty("CRM_GUEST_WRITE_SECRET");
+      if (!secret || payload.guest_write_secret !== secret) {
+        return jsonResponse_({ ok: false, error: "Unauthorized" }, 403);
+      }
+      if (["create_guest_and_inquiry", "create_returning_inquiry"].indexOf(payload.mode) < 0) {
+        return jsonResponse_({ ok: false, error: "invalid_crm_create_request" }, 400);
+      }
+      return jsonResponse_(createStaffInquiry_(payload, SpreadsheetApp.openById(SPREADSHEET_ID)));
+    }
+
     const configuredSecret = PropertiesService.getScriptProperties().getProperty("CRM_WEBHOOK_SECRET");
     if (configuredSecret && payload.secret !== configuredSecret) {
       return jsonResponse_({ ok: false, error: "Unauthorized" }, 403);
@@ -5159,7 +5291,7 @@ function parseDateRange_(text) {
 }
 
 function normalizeInquiryDateForMatch_(row) {
-  return normalizeDateForSheet_(row.requested_date_start) ||
+  return normalizeDateForSheet_(row.requested_date_start || row.requested_date) ||
     normalizeDateForSheet_(row.requested_date_end) ||
     normalizeDateForSheet_(row.requested_date_text);
 }
@@ -5486,7 +5618,6 @@ function importCompletedInvoiceHistory() {
   const bookingSheet = ss.getSheetByName(CRM_TABS.bookings);
   const paymentSheet = ss.getSheetByName(CRM_TABS.payments);
   const activitySheet = ss.getSheetByName(CRM_TABS.activity);
-  let guests = getObjectsWithRowNumbers_(guestSheet);
   let inquiries = getObjectsWithRowNumbers_(inquirySheet);
   let bookings = getObjectsWithRowNumbers_(bookingSheet);
   let payments = getObjectsWithRowNumbers_(paymentSheet);
@@ -5507,14 +5638,15 @@ function importCompletedInvoiceHistory() {
     const primary = rows[0];
     const emailNormalized = clean_(primary.guest_email).toLowerCase();
     const phoneNormalized = normalizePhone_(primary.guest_phone);
-    let guestItem = guests.find(function(item) {
-      return (emailNormalized && clean_(item.row.email_normalized || item.row.email).toLowerCase() === emailNormalized) ||
-        (phoneNormalized && clean_(item.row.phone_normalized) === phoneNormalized);
-    });
     const now = nowIso_();
-    if (!guestItem) {
+    const guestItem = withCrmGuestWriteLock_(function() {
+      const items = getObjectsWithRowNumbers_(guestSheet);
+      const existing = findCrmGuestIdentity_(items, {
+        emailNormalized: emailNormalized, phoneNormalized: phoneNormalized
+      });
+      if (existing) return existing;
       const guest = {
-        guest_id: makeId_("G"), created_at: now, updated_at: now,
+        guest_id: nextCrmGuestId_(items), created_at: now, updated_at: now,
         first_contact_at: clean_(primary.date_paid || primary.tour_date) || now,
         last_contact_at: clean_(primary.date_paid || primary.tour_date) || now,
         first_name: clean_(primary.guest_first_name), last_name: clean_(primary.guest_last_name),
@@ -5530,10 +5662,9 @@ function importCompletedInvoiceHistory() {
         total_completed_tours: "0", lifetime_value: ""
       };
       appendObject_(guestSheet, guest);
-      guestItem = { row: guest, rowNumber: guestSheet.getLastRow() };
-      guests.push(guestItem);
       guestCount++;
-    }
+      return { row: guest };
+    });
 
     const sourceRecordId = "accounting_invoice:" + invoiceNo;
     const completedTourDate = normalizeDateForSheet_(primary.tour_date);

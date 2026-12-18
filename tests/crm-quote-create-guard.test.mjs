@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const code=fs.readFileSync(new URL('../deployment/crm-quote-date-guard/validate-create-against-crm.js',import.meta.url),'utf8');
-const template=JSON.parse(fs.readFileSync(new URL('../deployment/multi-invoice-ledger/MBW-CRM-Admin-API-multi-invoice.json',import.meta.url),'utf8'));
-const codes=[code,template.nodes.find(n=>n.name==='Validate Create Against CRM').parameters.jsCode];
+const codes=[code];
 function run(code,action,record,rows=[]){
   return new Function('$','$input',code)(()=>({first:()=>({json:{action,record,inquiry_row:record,guest_row:{guest_id:'QA-GUEST'}}})}),{all:()=>rows.map(json=>({json}))})[0].json;
 }
