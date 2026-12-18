@@ -58,9 +58,9 @@ export async function onRequestPost({ request, env }) {
     // Drop unsolicited gambling promotions before forwarding the submission.
     const message = formData.getAll("message_questions").join(" ");
     const jackpotLink = /https?:\/\/(?:www\.)?itsjackpottime\.com(?:[/?#\s]|$)/i.test(message);
-    if (jackpotLink || (/https?:\/\//i.test(message)
-        && /\b(?:gambling|casino|winnings|spin away|apuestas|casino en línea)\b/i.test(message)
-        && /\b(?:claim|bonus(?:es)?|rewards?|reclama|bonos?|premios?)\b/i.test(message))) {
+    const gambling = /\b(?:gambling|casino|winnings|winning opportunities|spin away|apuestas|giros gratis|ganancias reales)\b/i;
+    const promotion = /\b(?:claim|bonus(?:es)?|rewards?|unleash epic multipliers|start playing|reclama|bonos?|premios?|empieza a jugar)\b/i;
+    if (jackpotLink || (/https?:\/\//i.test(message) && gambling.test(message) && promotion.test(message))) {
       return iframeReply("ok", "");
     }
 
@@ -91,6 +91,10 @@ export async function onRequestPost({ request, env }) {
       const code =
         (verify && verify["error-codes"] && verify["error-codes"][0]) ? verify["error-codes"][0] : "invalid";
       return iframeReply("error", `Security check failed. Try again. (${code})`);
+    }
+
+    if (verify.action !== "contact" || !["mindobirdwatching.com", "www.mindobirdwatching.com"].includes(verify.hostname)) {
+      return iframeReply("error", "Security check failed. Try again. (invalid)");
     }
 
     function canonicalContactFields(data) {

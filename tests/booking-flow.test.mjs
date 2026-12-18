@@ -19,7 +19,7 @@ async function submit(handler, fields, verify=true, json=false, referer="", opti
       writes.push(...statements);
     }
   };
-  globalThis.fetch=async(url,options)=>{calls++;if(String(url).includes('/siteverify'))return Response.json({success:verify});assert.equal(url,'https://upstream.invalid');forwarded=new URLSearchParams(options.body);return Response.json({ok:true});};
+  globalThis.fetch=async(url,options)=>{calls++;if(String(url).includes('/siteverify'))return Response.json({success:verify,action:handler===contact.onRequestPost?'contact':undefined,hostname:'mindobirdwatching.com'});assert.equal(url,'https://upstream.invalid');forwarded=new URLSearchParams(options.body);return Response.json({ok:true});};
   try {const response=await handler({request:new Request('https://mindobirdwatching.com/api/test',{method:'POST',headers:{...(json?{accept:'application/json'}:{}), ...(referer?{referer}:{}), ...(options.gpc?{'sec-gpc':'1'}:{})},body:new URLSearchParams({'cf-turnstile-response':'test-token',...fields})}),env:{GAS_WEB_APP_URL:'https://upstream.invalid',GAS_CONTACT_URL:'https://upstream.invalid',TURNSTILE_SECRET_KEY:'test-only',CF_SHARED_SECRET:'test-only',MBW_ATTRIBUTION_DB:db}});return {html:await response.text(),forwarded,calls,writes};}finally{globalThis.fetch=original;}
 }
 test('English, Spanish and legacy format choices retain their meaning upstream',async()=>{
