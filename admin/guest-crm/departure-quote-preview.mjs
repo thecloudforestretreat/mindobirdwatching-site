@@ -9,6 +9,18 @@ const tourName = code => code === HALF_DAY ? "Cock-of-the-Rock" : "Quest";
 const halfDayPrice = { minimumCents: 8500, maximumCents: 10000 };
 const stageRank = { booked: 0, deposit_paid: 1, quoted: 2 };
 const tourDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const capacityUrl = "/api/admin/departure-capacity";
+
+async function requestCapacity(scope, change) {
+  const response = await fetch(change ? capacityUrl : `${capacityUrl}?${new URLSearchParams(scope)}`,
+    change ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...scope, ...change }),
+      signal: AbortSignal.timeout(10000) } : { cache: "no-store", signal: AbortSignal.timeout(10000) });
+  const data = await response.json();
+  if ((!response.ok && response.status !== 409) || !Number.isSafeInteger(data.revision)) {
+    throw new Error("Shared capacity is temporarily unavailable.");
+  }
+  return data;
+}
 
 export function joinOpportunities(lead, parties) {
   return parties.filter(party => ["booked", "deposit_paid"].includes(party.stage)
@@ -106,28 +118,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const agreedRevenue = field("agreed-revenue");
   const output = field("result");
   let previousLead, previousParties, previousAgreedParty, previousDisclosure;
-  const sessionCapacities = new Map();
-
-  function readCapacity(key) {
-    if (sessionCapacities.has(key)) return sessionCapacities.get(key);
-    try {
-      const value = Number(localStorage.getItem(key));
-      if (Number.isSafeInteger(value) && value > 0) return value;
-    } catch {
-      // The preview remains usable when browser storage is unavailable.
-    }
-    return null;
-  }
-
-  function saveCapacity(key, value) {
-    sessionCapacities.set(key, value);
-    try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, String(value));
-    } catch {
-      // The confirmation lasts for the current page when storage is unavailable.
-    }
-  }
+  let refreshCapacities = () => {};
 
   function show(state, title, message, amount, format = dollars) {
     field("range").dataset.state = state;
@@ -191,12 +182,36 @@ export function mountDepartureQuotePreview(panel, readLead) {
 
   function showOpportunities(lead, opportunities, parties, selected, changedLead) {
     const capacityCards = new Map();
+    function displayCapacity(entry, resetInput = false) {
+      for (const updateCard of entry.cards) updateCard(entry, resetInput);
+    }
+    async function refreshCapacity(entry, change) {
+      if (entry.busy) return;
+      entry.busy = true;
+      displayCapacity(entry);
+      try {
+        entry.saved = await requestCapacity(entry.scope, change);
+        entry.error = entry.saved.error || "";
+      } catch {
+        entry.saved = null;
+        entry.error = "Shared capacity unavailable. Refresh to retry before confirming.";
+      } finally {
+        entry.busy = false;
+        displayCapacity(entry, Boolean(change && entry.saved));
+      }
+    }
+    refreshCapacities = () => {
+      if (document.hidden || !disclosure.open || !panel.getClientRects().length) return;
+      for (const entry of capacityCards.values()) void refreshCapacity(entry);
+    };
     field("opportunity").hidden = opportunities.length === 0;
     field("summary").classList.toggle("departure-quote__summary--paired", opportunities.length > 0);
     field("opportunity-parties").replaceChildren(...opportunities.map(party => {
       const row = makePartyRow(party, lead, selected, changedLead);
-      const key = "mbwQuoteCapacity:" + JSON.stringify([party.date, party.departureId ? "departure" : "inquiry",
-        party.departureId || party.id]);
+      const scope = { date: party.date, kind: party.departureId ? "departure" : "inquiry", id: party.departureId || party.id };
+      const key = JSON.stringify(scope);
+      if (!capacityCards.has(key)) capacityCards.set(key, { scope, cards: [], saved: null, busy: false, error: "" });
+      const entry = capacityCards.get(key);
       const seats = projectDepartureSeats(lead, party, parties);
       const counts = document.createElement("dl");
       counts.className = "departure-quote__seats";
@@ -217,24 +232,28 @@ export function mountDepartureQuotePreview(panel, readLead) {
       const controls = document.createElement("div");
       controls.className = "departure-quote__capacity-controls";
       controls.innerHTML = `
-        <label>Actual guest capacity<input type="number" min="1" step="1" inputmode="numeric" required></label>
+        <label>Actual guest capacity<input type="number" min="1" max="999" step="1" inputmode="numeric" required></label>
         <button type="button">Confirm capacity</button>
         <button type="button" hidden>Clear confirmation</button>
-        <small>Saved in this browser for this departure.</small>`;
+        <small>Shared with admins for this departure.</small>
+        <small class="departure-quote__capacity-error" role="status" hidden></small>`;
       const input = controls.querySelector("input");
       const [confirm, clear] = controls.querySelectorAll("button");
       const status = document.createElement("p");
       status.className = "departure-quote__capacity";
       status.setAttribute("role", "status");
-
-      function update(value) {
+      const error = controls.querySelector(".departure-quote__capacity-error");
+      let draftRevision = null;
+      input.addEventListener("input", () => { draftRevision ??= entry.saved?.revision ?? null; });
+      function update({ saved, busy, error: message }, resetInput) {
+        const value = saved?.capacity ?? null;
         const isConfirmed = value !== null;
         const projection = projectDepartureSeats(lead, party, parties, value ?? DEPARTURE_GUEST_LIMIT);
         available.querySelector("dt").textContent = isConfirmed ? "Spots left" : "Est. spots left";
         available.querySelector("dd").textContent = projection.spotsLeft;
         status.dataset.state = isConfirmed && !projection.exceedsLimit ? "confirmed" : "review";
         if (!isConfirmed) {
-          status.textContent = projection.exceedsLimit
+          status.textContent = !saved && !message ? "Loading shared capacity…" : projection.exceedsLimit
             ? `Capacity needs confirmation · exceeds the ${DEPARTURE_GUEST_LIMIT}-guest planning limit`
             : `Capacity needs confirmation · ${DEPARTURE_GUEST_LIMIT}-guest planning limit`;
         } else {
@@ -242,35 +261,33 @@ export function mountDepartureQuotePreview(panel, readLead) {
             ? `Adding this lead exceeds the confirmed capacity of ${value}.`
             : `Capacity confirmed · ${value} guest spots`;
         }
-        input.value = value ?? "";
+        if (resetInput) draftRevision = null;
+        if (draftRevision === null) input.value = value ?? "";
+        confirm.disabled = clear.disabled = busy || !saved;
         clear.hidden = !isConfirmed;
+        error.textContent = message;
+        error.hidden = !message;
       }
-
-      if (!capacityCards.has(key)) capacityCards.set(key, []);
-      capacityCards.get(key).push(update);
-      function confirmCapacity(value) {
-        saveCapacity(key, value);
-        for (const updateCard of capacityCards.get(key)) updateCard(value);
-      }
+      entry.cards.push(update);
       confirm.addEventListener("click", () => {
-        if (!input.reportValidity() || !Number.isSafeInteger(input.valueAsNumber)) return;
-        confirmCapacity(input.valueAsNumber);
+        if (!entry.saved || !input.reportValidity() || !Number.isSafeInteger(input.valueAsNumber)) return;
+        void refreshCapacity(entry, { capacity: input.valueAsNumber, revision: draftRevision ?? entry.saved.revision });
       });
       clear.addEventListener("click", () => {
-        confirmCapacity(null);
-        input.focus();
+        if (entry.saved) void refreshCapacity(entry, { capacity: null, revision: entry.saved.revision });
       });
       input.addEventListener("keydown", event => {
         if (event.key !== "Enter") return;
         event.preventDefault();
         confirm.click();
       });
-      update(readCapacity(key));
+      update(entry);
       row.append(counts, status, controls);
       return row;
     }));
     const hasUnverifiedMatch = opportunities.some(party => !lead.departureId || party.departureId !== lead.departureId);
     field("opportunity-next").hidden = !hasUnverifiedMatch;
+    refreshCapacities();
   }
 
   function refresh() {
@@ -391,5 +408,8 @@ export function mountDepartureQuotePreview(panel, readLead) {
     document.getElementById(id)?.addEventListener("change", refresh);
   }
   document.addEventListener("mbw:quote-preview-refresh", refresh);
+  disclosure.addEventListener("toggle", () => refreshCapacities());
+  window.addEventListener("focus", () => refreshCapacities());
+  setInterval(() => refreshCapacities(), 15000);
   refresh();
 }
