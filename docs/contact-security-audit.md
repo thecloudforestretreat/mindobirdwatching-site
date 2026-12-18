@@ -10,6 +10,10 @@ Choose **Test English form** or **Test Spanish form** under **Contact form secur
 
 The public and admin Pages production projects share the `MBW_CONTACT_QA_SIGNING_KEY` secret. The admin issues the marker in a URL fragment, the form removes it before other scripts run, and the contact handler omits it from intake and logs. Keep the signing secret in Pages. Raw form flags, names, and email addresses never trigger automatic exclusion.
 
+## Test the Amazon form
+
+Open **Test the Amazon form** in the Admin Hub and use the reserved `mindobirdwatching+amazonqa@gmail.com` address. The CRM importer skips provider-authenticated Amazon receipts for that address and aliases with a suffix such as `mindobirdwatching+amazonqa-es@gmail.com`. It also skips the existing `GA4 QA` test naming convention when paired with the exact business Gmail address. These tests can still verify the normal Amazon email delivery flow. The importer stops them before they create CRM records or enter a follow-up queue.
+
 ## Exclude a verified request from an older or unmarked QA run
 
 Capture `X-MBW-Request-ID` during a production QA submission, or match a delivered test inquiry by its receipt fingerprint. Update that exact record in the private KV namespace to add `"traffic": "qa"` to its metadata and JSON value. Preserve all existing fields and the original expiration. For a legacy record without metadata, copy its `spam_filter`, `turnstile`, and `delivery` fields into the metadata together with the QA label. The dashboard excludes the record from totals, daily rows, and the decision breakdown. The audit record remains available until it expires.

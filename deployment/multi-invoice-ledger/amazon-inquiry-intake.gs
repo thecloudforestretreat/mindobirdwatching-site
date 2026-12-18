@@ -1,4 +1,10 @@
 /** Import the authenticated transactional receipt already sent by the Amazon form. */
+function isAmazonQaReceipt_(receipt) {
+  const name = receipt.firstName + " " + receipt.lastName;
+  return /^mindobirdwatching\+amazonqa(?:[-._][a-z0-9]+)*@gmail\.com$/.test(receipt.email) ||
+      (receipt.email === "mindobirdwatching@gmail.com" && /^ga4\s+qa(?:\s|$)/i.test(name));
+}
+
 function parseAmazonFormReceipt_(plainBody, rawEmail) {
   const rawHeaders = rawEmail.split(/\r?\n\r?\n/, 1)[0].replace(/\r?\n[ \t]+/g, " ");
   const auth = rawHeaders.match(/^Authentication-Results:\s*mx\.google\.com;(.*)$/im);
@@ -27,6 +33,7 @@ function routeAmazonFormReceipts_(ss, alreadyRouted, startedAt, maxMillis, stats
   // Earlier inquiries are retained in email or the referral hub and excluded from this new intake.
   const firstReceipt = Date.parse("2026-12-16T15:16:00Z");
   const sourceTab = "amazon_form_receipts";
+  let qaSkipped = 0;
   try {
     const threads = GmailApp.search('in:anywhere -in:trash -in:spam newer_than:14d from:info@experiencetheamazon.com subject:"Amazon trip inquiry"', 0, 100);
     const messages = GmailApp.getMessagesForThreads(threads).reduce((all, group) => all.concat(group), []);
@@ -39,6 +46,11 @@ function routeAmazonFormReceipts_(ss, alreadyRouted, startedAt, maxMillis, stats
           !/^(?:[^<>]*<)?info@experiencetheamazon\.com>?$/i.test(message.getFrom().trim())) continue;
       const receipt = parseAmazonFormReceipt_(message.getPlainBody(), message.getRawContent());
       if (!receipt) { stats.skipped++; continue; }
+      if (isAmazonQaReceipt_(receipt)) {
+        alreadyRouted[key] = true;
+        qaSkipped++;
+        continue;
+      }
       routeSubmissionToCrm_(Object.assign(receipt, {
         sourceType: "site_amazon_inquiry", sourceTab: sourceTab, sourceRecordId: id,
         sourcePage: "https://experiencetheamazon.com/contact/", sourceContactAt: message.getDate().toISOString(),
@@ -47,6 +59,7 @@ function routeAmazonFormReceipts_(ss, alreadyRouted, startedAt, maxMillis, stats
       alreadyRouted[key] = true;
       stats.imported++;
     }
+    if (qaSkipped) console.info("Amazon QA receipts excluded: " + qaSkipped);
   } catch (error) {
     console.error("Amazon CRM receipt import failed", error.name);
   } finally {
