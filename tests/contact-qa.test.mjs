@@ -35,7 +35,7 @@ test("The admin issuer redirects to the selected live language with a signed fra
   assert.equal(publicResult.headers.has("Location"), false);
 });
 
-test("Only signed QA is tagged and the marker never reaches intake or the audit log", async t => {
+test("Signed staff tests stop before intake, invalid markers fail closed, and ordinary inquiries still forward", async t => {
   const marker = await issueContactQaMarker(secret);
   const writes = [];
   const forwards = [];
@@ -49,19 +49,20 @@ test("Only signed QA is tagged and the marker never reaches intake or the audit 
     MBW_CONTACT_QA_SIGNING_KEY: secret,
     MBW_CONTACT_SECURITY_AUDIT: { async put(key, value, options) { writes.push({key, value, options}); } }
   };
-  for (const [value, token] of [[marker, ""], ["qa", ""], [marker, "valid-turnstile"]]) {
+  for (const [value, token, expected] of [[marker, "", "error"], ["qa", "valid-turnstile", "qa_invalid"], [marker, "valid-turnstile", "qa_only"], [null, "valid-turnstile", "ok"]]) {
     const work = [];
     const result = await onRequestPost({
       request: new Request("https://mindobirdwatching.com/api/contact", {
         method: "POST", headers: { accept: "application/json" },
-        body: new URLSearchParams({ contact_qa: value, "cf-turnstile-response": token })
+        body: new URLSearchParams({ ...(value === null ? {} : {contact_qa: value}), "cf-turnstile-response": token })
       }), env, waitUntil: promise => work.push(promise)
     });
-    assert.equal((await result.json()).status, token ? "ok" : "error");
+    assert.equal((await result.json()).status, expected);
     await Promise.all(work);
   }
-  assert.deepEqual(writes.map(write => write.options.metadata.traffic), ["qa", undefined, "qa"]);
-  assert.deepEqual(writes.map(write => JSON.parse(write.value).turnstile), ["missing_token", "missing_token", "passed"]);
+  assert.deepEqual(writes.map(write => write.options.metadata.traffic), ["qa", undefined, "qa", undefined]);
+  assert.deepEqual(writes.map(write => JSON.parse(write.value).turnstile), ["missing_token", "not_run", "passed", "passed"]);
+  assert.deepEqual(writes.map(write => write.options.metadata.delivery), ["not_attempted", "not_attempted", "not_attempted", "acknowledged"]);
   assert.equal(forwards.length, 1);
   assert.equal(forwards[0].has("contact_qa"), false);
   assert.ok(!JSON.stringify(writes).includes(marker));

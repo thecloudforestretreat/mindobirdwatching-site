@@ -86,7 +86,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
     }
 
     const formData = await request.formData();
-    if (await hasContactQaMarker(formData.get("contact_qa"), env.MBW_CONTACT_QA_SIGNING_KEY, Date.parse(decision.received_at))) {
+    const qaMarker = formData.get("contact_qa");
+    if (qaMarker !== null) {
+      if (!await hasContactQaMarker(qaMarker, env.MBW_CONTACT_QA_SIGNING_KEY, Date.parse(decision.received_at))) {
+        return iframeReply("qa_invalid", "");
+      }
       decision.traffic = "qa";
     }
     const sourcePage = formSubmissionPage(request, formData.get("source_page"), ["/contact/", "/es/contacto/"]);
@@ -147,6 +151,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
       return iframeReply("error", "Security check failed. Try again. (invalid)");
     }
     decision.turnstile = "passed";
+
+    // A signed staff test exercises the public checks without creating a guest inquiry.
+    if (decision.traffic === "qa") return iframeReply("qa_only", "");
 
     function canonicalContactFields(data) {
       const raw = String(data.get("preferred_tour_type") || "").trim();

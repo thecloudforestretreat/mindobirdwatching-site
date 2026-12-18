@@ -6,7 +6,7 @@ Open **Contact form security** in the [MBW Admin Hub](https://admin.mindobirdwat
 
 ## Test the live contact forms
 
-Choose **Test English form** or **Test Spanish form** under **Contact form security** in the Admin Hub. Each link opens the live form in staff test mode for 15 minutes. Requests from that tab are tagged automatically and excluded from the dashboard after the server verifies the signed marker. Spam filtering, Turnstile, and delivery still run normally. A successful test submission still reaches intake, so use designated internal test details. Open a fresh link after refreshing the test page or if the link expires.
+Choose **Test English form** or **Test Spanish form** under **Contact form security** in the Admin Hub. Each link opens the live form in staff test mode for 15 minutes. Requests from that tab are tagged automatically and excluded from the dashboard after the server verifies the signed marker. Staff tests exercise the spam and Turnstile checks. After verification they end before intake, email, or CRM follow-up. Open a fresh link after refreshing the test page or if the link expires.
 
 The public and admin Pages production projects share the `MBW_CONTACT_QA_SIGNING_KEY` secret. The admin issues the marker in a URL fragment, the form removes it before other scripts run, and the contact handler omits it from intake and logs. Keep the signing secret in Pages. Raw form flags, names, and email addresses never trigger automatic exclusion.
 

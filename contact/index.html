@@ -1478,7 +1478,7 @@ input[type="date"]{
 <p class="note">We usually reply within 24 hours.</p>
 </div>
 <div class="cardBox">
-<p class="note" id="contactQaNotice" role="status" hidden data-expired="This QA link has expired. Open a new test form from the Admin Hub."><strong>Staff test mode.</strong> Use test details only.</p>
+<p class="note" id="contactQaNotice" aria-live="polite" hidden data-complete="Test passed. No guest inquiry was created." data-expired="This QA link has expired. Open a new test form from the Admin Hub."><strong>Staff test mode.</strong> Use test details only.</p>
 <iframe aria-hidden="true" id="mbwHiddenFrame" name="mbwHiddenFrame" style="position:absolute; left:-9999px; width:1px; height:1px; border:0;" tabindex="-1"></iframe>
 <form action="/api/contact" class="form" data-analytics-form="contact_form" data-analytics-location="contact_form" data-analytics-page-language="en" data-analytics-page-type="contact_page" id="contactForm" method="post" target="mbwHiddenFrame">
 <div class="row2">
@@ -1951,7 +1951,7 @@ input[type="date"]{
     }
   }
 
-  function completeOk(){
+  function completeOk(qaOnly){
         var notice = document.getElementById("formPendingMsg");
         if(notice) notice.hidden = true;
     if(done) return;
@@ -1960,7 +1960,11 @@ input[type="date"]{
     if(fallbackTimer) clearTimeout(fallbackTimer);
     setBtnSending(false);
         try{ if(window.turnstile) window.turnstile.reset(); }catch(e){}
-    if(successEl) successEl.style.display = "block";
+    if(successEl) successEl.style.display = qaOnly ? "none" : "block";
+    if(qaOnly){
+      var qaNotice = document.getElementById("contactQaNotice");
+      if(qaNotice) qaNotice.textContent = qaNotice.dataset.complete;
+    }
     if(errorEl) errorEl.style.display = "none";
 
     try{
@@ -2021,7 +2025,8 @@ input[type="date"]{
               if(!response.ok) throw new Error("unconfirmed_http_response");
               return response.json();
             }).then(function(result){
-              if(result && result.status === "ok") completeOk();
+              if(result && (result.status === "ok" || result.status === "qa_only")) completeOk(result.status === "qa_only");
+              else if(result && result.status === "qa_invalid") completeError("This QA link is invalid or expired. Open a new test form from the Admin Hub.");
               else if(result && result.status === "error") completeError(result.message);
               else throw new Error("unconfirmed_response");
             }).catch(function(){
@@ -2045,8 +2050,12 @@ input[type="date"]{
     if(!data) return;
 
     var isExpected = (data.type === "mbw-contact" || data.type === "mbw-booktour");
-    if(isExpected && data.status === "ok"){
-      completeOk();
+    if(isExpected && (data.status === "ok" || data.status === "qa_only")){
+      completeOk(data.status === "qa_only");
+      return;
+    }
+    if(isExpected && data.status === "qa_invalid"){
+      completeError("This QA link is invalid or expired. Open a new test form from the Admin Hub.");
       return;
     }
     if(isExpected && data.status === "error"){
