@@ -104,7 +104,10 @@
     .prepFilters{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.prepFilters label{display:grid;gap:5px;font-size:11px;font-weight:850;min-width:150px}.prepFilters select{min-height:38px;width:100%}
     .prepCard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1.1fr);gap:16px;border:1px solid var(--line);background:#F8FBF5;border-radius:15px;padding:16px;margin:12px 0;overflow-wrap:anywhere}.prepCard>*{min-width:0}.prepCard h3{margin:0 0 9px;color:var(--green)}.prepCard p{font-size:12px;line-height:1.5}.prepServices{margin:0;padding-left:18px;font-size:12px;line-height:1.6}.prepCard details{margin:9px 0;font-size:12px}.prepCard summary{cursor:pointer;font-weight:850;color:var(--green)}.prepMissing{color:#991B1B;font-size:12px;line-height:1.5}.prepMissing ul{padding-left:18px}.prepState{display:inline-block;padding:5px 8px;border-radius:12px;font-size:11px;font-weight:850;background:#DCFCE7;color:#166534}.prepState.needs{background:#FEE2E2;color:#991B1B}.prepFollowup.overdue,.prepFollowup.missing{color:#991B1B;font-weight:850}.prepFollowup.today{color:#9A3412;font-weight:850}.prepCard textarea{display:block;width:100%;box-sizing:border-box;min-height:180px;font-size:12px;margin:8px 0}.prepCard button{max-width:100%;white-space:normal;min-height:36px}.prepDraftHint{font-size:11px;color:var(--muted)}
     @media(max-width:1100px){.prepCard{grid-template-columns:minmax(0,1fr)}.prepFilters label{flex:1;min-width:125px}}
-</style>
+  .recordBadges .paidAdBadge{background:#fff0bf;color:#654500;border:1px solid #caa54a;cursor:pointer;font-weight:700;min-height:24px;padding:3px 8px;white-space:nowrap;box-shadow:none}
+    .recordBadges .paidAdBadge:hover{background:#ffe29a}
+    .recordBadges .paidAdBadge:focus-visible{outline:2px solid #654500;outline-offset:2px}
+  </style>
 </head>
 <body>
   <div data-admin-nav data-admin-page="guest-crm" data-admin-nav-ready="true">
@@ -2454,13 +2457,37 @@
       }
       function brandBadgeHtml(record){ const code=brandSourceCode(record); const names={MT:"Mindo Tours",CAT:"Chocó Andino Tours",ETA:"Experience The Amazon"}; return code&&code!=="MBW"?`<span class="brandBadge brandBadge--${code.toLowerCase()}" title="Originating brand: ${esc(names[code])}">${code}</span>`:""; }
       function attributionBadgesHtml(record){ const source=attributionValue(record,"last_touch_source","utm_source","first_touch_source"); const medium=attributionValue(record,"last_touch_medium","utm_medium","first_touch_medium"); const quality=attributionValue(record,"attribution_quality","attribution_status","attribution_quality_status"); const badges=[[source,"Source",attributionTone(source,"source")],[medium,"Medium",attributionTone(source,"source")],[quality,"Quality",attributionTone(quality,"quality")]].filter(item=>item[0]).slice(0,3); const attribution=badges.map(item=>`<span class="attributionBadge sourceBadge--${item[2]}" title="${esc(item[1])}">${esc(item[0])}</span>`).join(""); return attribution?`<div class="attributionBadges">${attribution}</div>`:""; }
+      const trackedPaidAds = [
+        ["UK", "120252707352440201", "120252725909090201", "120252725909100201"],
+        ["Australia", "120252708349480201", "120252708349490201", "120252708349500201"],
+        ["US", "120252528889810201", "120252528890280201", "120252528891030201"],
+      ];
+      function paidAdBadgeHtml(record){
+        if(!isGuestRecord(record)||isArchivedStatus(record)||normalizeStatus(record.status)==="spam")return "";
+        const quality=attributionValue(record,"attribution_quality","attribution_status","attribution_quality_status").toLowerCase();
+        const source=attributionValue(record,"last_touch_source","utm_source").toLowerCase();
+        const medium=attributionValue(record,"last_touch_medium","utm_medium").toLowerCase();
+        if(quality!=="verified"||!/^ci_(?!o_)[a-z0-9]+$/i.test(clean(record.contact_intent_id))
+          ||!/^(meta|facebook|instagram|fb|ig)$/.test(source)||medium!=="paid_social")return "";
+        const ad=trackedPaidAds.find(([,campaignId,adSetId,adId])=>
+          campaignId===clean(record.meta_campaign_id)&&adSetId===clean(record.meta_adset_id)&&adId===clean(record.meta_ad_id));
+        return ad?`<button type="button" class="pill paidAdBadge" title="Open captured attribution details">Paid ad · ${ad[0]}</button>`:"";
+      }
+      function openPaidAdAttribution(){
+        els.attributionPanel.open=true;
+        const details=els.attributionPanelBody.querySelector("details");
+        if(details)details.open=true;
+        const summary=els.attributionPanel.querySelector("summary");
+        summary.focus({preventScroll:true});
+        summary.scrollIntoView({block:"start"});
+      }
       function renderFollowupFieldState(){ if(!els.followupFieldState) return; const record=Object.assign({},getSelected()||{},{followup_date:els.followupInput.value,status:els.recordStatusInput.value}); const item=followupState(record); els.followupFieldState.innerHTML=["none","suppressed"].includes(item.kind)?(item.kind==="suppressed"?'<span class="attributionEmpty">No urgency for closed records</span>':'<span class="attributionEmpty">No follow-up scheduled</span>'):followupBadgeHtml(record,false); }
       function renderFollowupSummary(){ if(!els.statFollowUp) return; const active=state.records.filter(record=>isGuestRecord(record)&&!isArchivedStatus(record)&&!isClosedStatus(record.status)&&!isPastTourRecord(record)); const due=active.filter(record=>followupState(record).kind==="today").length; const overdue=active.filter(record=>followupState(record).kind==="overdue").length; els.statFollowUp.innerHTML=String(due+overdue)+(due||overdue?`<small>${due} due · ${overdue} overdue</small>`:""); }
       function renderAttribution(){ if(!els.attributionPanelBody) return; const record=getSelected(); if(!record){els.attributionSummary.textContent="Select a record";els.attributionPanelBody.innerHTML='<p class="attributionEmpty">Select a CRM record to review its attribution.</p>';return;} const groups=[
         ["Attribution quality",["attribution_quality","attribution_status","attribution_quality_status"]],["Contact intent ID",["contact_intent_id"]],["Visitor ID",["website_visitor_id","visitor_id"]],["Session ID",["website_session_id","session_id"]],
         ["First source",["first_touch_source"]],["First medium",["first_touch_medium"]],["First campaign",["first_touch_campaign"]],["First content",["first_touch_content"]],["First term",["first_touch_term"]],["First landing page",["first_touch_landing_page","first_landing_page"]],["First referrer",["first_touch_referrer","first_referrer"]],["First date",["first_touch_date","first_touch_at"]],
         ["Last source",["last_touch_source"]],["Last medium",["last_touch_medium"]],["Last campaign",["last_touch_campaign"]],["Last content",["last_touch_content"]],["Last term",["last_touch_term"]],["Last landing page",["last_touch_landing_page","last_landing_page"]],["Last referrer",["last_touch_referrer","last_referrer"]],["Last date",["last_touch_date","last_touch_at"]],
-        ["UTM source",["utm_source"]],["UTM medium",["utm_medium"]],["UTM campaign",["utm_campaign"]],["UTM content",["utm_content"]],["UTM term",["utm_term"]],["gclid",["gclid"]],["gbraid",["gbraid"]],["wbraid",["wbraid"]],["fbclid",["fbclid"]]
+        ["UTM source",["utm_source"]],["UTM medium",["utm_medium"]],["UTM campaign",["utm_campaign"]],["UTM content",["utm_content"]],["UTM term",["utm_term"]],["gclid",["gclid"]],["gbraid",["gbraid"]],["wbraid",["wbraid"]],["fbclid",["fbclid"]],["Meta campaign ID",["meta_campaign_id"]],["Meta ad set ID",["meta_adset_id"]],["Meta ad ID",["meta_ad_id"]]
       ]; const evidence=window.MBWInquiryEvidence.describe(record);
       const rows=groups.map(([label,keys])=>({label,value:attributionValue(record,...keys)})).filter(item=>window.MBWInquiryEvidence.usable(item.value));
       els.attributionSummary.textContent=evidence.evidence;
@@ -2494,12 +2521,12 @@
           const identity=isCollaborationRecord(r)?`${esc(r.contact_role||"Collaborator")} · ${esc(commercialTermsLabel(r))}`:(business?`${esc(r.organization_name||"Organization not set")} · ${esc(r.contact_role||recordTypeLabel(r))}`:`<span class="serviceInline" title="${esc(service.fullLabel)}"><span class="serviceIcon" aria-hidden="true">${service.icon}</span>${esc(service.label)}</span> | ${date} | ${esc(r.guest_count||"?")} guests`);
           const businessChips=business?`<div class="recordServices"><span class="recordServiceChip"><span>${esc((r.relationship_stage||"new").replace(/_/g," "))}</span></span><span class="recordServiceChip"><span>${esc((r.partner_type||"other").replace(/_/g," "))}</span></span>${isCollaborationRecord(r)?`<span class="recordServiceChip"><span>${esc(commercialTermsLabel(r))}</span></span>`:""}</div>`:"";
           const recordClass=isCollaborationRecord(r)?"record--collaboration":(business?"record--trade":"");
-          return `<article class="record ${recordClass} ${r.inquiry_id===state.selectedId?"active":""}" data-id="${esc(r.inquiry_id)}"><div><h3><span>${esc(r.full_name||"Contact")}</span>${business?`<span class="recordTypeBadge">${esc(recordTypeLabel(r))}</span>`:""}${brand}${repBadgeHtml(r.assigned_to)}</h3><p>${identity}</p>${business?businessChips:services}${attribution}${business?"":readinessChipsHtml(r,"compact")}<span class="recordMeta">Created ${esc(formatDateTime(r.created_at))} · Updated ${esc(formatDateTime(r.updated_at||r.created_at))}</span></div><div class="recordBadges">${followup}${business?"":priorityPill}<span class="pill ${statusClass(status)}">${esc(business?(r.relationship_stage||"new").replace(/_/g," "):labelStatus(status))}</span></div></article>`;
+          return `<article class="record ${recordClass} ${r.inquiry_id===state.selectedId?"active":""}" data-id="${esc(r.inquiry_id)}"><div><h3><span>${esc(r.full_name||"Contact")}</span>${business?`<span class="recordTypeBadge">${esc(recordTypeLabel(r))}</span>`:""}${brand}${repBadgeHtml(r.assigned_to)}</h3><p>${identity}</p>${business?businessChips:services}${attribution}${business?"":readinessChipsHtml(r,"compact")}<span class="recordMeta">Created ${esc(formatDateTime(r.created_at))} · Updated ${esc(formatDateTime(r.updated_at||r.created_at))}</span></div><div class="recordBadges">${paidAdBadgeHtml(r)}${followup}${business?"":priorityPill}<span class="pill ${statusClass(status)}">${esc(business?(r.relationship_stage||"new").replace(/_/g," "):labelStatus(status))}</span></div></article>`;
         }).join(""):"<p class='hint'>No matching records.</p>";
-        target.querySelectorAll(".record").forEach(el=>el.addEventListener("click",event=>{ if(event.target.closest("details")) return; selectRecord(el.dataset.id); }));
+        target.querySelectorAll(".record").forEach(el=>el.addEventListener("click",event=>{ if(event.target.closest("details")) return; selectRecord(el.dataset.id,false,null,Boolean(event.target.closest(".paidAdBadge"))); }));
         target.querySelectorAll(".followupBadge[tabindex]").forEach(badge=>badge.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectRecord(badge.closest(".record").dataset.id);}}));
       }
-      function selectRecord(id,discardDraft=false,loadedRecord=null){
+      function selectRecord(id,discardDraft=false,loadedRecord=null,showAttribution=false){
         if(!state.records.some(record=>record.inquiry_id===id))return false;
         if(recordSaveInFlight){
           showToast("A save is in progress. Open the guest after it finishes.","caution");
@@ -2508,6 +2535,7 @@
         if(hasUnsavedTourChanges()){
           if(id===state.selectedId){
             setView("intake");
+            if(showAttribution)openPaidAdAttribution();
             return true;
           }
           const target=state.records.find(record=>record.inquiry_id===id);
@@ -2517,7 +2545,7 @@
             document.getElementById("crmDiscardDraftMessage").textContent=`You have unsaved edits. Keep editing, or discard them to open ${target.full_name||"the selected guest"}.`;
             document.getElementById("crmDiscardDraftOpen").onclick=()=>{
               dialog.close();
-              selectRecord(id,true);
+              selectRecord(id,true,null,showAttribution);
             };
             if(!dialog.open)dialog.showModal();
             return false;
@@ -2526,15 +2554,16 @@
           if(notice.dataset.inquiryId===state.selectedId) notice.hidden=true;
         }
         if(state.records.find(record=>record.inquiry_id===id)?._crmSummary&&!loadedRecord){
-          void loadInquiryForEditor(id,discardDraft);
+          void loadInquiryForEditor(id,discardDraft,showAttribution);
           return false;
         }
         if(loadedRecord)state.records=state.records.map(record=>record.inquiry_id===id?loadedRecord:record);
         if(id!==state.selectedId)setCrmStatus("crmRecordSaveStatus","");
-        resetStripeDeposits();state.selectedId=id;resetCommunicationContext(getSelected());state.interactions=[];state.assignments=[];state.bookings=[];state.payments=[];state.editingPaymentId="";updateQueueCursor();fillForm(getSelected());clearAssignmentForm();renderPaymentLedger();setView("intake");window.scrollTo({top:0,behavior:"smooth"});
+        resetStripeDeposits();state.selectedId=id;resetCommunicationContext(getSelected());state.interactions=[];state.assignments=[];state.bookings=[];state.payments=[];state.editingPaymentId="";updateQueueCursor();fillForm(getSelected());clearAssignmentForm();renderPaymentLedger();setView("intake");
+        if(showAttribution)openPaidAdAttribution();else window.scrollTo({top:0,behavior:"smooth"});
         return true;
       }
-      async function loadInquiryForEditor(id,discardDraft){
+      async function loadInquiryForEditor(id,discardDraft,showAttribution){
         const selection=++inquirySelectionRequest;
         const generation=recordSaveGeneration;
         const started=performance.now();
@@ -2555,7 +2584,7 @@
           performance.measure("mbw-crm: inquiry detail response",{start:started,end:received});
           if(selection!==inquirySelectionRequest||generation!==recordSaveGeneration)return;
           const record=normalizeCrmRecord(row);
-          selectRecord(id,discardDraft,record);
+          selectRecord(id,discardDraft,record,showAttribution);
           setCrmStatus("crmConnectionStatus","Live data loaded · "+formatDateTime(state.lastRefresh),"success");
           performance.measure("mbw-crm: render inquiry detail",{start:received,end:performance.now()});
         } catch {
