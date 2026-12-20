@@ -106,7 +106,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     // Drop unsolicited gambling promotions before forwarding the submission.
     const message = formData.getAll("message_questions").join(" ");
     const jackpotLink = /https?:\/\/(?:www\.)?itsjackpottime\.com(?:[/?#\s]|$)/i.test(message);
-    const gambling = /\b(?:gambling|casino|winnings|winning opportunities|spin away|apuestas|giros gratis|ganancias reales)\b/i;
+    const gambling = /\b(?:gambling|casino|jackpots?|winnings|winning opportunities|spin away|apuestas|giros gratis|ganancias reales)\b/i;
     const promotion = /\b(?:claim|bonus(?:es)?|rewards?|unleash epic multipliers|start playing|reclama|bonos?|premios?|empieza a jugar)\b/i;
     if (jackpotLink || (/https?:\/\//i.test(message) && gambling.test(message) && promotion.test(message))) {
       decision.spam_filter = "gambling_promotion";

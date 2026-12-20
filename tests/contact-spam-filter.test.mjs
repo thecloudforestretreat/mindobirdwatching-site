@@ -20,6 +20,8 @@ test("Contact drops older and new gambling spam before forwarding", async t => {
   assert.deepEqual(await submit("Fortunes are up for grabs right now, and the next fortune could be right around the corner! Join the excitement, unleash epic multipliers, and turn your luck into real winnings. https://telegra.ph/example"), { status: "ok", message: "" });
   assert.deepEqual(await submit("Huge rewards are closer than you think, and the next big win could be moments away! Start playing today, discover massive winning opportunities, and land spectacular prizes. https://telegra.ph/example"), { status: "ok", message: "" });
   assert.deepEqual(await submit("Empieza a jugar y reclama tus giros gratis. https://example.test"), { status: "ok", message: "" });
+  assert.equal((await submit("Life-changing jackpots are waiting around every corner, and the next fortune could be moments away! Dive into the action, trigger epic bonus features, and claim your share of the rewards. https://example.workers.dev")).status, "ok");
+  assert.equal((await submit("Life-changing jackpots are up for grabs right now, and the next big win could be closer than ever! Start playing today, unlock epic special bonuses, and land spectacular prizes. https://example.pages.dev")).status, "ok");
   assert.equal(fetch.mock.callCount(), 0);
 });
 
