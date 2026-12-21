@@ -1,13 +1,16 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const browser={MBWMediaTimingExperiments:require('../admin/assets/js/media-timing-experiments.js')};
 const clean=v=>String(v??'').trim(),iso=v=>{let s=clean(v),m=s.match(/^(\d+)\/(\d+)\/(\d{4})$/);return m?m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0'):s;};
 test('new single-format and same-day defaults use the actual publisher passes',()=>{
  const reel=fs.readFileSync('admin/assets/js/reels-studio.js','utf8'),carousel=fs.readFileSync('admin/assets/js/carousel-studio.js','utf8');
- const rcode=reel.slice(reel.indexOf('function reelDefaultTime'),reel.indexOf('function useTimingRecommendation'));
+ const rcode=reel.slice(reel.indexOf('function reelExperimentTime'),reel.indexOf('function useTimingRecommendation'));
  const ccode=carousel.slice(carousel.indexOf('function carouselDefaultTime'),carousel.indexOf('function defaultSchedule'));
- const r=rows=>new Function('carouselScheduleRows','isoDate','clean',rcode+';return reelDefaultTime;')(rows,iso,clean);
- const c=rows=>new Function('reelScheduleRows','isoDate','clean',ccode+';return carouselDefaultTime;')(rows,iso,clean);
+ const r=rows=>new Function('carouselScheduleRows','isoDate','clean','window',rcode+';return reelDefaultTime;')(rows,iso,clean,browser);
+ const c=rows=>new Function('reelScheduleRows','isoDate','clean','window',ccode+';return carouselDefaultTime;')(rows,iso,clean,browser);
  assert.equal(r([])('2026-12-14'),'14:00');assert.equal(c([])('2026-12-14'),'15:10');assert.equal(c([])('2026-12-13'),'11:10');
  assert.equal(r([{scheduled_date:'12/14/2026',status:'Scheduled'}])('2026-12-14'),'12:00');assert.equal(c([{scheduled_date:'12/14/2026',status:'Scheduled'}])('2026-12-14'),'16:10');
+ assert.equal(r([])('2027-01-06'),'12:00');assert.equal(r([])('2027-01-13'),'14:00');
+ assert.equal(c([])('2027-01-04'),'16:10');assert.equal(c([])('2027-01-11'),'15:10');
  assert.equal(r([{scheduled_date:'12/14/2026',status:'Published'}])('2026-12-14'),'14:00');
 });
 test('experiment assignments are stable, alternate within weekdays, and exclude existing approvals',()=>{
