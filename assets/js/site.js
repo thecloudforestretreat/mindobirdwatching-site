@@ -429,6 +429,9 @@
     window.dataLayer.push(arguments);
   }
 
+  var reviewProviders = /^(?:google|tripadvisor|website)$/;
+  var reviewLinkTypes = /^(?:business_profile|tour_listing|individual_review|write_review|site_reviews)$/;
+
   function sendEvent(name, payload) {
     if (!/^[a-z][a-z0-9_]{0,39}$/.test(name || "") || !ensureGtag()) return;
     var context = getPageContext();
@@ -439,6 +442,11 @@
       device_type: context.device_type
     };
     var data = payload || {};
+    if (name === "review_link_click") {
+      if (!reviewProviders.test(data.review_provider || "") || !reviewLinkTypes.test(data.review_link_type || "")) return;
+      safe.review_provider = data.review_provider;
+      safe.review_link_type = data.review_link_type;
+    }
     if (name === "page_view" && window.MBWAttribution) {
       var attribution = window.MBWAttribution.getAttribution();
       var touch = attribution && attribution.session.last_touch;
@@ -629,6 +637,48 @@
     payload.label = payload.event_label;
     payload.link_text = payload.event_label;
     sendEvent(eventName, payload);
+  }
+
+  function getReviewLink(a) {
+    var href = a.getAttribute("href");
+    if (!href || href.charAt(0) === "#" || a.hasAttribute("hreflang")) return null;
+
+    var url = new URL(href, window.location.href);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    var path = url.pathname;
+    var host = url.hostname;
+    if (url.origin === window.location.origin && /^\/(?:reviews|es\/resenas)\/?$/.test(path)) {
+      return { review_provider: "website", review_link_type: "site_reviews" };
+    }
+
+    if (/^(?:www\.)?tripadvisor\.com$/.test(host) && /-d(?:34192556|34861950)-/.test(path)) {
+      if (/^\/UserReviewEdit-/.test(path)) return { review_provider: "tripadvisor", review_link_type: "write_review" };
+      if (/^\/ShowUserReviews-/.test(path)) return { review_provider: "tripadvisor", review_link_type: "individual_review" };
+      if (/^\/AttractionProductReview-/.test(path)) return { review_provider: "tripadvisor", review_link_type: "tour_listing" };
+      if (/^\/Attraction_Review-/.test(path)) return { review_provider: "tripadvisor", review_link_type: "business_profile" };
+    }
+
+    if (/^(?:(?:www|maps|search)\.)?google\.com$/.test(host) || /^(?:maps\.app\.goo\.gl|g\.page)$/.test(host)) {
+      if (path === "/local/writereview" || url.searchParams.get("laa") === "merchant-review-solicitation" ||
+          (host === "g.page" && /\/review\/?$/.test(path))) {
+        return { review_provider: "google", review_link_type: "write_review" };
+      }
+      if (path.startsWith("/maps/reviews/") || a.dataset.reviewLinkType === "individual_review") {
+        return { review_provider: "google", review_link_type: "individual_review" };
+      }
+      if (a.hasAttribute("data-google-review-summary") || a.dataset.reviewLinkType === "business_profile") {
+        return { review_provider: "google", review_link_type: "business_profile" };
+      }
+    }
+    return null;
+  }
+
+  function trackReviewLink(e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    var review;
+    try { review = getReviewLink(a); } catch (error) { return; }
+    if (review) sendEvent("review_link_click", review);
   }
 
   function initCustomFaqClickTracking() {
@@ -874,8 +924,12 @@
     if (!document.__mbwAnalyticsClickBound) {
       document.__mbwAnalyticsClickBound = true;
       document.addEventListener("click", function (e) {
+        trackReviewLink(e);
         if (trackAttributedClick(e)) return;
         trackUnattributedLink(e);
+      }, true);
+      document.addEventListener("auxclick", function (e) {
+        if (e.button === 1) trackReviewLink(e);
       }, true);
     }
   }
