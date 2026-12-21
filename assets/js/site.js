@@ -201,13 +201,19 @@
     document.querySelectorAll("iframe[data-mbw-video-src]").forEach(function (frame) {
       var source = frame.getAttribute("data-mbw-video-src");
       if (!/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(source || "")) return;
-      if (frame.hasAttribute("srcdoc")) placeholders.set(frame, frame.getAttribute("srcdoc"));
-      if (allowed && frame.getAttribute("src") !== source) {
+      if (allowed && frame.hasAttribute("srcdoc")) {
+        // Give the player a fresh browsing context so it cannot retain the
+        // fallback document when consent changes on an already loaded page.
+        var player = frame.cloneNode(false);
+        player.removeAttribute("srcdoc");
+        player.setAttribute("src", source);
+        placeholders.set(player, frame);
+        frame.replaceWith(player);
+      } else if (allowed && frame.getAttribute("src") !== source) {
         frame.setAttribute("src", source);
-        frame.removeAttribute("srcdoc");
       } else if (!allowed && frame.hasAttribute("src")) {
-        frame.removeAttribute("src");
-        if (placeholders.has(frame)) frame.setAttribute("srcdoc", placeholders.get(frame));
+        var placeholder = placeholders.get(frame);
+        if (placeholder) frame.replaceWith(placeholder);
         else {
           // Click-to-play facades supply their original external link on withdrawal.
           var link = document.createElement("a");
