@@ -196,6 +196,13 @@ body[data-css-cluster="tour_collection"] .hero{
   align-items:stretch;
   margin-top:10px;
 }
+
+@media (max-width: 900px){
+  body[data-tour-variant="andean_cock_dawn_video_fill_v1"] .hero{
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 body[data-css-cluster="tour_collection"] .heroMedia{
   border:1px solid var(--line);
   border-radius:var(--r);
@@ -496,7 +503,7 @@ body[data-page-type="booking_page"] .bookingPanel--action .actionFooter .btn{
 
 
 /* Pair 057 repair: tour collection grid, card, and button consistency. */
-body[data-css-cluster="tour_collection"][data-page-content-group="tours"] a:not(.btn):not(.linkCard):not(.relatedCard){
+body[data-css-cluster="tour_collection"][data-page-content-group="tours"] a:not(.btn):not(.linkCard):not(.relatedCard):where(:not(.reviewRatingTile)){
   color:inherit;
   text-decoration:underline;
   text-underline-offset:2px;
@@ -1143,6 +1150,21 @@ body[data-css-cluster="tour-collection"] .finalCta.finalCta--split .nextSteps li
   body[data-css-cluster="tour_collection"] .finalCta.finalCta--split .ctaRow > a.btn,
   body[data-css-cluster="tour_collection"] .finalCta.finalCta--split .ctaRow > a.btn:first-child{
     max-width:100% !important;
+  }
+}
+
+@media (max-width: 520px){
+  body[data-css-cluster="tour_collection"][data-tour-variant="andean_cock_dawn_video_fill_v1"] .finalCta.finalCta--split .ctaRow .btn{
+    max-width: 100% !important;
+  }
+
+  body[data-tour-variant="andean_cock_dawn_video_fill_v1"] #siteFooter .footerExploreGrid > div{
+    min-width: 0;
+  }
+
+  body[data-tour-variant="andean_cock_dawn_video_fill_v1"] #siteFooter .footerExploreGrid a{
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
