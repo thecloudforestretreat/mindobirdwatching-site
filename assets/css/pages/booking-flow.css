@@ -20,8 +20,43 @@
 #bookTourForm :is(.tourPrimaryOption, .tourAddOnOption):has(input:disabled) { opacity: .6; cursor: default; }
 #bookTourForm .tourOtherDetails { margin-top: 12px; }
 #contactForm .formNote { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+:is(#bookTourForm, #contactForm) .dateControl {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+:is(#bookTourForm, #contactForm) .dateControl > input[type="date"] {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-height: 48px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+:is(#bookTourForm, #contactForm) .dateControl > input::-webkit-date-and-time-value {
+  min-height: 1.2em;
+  text-align: start;
+}
+:is(#bookTourForm, #contactForm) .dateControl[data-date-empty]:not(:focus-within) > input {
+  color: transparent;
+}
+:is(#bookTourForm, #contactForm) .dateControl[data-date-empty]:not(:focus-within)::after {
+  content: attr(data-date-placeholder);
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+  pointer-events: none;
+}
 @media (max-width: 600px) {
   #bookTourForm :is(.tourPrimaryGrid, .tourAddOnGrid) { grid-template-columns: minmax(0, 1fr); }
+  :is(#bookTourForm, #contactForm) .dateControl > input[type="date"] { font-size: 16px; }
 }
 
 #bookTourForm .bookingContextSummary { padding: 16px; border: 1px solid var(--forest); border-radius: 14px; background: rgba(13,89,37,.06); min-width: 0; }

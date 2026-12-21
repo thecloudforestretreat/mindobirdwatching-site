@@ -447,6 +447,52 @@ body[data-page-content-group="activities"] .videoCarouselSlide .videoFrame {
   height: 100%;
 }
 
+body[data-page-content-group="activities"] .videoCarouselControls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+body[data-page-content-group="activities"] .videoCarouselControls :is(.videoCarouselBtn, .carouselBtn) {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--forest);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+body[data-page-content-group="activities"] .videoCarouselControls :is(.videoCarouselDots, .carouselDots) {
+  display: flex;
+  align-items: center;
+}
+
+body[data-page-content-group="activities"] .videoCarouselControls :is(.videoCarouselDot, .carouselDot) {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+body[data-page-content-group="activities"] .videoCarouselControls :is(.videoCarouselDot, .carouselDot)::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #819486;
+}
+
+body[data-page-content-group="activities"] .videoCarouselControls .active::after {
+  background: var(--forest);
+}
+
 body[data-page-content-group="activities"] .singleVideoCard .videoFrame,
 body[data-page-content-group="activities"] .singleVideoFrame {
   aspect-ratio: 16 / 9;

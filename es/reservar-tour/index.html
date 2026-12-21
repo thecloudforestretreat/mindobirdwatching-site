@@ -988,7 +988,7 @@ header.topbar a.pill *,
 }
 </style>
 <!-- MBW inline fonts end -->
-<link rel="stylesheet" href="/assets/css/pages/booking-flow.css?v=20261021-2">
+<link rel="stylesheet" href="/assets/css/pages/booking-flow.css?v=mobile-dates-v2">
 <link rel="stylesheet" href="/assets/css/journey.css?v=20261027-1">
 </head>
 <body class="tourRequestPage" data-page-content-group="tour_request" data-page-language="es" data-page-location="mindo" data-page-region="mindo" data-page-type="tour_request_page" data-css-cluster="tour_collection">
@@ -1137,8 +1137,8 @@ header.topbar a.pill *,
 </div>
 <label class="field">Mensaje / Preguntas*<textarea name="message_questions" placeholder="Comparte aves objetivo, fotografía, ritmo, guía privado, horario y notas de alojamiento o recogida." required></textarea></label>
 <div class="grid-2">
-<label class="field">Fecha de inicio<input autocomplete="off" id="dateStart" type="date"></label>
-<label class="field">Fecha de fin opcional<input autocomplete="off" id="dateEnd" type="date"></label>
+<label class="field">Fecha de inicio<span class="dateControl" data-date-placeholder="Elige la fecha de inicio"><input autocomplete="off" id="dateStart" type="date"></span></label>
+<label class="field">Fecha de fin opcional<span class="dateControl" data-date-placeholder="Elige la fecha de fin"><input autocomplete="off" id="dateEnd" type="date"></span></label>
 </div>
 <p class="dateError" id="dateValidationMsg" role="alert" hidden></p>
 <div class="grid-2 guestAccommodationGrid">
@@ -1462,6 +1462,9 @@ header.topbar a.pill *,
       function combineDates(){
         var s = document.getElementById("dateStart");
         var e = document.getElementById("dateEnd");
+        [s, e].forEach(function (date) {
+          if (date) date.parentElement.toggleAttribute("data-date-empty", !date.value);
+        });
         var out = document.getElementById("datesCombined");
         if(!out) return;
 

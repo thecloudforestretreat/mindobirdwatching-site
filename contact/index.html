@@ -1360,7 +1360,7 @@ input[type="date"]{
 }
 </style>
 <!-- MBW inline fonts end -->
-<link rel="stylesheet" href="/assets/css/pages/booking-flow.css?v=20261021-2">
+<link rel="stylesheet" href="/assets/css/pages/booking-flow.css?v=mobile-dates-v2">
 </head>
 <body data-css-cluster="travel_guides" data-page-content-group="contact" data-page-language="en" data-page-location="mindo" data-page-region="mindo" data-page-type="contact_page">
 <div class="container">
@@ -1519,8 +1519,8 @@ input[type="date"]{
 <label>
 <span class="labelText">Dates of Visit</span>
 <div class="dateRange">
-<input aria-label="Start date" autocomplete="off" id="dateStart" title="Start date" type="date"/>
-<input aria-label="Optional end date" autocomplete="off" id="dateEnd" title="Optional end date" type="date"/>
+<span class="dateControl" data-date-placeholder="Choose start date"><input aria-label="Start date" autocomplete="off" id="dateStart" title="Start date" type="date"/></span>
+<span class="dateControl" data-date-placeholder="Choose end date"><input aria-label="Optional end date" autocomplete="off" id="dateEnd" title="Optional end date" type="date"/></span>
 </div>
 <p class="dateHint">Select a start date and (optional) end date.</p>
 <input id="datesCombined" name="dates_of_visit" type="hidden" value=""/>
@@ -1784,6 +1784,9 @@ input[type="date"]{
   function combineDates(){
     var s = document.getElementById("dateStart");
     var e = document.getElementById("dateEnd");
+    [s, e].forEach(function (date) {
+      if (date) date.parentElement.toggleAttribute("data-date-empty", !date.value);
+    });
     var out = document.getElementById("datesCombined");
     if(!out) return;
 

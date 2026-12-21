@@ -29,7 +29,7 @@
 <link href="/apple-touch-icon.png" rel="apple-touch-icon"/>
 <link href="/site.webmanifest" rel="manifest"/>
 <link href="/assets/css/site.css" rel="stylesheet"/>
-<link href="/assets/css/header.css?v=1" rel="stylesheet"/><link href="/assets/css/pages/activity-pages.css" rel="stylesheet"/>
+<link href="/assets/css/header.css?v=1" rel="stylesheet"/><link href="/assets/css/pages/activity-pages.css?v=video-controls-v2" rel="stylesheet"/>
 <script defer="" src="/assets/js/site-config.js"></script><script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "TouristTrip",
@@ -223,7 +223,8 @@
 <iframe allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="" loading="lazy" data-mbw-video-src="https://www.youtube-nocookie.com/embed/_9RfBPGsQCA?rel=0" srcdoc="&lt;!doctype html&gt;&lt;html lang=&quot;en&quot;&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;&lt;style&gt;body{margin:0;display:grid;place-items:center;min-height:100vh;background:#f1f6eb}a{font:600 1rem system-ui;color:#24502b;padding:.6rem;text-align:center}&lt;/style&gt;&lt;a href=&quot;https://www.youtube.com/watch?v=_9RfBPGsQCA&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;Watch on YouTube&lt;/a&gt;&lt;/html&gt;" title="Waterfall Tour in Mindo video 3"></iframe>
 </div>
 </div>
-<div class="carouselOverlay">
+</div>
+<div class="videoCarouselControls">
 <button aria-label="Previous video" class="carouselBtn" data-analytics-event="video_carousel_previous" data-analytics-location="waterfall_tour_video_carousel" id="waterfallVideoPrev" type="button">&#8592;</button>
 <div class="carouselDots">
 <button aria-label="Video 1" class="carouselDot active" data-video-slide="0" type="button"></button>
@@ -231,7 +232,6 @@
 <button aria-label="Video 3" class="carouselDot" data-video-slide="2" type="button"></button>
 </div>
 <button aria-label="Next video" class="carouselBtn" data-analytics-event="video_carousel_next" data-analytics-location="waterfall_tour_video_carousel" id="waterfallVideoNext" type="button">&#8594;</button>
-</div>
 </div>
 <div class="mediaFooter" id="waterfallVideoCaption">Waterfall Tour video 1 of 3. Swipe or use the arrows to explore more clips.</div>
 </div></article>
@@ -267,7 +267,7 @@
 <div id="siteFooter"></div>
 </div>
 <script defer="" src="/assets/js/includes.js?v=20261027-journey"></script>
-<script defer="" src="/assets/js/site.js?v=20261221-video-consent"></script>
+<script defer="" src="/assets/js/site.js?v=video-consent-visible-v2"></script>
 
 <script>
 (function(){
@@ -296,7 +296,7 @@
   const carousel=document.getElementById('waterfallVideoCarousel');
   if(!carousel)return;
   const slides=Array.from(carousel.querySelectorAll('.videoCarouselSlide'));
-  const dots=Array.from(carousel.querySelectorAll('[data-video-slide]'));
+  const dots=Array.from(carousel.parentElement.querySelectorAll('[data-video-slide]'));
   const caption=document.getElementById('waterfallVideoCaption');
   const prev=document.getElementById('waterfallVideoPrev');
   const next=document.getElementById('waterfallVideoNext');
@@ -310,6 +310,7 @@
     slides.forEach((slide,n)=>slide.classList.toggle('active',n===index));
     dots.forEach((dot,n)=>dot.classList.toggle('active',n===index));
     caption.textContent=captions[index];
+    carousel.dispatchEvent(new Event("mbw:video-slide-change", {bubbles:true}));
   }
   prev.addEventListener('click',()=>render(index-1));
   next.addEventListener('click',()=>render(index+1));

@@ -191,45 +191,76 @@
 (function () {
   "use strict";
   var placeholders = new WeakMap();
+  var visibility = typeof IntersectionObserver === "function" ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      visibility.unobserve(entry.target);
+      mountPlayer(entry.target);
+    });
+  }, { rootMargin: "300px 0px" }) : null;
+
+  function videoConsentAllowed() {
+    if (window.__mbwConsentStatus !== "accepted" || window.navigator.globalPrivacyControl === true) return false;
+    var query = new URLSearchParams(window.location.search || "");
+    if (query.get("mbw_qa") === "1") return false;
+    try { if (window.sessionStorage.getItem("mbw_qa") === "1") return false; }
+    catch (error) { /* GPC and the current page's consent still apply. */ }
+    return true;
+  }
+
+  function slideIsActive(frame) {
+    return !frame.closest(".videoCarouselSlide:not(.active)");
+  }
+
+  function mountPlayer(frame) {
+    if (!frame.isConnected || !videoConsentAllowed() || !slideIsActive(frame)) return;
+    // The placeholder may have a pending native lazy navigation to srcdoc.
+    // Start a fresh, eager iframe only once it is near the viewport.
+    var player = document.createElement("iframe");
+    Array.from(frame.attributes).forEach(function (attribute) {
+      if (["src", "srcdoc", "loading"].indexOf(attribute.name) === -1) {
+        player.setAttribute(attribute.name, attribute.value);
+      }
+    });
+    player.setAttribute("src", frame.getAttribute("data-mbw-video-src"));
+    placeholders.set(player, frame);
+    frame.replaceWith(player);
+  }
 
   function syncVideoConsent() {
-    var allowed = window.__mbwConsentStatus === "accepted" && window.navigator.globalPrivacyControl !== true;
-    var query = new URLSearchParams(window.location.search || "");
-    if (query.get("mbw_qa") === "1") allowed = false;
-    try { if (window.sessionStorage.getItem("mbw_qa") === "1") allowed = false; }
-    catch (error) { /* GPC and the current page's consent still apply. */ }
+    var allowed = videoConsentAllowed();
     document.querySelectorAll("iframe[data-mbw-video-src]").forEach(function (frame) {
       var source = frame.getAttribute("data-mbw-video-src");
       if (!/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(source || "")) return;
-      if (allowed && frame.hasAttribute("srcdoc")) {
-        // Give the player a fresh browsing context so it cannot retain the
-        // fallback document when consent changes on an already loaded page.
-        var player = frame.cloneNode(false);
-        player.removeAttribute("srcdoc");
-        player.setAttribute("src", source);
-        placeholders.set(player, frame);
-        frame.replaceWith(player);
-      } else if (allowed && frame.getAttribute("src") !== source) {
-        frame.setAttribute("src", source);
-      } else if (!allowed && frame.hasAttribute("src")) {
-        var placeholder = placeholders.get(frame);
-        if (placeholder) frame.replaceWith(placeholder);
-        else {
-          // Click-to-play facades supply their original external link on withdrawal.
-          var link = document.createElement("a");
-          link.className = frame.className;
-          link.href = frame.getAttribute("data-mbw-video-watch") || "https://www.youtube.com/";
-          link.rel = "noopener noreferrer";
-          link.textContent = /^es/i.test(document.documentElement.lang) ? "Ver en YouTube" : "Watch on YouTube";
-          frame.replaceWith(link);
+      if (allowed && slideIsActive(frame)) {
+        if (frame.hasAttribute("srcdoc")) {
+          if (visibility) visibility.observe(frame);
+          else mountPlayer(frame);
+        } else if (frame.getAttribute("src") !== source) {
+          frame.setAttribute("src", source);
         }
+        return;
       }
+      if (visibility) visibility.unobserve(frame);
+      if (!frame.getAttribute("src")) return;
+      var placeholder = placeholders.get(frame) || frame.mbwVideoFacade;
+      if (placeholder) {
+        frame.replaceWith(placeholder);
+        return;
+      }
+      var link = document.createElement("a");
+      link.className = frame.className;
+      link.href = frame.getAttribute("data-mbw-video-watch") || "https://www.youtube.com/";
+      link.rel = "noopener noreferrer";
+      link.textContent = /^es/i.test(document.documentElement.lang) ? "Ver en YouTube" : "Watch on YouTube";
+      frame.replaceWith(link);
     });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncVideoConsent);
   else syncVideoConsent();
   document.addEventListener("mbw:consent-update", syncVideoConsent);
+  document.addEventListener("mbw:video-slide-change", syncVideoConsent);
 })();
 
 /* MBW shared attribution loader */

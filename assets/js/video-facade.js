@@ -11,6 +11,7 @@ document.addEventListener("click", function (event) {
   player.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0&autoplay=1";
   player.setAttribute("data-mbw-video-src", player.src);
   player.setAttribute("data-mbw-video-watch", link.href);
+  player.mbwVideoFacade = link;
   player.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
   player.allowFullscreen = true;
   player.referrerPolicy = "strict-origin-when-cross-origin";
