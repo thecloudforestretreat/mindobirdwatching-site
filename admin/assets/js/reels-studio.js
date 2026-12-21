@@ -334,10 +334,22 @@
     panel.dataset.tone = tone || "";
   }
   var carouselScheduleRows=[];
-  function reelDefaultTime(date){return carouselScheduleRows.some(function(row){return isoDate(row.scheduled_date)===date&&!['published','rejected'].includes(clean(row.status).toLowerCase());})?'12:00':'14:00';}
+  function reelExperimentTime(date) {
+    return window.MBWMediaTimingExperiments?.assignedTime("reel", date) || "";
+  }
+  function reelDefaultTime(date){
+    var hasCarousel = carouselScheduleRows.some(function(row){
+      return isoDate(row.scheduled_date)===date && !["published","rejected"].includes(clean(row.status).toLowerCase());
+    });
+    return hasCarousel ? "12:00" : reelExperimentTime(date) || "14:00";
+  }
   function useTimingRecommendation(data) {
-    var date=$("batchStartDate").value||defaultStartDate(),time=reelDefaultTime(date);
+    var date=$("batchStartDate").value||defaultStartDate(),time=reelDefaultTime(date),testTime=reelExperimentTime(date);
     if(!$("batchTime").dataset.userEdited){$("batchTime").value=time;refreshBatchDates();}
+    if(testTime && testTime===time){
+      setTimingGuidance((time==="12:00"?"Noon":"2:00 PM")+" ET · Instagram and YouTube reel timing test.","baseline");
+      return;
+    }
     setTimingGuidance(time==='12:00'?'Noon ET default · A carousel is already planned for this day. Existing approved schedules stay unchanged.':'2:00 PM ET provisional default · New eligible approvals enter the Facebook 2 PM / 5 PM test. Instagram and YouTube stay at 2 PM. Existing schedules stay unchanged.','baseline');
   }
   async function loadCarouselSchedule(){try{var response=await fetch('/api/admin/carousels?limit=150',{cache:'no-store'}),data=await response.json();if(response.ok)carouselScheduleRows=data.carousels||data.data||[];}catch(_){}useTimingRecommendation(state.timing);}
@@ -358,8 +370,10 @@
     var time = $("batchTime").value || "14:00";
     var pattern = $("batchPattern").value;
     Array.from($("batchItems").children).forEach(function (item, index) {
-      item.querySelector('[data-field="scheduled_date"]').value = pattern === "same" ? start : addDays(start, index, pattern === "weekdays");
-      item.querySelector('[data-field="scheduled_time"]').value = time;
+      var date = pattern === "same" ? start : addDays(start, index, pattern === "weekdays");
+      item.querySelector('[data-field="scheduled_date"]').value = date;
+      item.querySelector('[data-field="scheduled_time"]').value =
+        !$("batchTime").dataset.userEdited && reelExperimentTime(date) ? reelDefaultTime(date) : time;
     });
   }
   function numberBatchRows() {

@@ -9,7 +9,7 @@
   function today(){var p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());var m={};p.forEach(function(x){m[x.type]=x.value});return m.year+"-"+m.month+"-"+m.day}
   function addDays(dateString,offset){var d=new Date(dateString+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)}
   var reelScheduleRows=[];
-  function carouselDefaultTime(date){if(reelScheduleRows.some(function(row){return isoDate(row.scheduled_date)===date&&!['published','rejected'].includes(clean(row.status).toLowerCase());}))return"16:10";return[0,6].includes(new Date(date+"T12:00:00Z").getUTCDay())?"11:10":"15:10";}
+  function carouselDefaultTime(date){if(reelScheduleRows.some(function(row){return isoDate(row.scheduled_date)===date&&!['published','rejected'].includes(clean(row.status).toLowerCase());}))return"16:10";var testTime=window.MBWMediaTimingExperiments?.assignedTime("carousel",date);if(testTime)return testTime;return[0,6].includes(new Date(date+"T12:00:00Z").getUTCDay())?"11:10":"15:10";}
   function defaultSchedule(){var date=addDays(today(),1);return{date:date,time:carouselDefaultTime(date)}}
   async function loadReelSchedule(){try{var response=await fetch('/api/admin/reels?limit=150',{cache:'no-store'}),data=await response.json();if(response.ok)reelScheduleRows=data.reels||data.data||[];}catch(_){}if(!isGuestComposer()&&!$("scheduledTime").dataset.userEdited)$("scheduledTime").value=carouselDefaultTime($("scheduledDate").value);}
 
