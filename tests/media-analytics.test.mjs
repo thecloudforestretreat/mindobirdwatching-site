@@ -127,3 +127,25 @@ test("data health preserves measurement provenance and successful-sync time",()=
   assert.equal(health.updated_at,"2026-10-28T11:00:00Z");
   assert.equal(health.last_sync_attempt_at,"2026-10-28T12:00:00Z");
 });
+
+test("same-age format comparison uses saved platform measurements and reports coverage", () => {
+  const base = { timing_eligible:true, measurement_age_days:8, result:900 };
+  const rows = [
+    {...base, platform:"Instagram", type:"reel", content_id:"a", normalized_24h_total:0, normalized_7d_total:80},
+    {...base, platform:"Instagram", type:"reel", content_id:"b", normalized_24h_total:30},
+    {...base, platform:"Instagram", type:"carousel", content_id:"c", normalized_24h_total:20},
+    {...base, platform:"Instagram", type:"carousel", content_id:"d", measurement_age_days:0.5, normalized_24h_total:500},
+    {...base, platform:"Instagram", type:"carousel", content_id:"e", timing_eligible:false, normalized_24h_total:500},
+    {...base, platform:"Facebook", type:"carousel", content_id:"c", normalized_24h_total:220},
+    {...base, platform:"YouTube", type:"reel", content_id:"a", normalized_24h_total:200},
+  ];
+  const daily = analytics.sameAgeFormats(rows.concat(rows[0]), "24h", "all");
+  assert.deepEqual(daily[0].formats, [
+    {type:"reel",eligible:2,measured:2,median:15}, {type:"carousel",eligible:1,measured:1,median:20}
+  ]);
+  assert.equal(daily[1].formats[1].median,220);
+  assert.deepEqual(daily[2].formats.map(format => format.type), ["reel"]);
+  assert.deepEqual(analytics.sameAgeFormats(rows, "7d", "instagram")[0].formats, [
+    {type:"reel",eligible:2,measured:1,median:80}, {type:"carousel",eligible:1,measured:0,median:null}
+  ]);
+});

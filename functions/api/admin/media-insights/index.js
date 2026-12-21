@@ -1,3 +1,5 @@
+import {applyMetaBackfill} from "../../../_shared/media-insights-backfill.js";
+
 const ADMIN_ORIGIN="https://admin.mindobirdwatching.com";
 const PERIODS=new Set(["7d","28d","90d"]);
 function headers(request){const origin=request.headers.get("origin")||"";return{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":origin===ADMIN_ORIGIN?origin:ADMIN_ORIGIN,"access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"content-type",vary:"Origin"}}
@@ -12,7 +14,7 @@ export async function onRequestGet({request,env}){
     const response=await fetch(webhook,{method:"POST",headers:{"content-type":"application/json","x-mbw-request-id":"media_insights_"+crypto.randomUUID()},body:JSON.stringify({action:"media_insights",period,timezone:"America/New_York"}),signal:AbortSignal.timeout(45000)});
     const text=await response.text();
     if(!response.ok)throw new Error("Insights workflow returned "+response.status);
-    const data=JSON.parse(text||"{}");
+    const data=applyMetaBackfill(JSON.parse(text||"{}"));
     if(data?.ok===false||!data?.platforms||typeof data.platforms!=="object")throw new Error("Insights workflow did not return platform data");
     const recommendations=data.recommendations||data.posting_recommendations||data.best_times;
     return json(request,{ok:true,configured:true,period,updated_at:data.updated_at||new Date().toISOString(),last_successful_sync_at:data.last_successful_sync_at||data.updated_at||"",summary:data.summary||{},series:Array.isArray(data.series)?data.series:Array.isArray(data.trend)?data.trend:[],top_posts:Array.isArray(data.top_posts)?data.top_posts:Array.isArray(data.topPosts)?data.topPosts:[],post_results:Array.isArray(data.post_results)?data.post_results:[],observed_patterns:Array.isArray(data.observed_patterns)?data.observed_patterns:[],ai_guidance:data.ai_guidance&&typeof data.ai_guidance==="object"?data.ai_guidance:{available:false,items:[]},youtube_retention:data.youtube_retention||{available:false},youtube_audience:data.youtube_audience||{available:false,geographies:[]},data_health:data.data_health||{stale:true,note:"Data-health details were not returned.",platforms:{}},content_types:data.content_types||{},sources:Array.isArray(data.sources)?data.sources:[],recommendations:recommendations&&typeof recommendations==="object"?recommendations:{configured:false,timezone:"America/New_York",sample_size:0,slots:[],experiments:[]},reddit:data.reddit&&typeof data.reddit==="object"?data.reddit:{overall:{},retention:{}},platforms:{instagram:data.platforms?.instagram||emptyPlatform(),facebook:data.platforms?.facebook||emptyPlatform(),youtube:data.platforms?.youtube||emptyPlatform(),reddit:data.platforms?.reddit||emptyPlatform()}});
