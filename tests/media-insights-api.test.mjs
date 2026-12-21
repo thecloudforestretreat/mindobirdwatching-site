@@ -45,3 +45,27 @@ test("media insights proxy allows the analytics workflow to complete",async()=>{
     assert.equal(timeout.aborted,false);
   }finally{globalThis.fetch=original}
 });
+
+test("historical Meta backfills require the expected missing receipt and never replace a live metric", async () => {
+  const {applyMetaBackfill} = await import("../functions/_shared/media-insights-backfill.js");
+  const source = {content_id:"10",published_date:"2026-10-03",cohort:"current",platform:"Facebook",type:"reel"};
+  const expected = {...source,instagram_post_id:"18030268826902480"};
+  const data = {
+    summary:{instagram_reach:100,total_engagements:10},
+    platforms:{instagram:{connected:true,metrics:{views:100,reach:100,engagements:10}}},
+    data_health:{platforms:{instagram:{expected:2,matched:1,matched_with_visibility:1,unmatched:1,unresolved:[expected]}}},
+    post_results:[source]
+  };
+  const result = applyMetaBackfill(data);
+  assert.equal(result.post_results.length,2);
+  assert.equal(result.post_results[1].views,471);
+  assert.equal(result.post_results[1].timing_eligible,false);
+  assert.equal(result.post_results[1].normalized_24h_total,undefined);
+  assert.equal(result.platforms.instagram.metrics.views,571);
+  assert.equal(result.data_health.platforms.instagram.unmatched,0);
+  assert.equal(applyMetaBackfill(result),result);
+  const live = {...data,post_results:[source,{...source,platform:"Instagram",views:900}]};
+  assert.equal(applyMetaBackfill(live),live);
+  const wrong = {...data,data_health:{platforms:{instagram:{unresolved:[{...expected,instagram_post_id:"other"}]}}}};
+  assert.equal(applyMetaBackfill(wrong),wrong);
+});
