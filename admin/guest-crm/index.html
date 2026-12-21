@@ -2066,6 +2066,12 @@
         return Object.keys({...baseline,...current}).every(key =>
           ignored.has(key) || JSON.stringify(baseline[key] ?? "") === JSON.stringify(current[key] ?? ""));
       }
+      // Release focus before the browser applies a wheel step to a price.
+      document.addEventListener("wheel",event=>{
+        const field=event.target;
+        if(field===document.activeElement&&field.matches('input[type="number"][step="0.01"]')) field.blur();
+      },{capture:true,passive:true});
+
       async function saveRecord(){
         const suppliedPage=clean(els.inquiryPageInput.value);
         if(suppliedPage){try{const u=new URL(suppliedPage);if(u.protocol!=="https:"||!/^(www\.)?mindobirdwatching\.com$/.test(u.hostname))throw new Error();}catch{showToast("Use a valid Mindo Bird Watching HTTPS page URL.","caution");return false;}}

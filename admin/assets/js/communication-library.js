@@ -228,7 +228,7 @@ const catalog={
         "en": "Full-Day Spectacled Bear, Condor and Andean Wildlife Tour",
         "es": "Full-Day Spectacled Bear, Condor and Andean Wildlife Tour"
       },
-      "image": "https://mindobirdwatching.com/assets/images/tours/mbw-tour-spectacled-bear-001.jpeg",
+      "image": "https://mindobirdwatching.com/assets/images/email-cards/mbw_osos_img_03-998f235f.jpeg",
       "url": "https://mindobirdwatching.com/tours/spectacled-bear-tour-ecuador/",
       "description": {
         "en": "A private full-day outing with a morning spectacled bear search and afternoon Andean Condor search in Antisana or Cayambe-Coca. Includes transportation, a local guide, binoculars and spotting scope. Routes depend on wildlife activity, weather and access; sightings are never guaranteed.",
