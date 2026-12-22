@@ -169,7 +169,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
     .opportunity meter::-moz-meter-bar{background:#438153;border-radius:99px}
     @media(max-width:780px){.performanceGrid{grid-template-columns:1fr}.progressTick[data-minor]{visibility:hidden}}
 </style>
-  <link rel="stylesheet" href="/assets/css/marketing-mobile-v1.css?v=20261212-actions" />
+  <link rel="stylesheet" href="/assets/css/marketing-mobile-v1.css?v=20261222-bird-calls" />
 </head>
 <body data-admin-layout="marketing">
   <div data-admin-nav data-admin-page="marketing" data-admin-nav-ready="true"><nav class="adminGlobalNav" aria-label="Admin pages"><div class="adminGlobalNav__inner"><span class="adminGlobalNav__label"><img class="adminGlobalNav__logo" src="https://mindobirdwatching.com/assets/images/logo/mbw-logo-mark-1024.png" alt="" /><span>MBW Admin</span></span><div class="adminGlobalNav__links">
@@ -233,6 +233,28 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       <p class="lead" data-journey-status role="status">Loading website attribution…</p>
       <div data-journey-rows></div>
     </details>
+    <details class="panel reportDisclosure" id="birdCallInterest">
+      <summary><span>Most requested bird calls</span><small>GA4 requests by website language</small></summary>
+      <div class="reportInset birdCallReport" data-bird-call-report>
+        <div class="panelHeader">
+          <div>
+            <h2>Bird call demand</h2>
+            <p class="lead" data-bird-call-period>Uses the dashboard dates across all markets.</p>
+          </div>
+          <label class="field">Page language
+            <select data-bird-call-language>
+              <option value="all">All pages</option>
+              <option value="en">English pages</option>
+              <option value="es">Spanish pages</option>
+            </select>
+          </label>
+        </div>
+        <p class="reportNote" role="status" data-bird-call-status>Open this section to load GA4.</p>
+        <div data-bird-call-results></div>
+        <p class="lead">Counts cover play requests and clicks to recording sources. Tagged QA traffic is excluded.</p>
+      </div>
+    </details>
+    <script type="module" src="/assets/js/marketing-bird-calls.mjs?v=1"></script>
     <script type="module" src="/assets/js/marketing-progress.mjs?v=20261210-stripe-links"></script>
     <script type="module" src="/assets/js/website-journey.mjs?v=20261216-lodging"></script>
     <div id="loadingState" class="panel state"><strong>Loading marketing data</strong>Reading the current CRM and attribution fields.</div>

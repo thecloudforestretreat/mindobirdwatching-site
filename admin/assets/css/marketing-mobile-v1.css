@@ -113,3 +113,59 @@ html,body{max-width:100%;overflow-x:hidden}
   .hero .actions #refreshBtn { order:-1; flex: 1 1 150px; min-height:44px; }
   .hero .actions .btn, #buildCampaignLink { min-height:44px; }
 }
+
+.birdCallReport { margin-top: 14px; }
+.birdCallReport .panelHeader { flex-wrap: wrap; }
+.birdCallReport [data-bird-call-status]:empty { display: none; }
+.birdCallTotals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.birdCallTotals div {
+  background: #f6faf0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.birdCallTotals dt, .birdCallActivity small, .birdCallName span {
+  color: var(--muted);
+  font-size: .8rem;
+}
+.birdCallTotals dd {
+  margin: 2px 0 0;
+  color: var(--green);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.birdCallRanking {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.birdCallRanking li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.birdCallName { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.birdCallActivity { display: grid; gap: 5px; }
+.birdCallBar {
+  display: flex;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #e6ebdf;
+}
+.birdCallBarEnglish { background: #276b42; }
+.birdCallBarSpanish { background: #4d769a; }
+.birdCallCount { min-width: 3ch; text-align: right; }
+@media (max-width: 480px) {
+  .birdCallRanking li { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .birdCallActivity { grid-row: 2; grid-column: 1; }
+  .birdCallCount { grid-row: 1; grid-column: 2; }
+}

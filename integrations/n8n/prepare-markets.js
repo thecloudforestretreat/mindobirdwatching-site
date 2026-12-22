@@ -7,6 +7,18 @@ const markets=q.view==='markets',trends=q.view==='country_daily',diagnostics=q.v
 const dimensionFilter={notExpression:{andGroup:{expressions:[{filter:{fieldName:'country',stringFilter:{matchType:'EXACT',value:'United States',caseSensitive:false}}},{filter:{fieldName:'city',stringFilter:{matchType:'EXACT',value:'Cutler Bay',caseSensitive:false}}}]}}};
 const publicHostFilter={filter:{fieldName:'hostName',inListFilter:{values:['mindobirdwatching.com','www.mindobirdwatching.com'],caseSensitive:false}}};
 const websiteFilter={andGroup:{expressions:[dimensionFilter,publicHostFilter]}};
+if(q.view==='bird_calls'){
+ const qaTag={matchType:'PARTIAL_REGEXP',value:'^qa(?:[_-]|$)',caseSensitive:false};
+ const qaTraffic={notExpression:{orGroup:{expressions:[
+  ...['sessionSource','sessionCampaignName','sessionManualAdContent'].map(fieldName=>({filter:{fieldName,stringFilter:qaTag}})),
+  {filter:{fieldName:'pagePath',stringFilter:{matchType:'PARTIAL_REGEXP',value:'^/(es/)?(admin|testing|test|preview|previews|video-preview)(/|$)',caseSensitive:false}}}
+ ]}}};
+ const dimensionFilter={andGroup:{expressions:[websiteFilter,qaTraffic,{filter:{fieldName:'eventName',stringFilter:{matchType:'EXACT',value:'bird_audio_request',caseSensitive:true}}}]}};
+ const report={dateRanges:[{startDate:start,endDate:end}],dimensionFilter,metrics:[{name:'eventCount'}]};
+ return [{json:{start,end,labels:['bird_call_totals','bird_calls'],schema_version:1,exclusions:['Non-public hostnames','Cutler Bay, United States','QA tags and test routes'],body:{requests:[
+  report,{...report,dimensions:[{name:'linkUrl'},{name:'pagePath'}],limit:'10000',orderBys:[{metric:{metricName:'eventCount'},desc:true}]}
+ ]}}}];
+}
 const metrics=['totalUsers','sessions','engagedSessions','engagementRate'].map(name=>({name}));
 const labels=diagnostics?['not_set_events']:trends?['country_daily']:markets?['countries','cities','daily','sources','landing_pages']:['summary','acquisition','countries','devices','landing_pages'];
 const dimensions=diagnostics?[['date','eventName','pagePath','hostName']]:trends?[['country','date']]:markets?[['country'],['country','region','city','cityId'],['country','region','city','cityId','date'],['country','region','city','cityId','sessionSourceMedium','sessionCampaignName'],['country','region','city','cityId','landingPage']]:[[],['sessionSourceMedium','sessionCampaignName'],['country'],['deviceCategory'],['landingPage']];
