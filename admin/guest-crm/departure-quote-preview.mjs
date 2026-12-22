@@ -134,11 +134,12 @@ export function quoteTour({ code, date, guests, parties = [], tourTotals = new M
   const result = calculateQuoteFromGuideCost({ grossCents, guests, ceilingCents: product.cap, confirmedRevenueCents });
   // Raise the minimum to the next $5. Rounding down would miss the margin.
   const minimum = Math.max(product.floor, Math.ceil(result.minimumCents / 500) * 500);
-  if (minimum > product.cap) return { state: "above", minimum, maximum: product.cap, reason: "30% minimum exceeds the cap." };
+  const basis = { grossCents, marginMinimum: result.minimumCents };
+  if (minimum > product.cap) return { state: "above", minimum, maximum: product.cap, reason: "30% minimum exceeds the cap.", basis };
   if (groupSize > guests && groupSize - guests < 2) {
     return { state: "review", minimum, maximum: product.cap, reason: "Shared price pending a second booked or deposit-held guest." };
   }
-  return { state: "priced", minimum, maximum: product.cap, reason: "" };
+  return { state: "priced", minimum, maximum: product.cap, reason: "", basis };
 }
 
 const el = (tag, className, value) => {
@@ -260,15 +261,16 @@ export function mountDepartureQuotePreview(panel, readLead) {
       ? [JEWELS, HALF_DAY, FULL_DAY].map(code => ({ code, entry: null }))
       : entries.flatMap(entry => [HALF_DAY, FULL_DAY, JEWELS].filter(code => groupMatchesTour(entry, code)).map(code => ({ code, entry })));
     for (const option of options) {
-      option.key = JSON.stringify([date, option.entry?.key ?? "split", option.code]);
+      const { code, entry } = option;
+      option.key = JSON.stringify([date, entry?.key ?? "split", code]);
+      option.quote = quoteTour({ code, date, guests: lead.guests, parties: entry?.parties, tourTotals,
+        agreedCost: costs.get(costKey(date, entry, code)) });
     }
     const chosen = options.find(option => option.key === selection) ?? options[0];
     selection = chosen?.key ?? "";
     const focus = document.activeElement?.dataset.quotePlan;
-    const rows = options.map(({ code, entry, key }) => {
+    const rows = options.map(({ code, entry, key, quote }) => {
       const product = QUOTE_PRODUCTS[code];
-      const agreedCost = costs.get(costKey(date, entry, code));
-      const quote = quoteTour({ code, date, guests: lead.guests, parties: entry?.parties, tourTotals, agreedCost });
       const button = el("button", "departure-quote__plan-row");
       button.type = "button";
       button.dataset.quotePlan = key;
@@ -316,13 +318,34 @@ export function mountDepartureQuotePreview(panel, readLead) {
       const detail = el("article", "departure-quote__group");
       const key = costKey(date, null, chosen.code);
       const title = nextDayStandalone ? `New departure · ${tourDate.format(new Date(date))}` : "Separate departure";
+      const basis = el("p", "departure-quote__quote-note");
+      basis.dataset.field = "split-basis";
+      basis.setAttribute("aria-live", "polite");
       detail.append(el("h4", "", `${title} · ${QUOTE_PRODUCTS[chosen.code].name}`),
         el("p", "departure-quote__quote-note", `${lead.guests} guests on their own guide and vehicle plan. Quote uses this departure’s costs and revenue.`),
+        basis,
         amountField("All-in cost for this separate departure (USD)", costs.get(key), value => {
           costs.set(key, value);
           renderQuotes();
         }));
       field("split-detail").replaceChildren(detail);
+    }
+    if (showStandalone) {
+      const { code, quote } = chosen;
+      const agreedCost = costs.get(costKey(date, null, code));
+      const floor = QUOTE_PRODUCTS[code].floor;
+      const basis = field("split-basis");
+      const lines = [];
+      if (floor) lines.push(`Guest price floor · ${usd(floor)} per guest`);
+      if (quote.basis) {
+        const { grossCents, marginMinimum } = quote.basis;
+        lines.push(`${agreedCost ? "Entered cost" : "Assumed cost"} · ${usd(grossCents)} for ${lead.guests} guests before reserve`);
+        lines.push(`30% margin with 5% estimated fees requires ${usd(marginMinimum)} per guest. ${quote.minimum === floor && floor > marginMinimum
+          ? `The ${usd(floor)} guest price floor applies.`
+          : quote.minimum > marginMinimum ? `Rounded up to ${usd(quote.minimum)} in $5 increments.` : ""}`.trim());
+      }
+      basis.hidden = !lines.length;
+      basis.replaceChildren(...lines.flatMap((line, index) => index ? [el("br"), line] : [line]));
     }
   }
 
