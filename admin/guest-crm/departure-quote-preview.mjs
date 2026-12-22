@@ -27,6 +27,22 @@ async function requestCapacity(scope, change) {
   return data;
 }
 
+async function readStripeDeposit(inquiryId) {
+  const response = await fetch(`/api/crm/deposits?${new URLSearchParams({ inquiry_id: inquiryId })}`,
+    { cache: "no-store", signal: AbortSignal.timeout(12000) });
+  const data = await response.json();
+  if (!response.ok || data.ok !== true || !Array.isArray(data.deposits) || data.more) return 0;
+  const unique = new Map();
+  for (const deposit of data.deposits) {
+    const state = String(deposit.status || "").toLowerCase();
+    if (!deposit.payment_intent_id || String(deposit.currency || "").toLowerCase() !== "usd"
+        || !["succeeded", "paid", "deposit_paid", "applied", "partially_refunded"].includes(state)) continue;
+    const cash = Math.round((Number(deposit.amount) - Number(deposit.refunded_amount || 0)) * 100);
+    if (Number.isSafeInteger(cash) && cash > 0) unique.set(deposit.payment_intent_id, cash);
+  }
+  return [...unique.values()].reduce((sum, amount) => sum + amount, 0);
+}
+
 export function groupQuoteParties(lead) {
   const groups = new Map();
   for (const party of lead.parties) {
@@ -125,7 +141,7 @@ function capacityLabel(lead, entry) {
 export function mountDepartureQuotePreview(panel, readLead) {
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./departure-quote-preview.css", import.meta.url).href;
+  css.href = new URL("./departure-quote-preview.css?v=20261221-ranges", import.meta.url).href;
   document.head.append(css);
   panel.classList.add("departure-quote");
   panel.innerHTML = `
@@ -157,6 +173,8 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const tourTotals = new Map();
   const paidTotals = new Map();
   const costs = new Map();
+  const depositLookups = new Map();
+  let depositDetails = [];
   let groupEntries = [];
   let leadKey, previousKey, disclosureKey;
   let currentLead;
@@ -236,7 +254,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     const description = `${party.guests} ${party.guests === 1 ? "guest" : "guests"} · ${QUOTE_PRODUCTS[party.productCode].name}`;
     function updateDetails() {
       const total = tourTotals.get(party.id) || party.revenueCents;
-      const payment = paidTotals.get(party.id) || party.paidCents;
+      const payment = paidTotals.get(party.id) || party.paidCents || depositLookups.get(party.inquiryId)?.amount;
       let price = total ? `${usd(Math.round(total / party.guests))}/guest · ${usd(total)} tour total` : "Tour price unavailable";
       if (!total && party.quotes.length) {
         price = party.quotes.map(q => `${QUOTE_PRODUCTS[q.code].name} ${usd(q.cents)} ${q.basis === "total" || q.basis === "flat" ? "total" : "/guest"} quoted`).join(" · ");
@@ -245,6 +263,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
         : party.stage === "deposit_paid" ? " · Deposit amount unavailable"
           : party.payment === "paid" && !total ? " · Tour payment amount unavailable" : "";
       detail.textContent = `${description} · ${price}${paid}`;
+    }
+    if (party.stage === "deposit_paid" && !party.paidCents) {
+      depositDetails.push({ id: party.inquiryId, update: updateDetails });
     }
     updateDetails();
     row.append(heading, detail);
@@ -347,6 +368,21 @@ export function mountDepartureQuotePreview(panel, readLead) {
     for (const entry of groupEntries) void entry.refresh();
   }
 
+  function refreshDeposits() {
+    if (document.hidden || !disclosure.open || !panel.getClientRects().length) return;
+    for (const { id } of depositDetails) {
+      if (!id || depositLookups.has(id)) continue;
+      const entry = {};
+      depositLookups.set(id, entry);
+      void readStripeDeposit(id).then(amount => {
+        entry.amount = amount;
+        for (const detail of depositDetails) if (detail.id === id) detail.update();
+      }).catch(() => {
+        if (depositLookups.get(id) === entry) entry.amount = 0;
+      });
+    }
+  }
+
   function refresh() {
     const lead = readLead();
     const date = new Date(lead.date);
@@ -375,6 +411,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     field("test").hidden = !valid;
     field("activity").hidden = !valid || !lead.parties.length;
     groupEntries = [];
+    depositDetails = [];
     if (!valid) {
       context.textContent = "Choose a tour date and enter the number of guests.";
       return;
@@ -397,6 +434,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     renderQuotes();
     renderTest();
     refreshCapacities();
+    refreshDeposits();
   }
 
   for (const id of ["dateInput", "guestCountInput", "recordStatusInput"]) {
@@ -404,7 +442,10 @@ export function mountDepartureQuotePreview(panel, readLead) {
   }
   document.addEventListener("mbw:quote-preview-refresh", refresh);
   field("test").addEventListener("input", renderTest);
-  disclosure.addEventListener("toggle", refreshCapacities);
+  disclosure.addEventListener("toggle", () => {
+    refreshCapacities();
+    refreshDeposits();
+  });
   window.addEventListener("focus", refreshCapacities);
   setInterval(refreshCapacities, 15000);
   refresh();
