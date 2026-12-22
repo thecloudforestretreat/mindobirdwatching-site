@@ -1,7 +1,4 @@
-import { mountDepartureQuotePreview, QUOTE_PRODUCTS } from "./departure-quote-preview.mjs?v=20261222-plans";
-
-const NEARBY_DAYS = 7;
-const DAY_MS = 86400000;
+import { mountDepartureQuotePreview, nextQuoteDate, QUOTE_PRODUCTS } from "./departure-quote-preview.mjs?v=20261222-next-day";
 
 const moneyCents = value => {
   const amount = String(value ?? "").trim().replace(/[$,]/g, "");
@@ -34,6 +31,7 @@ function recordedQuotes(record) {
 export function readQuoteParties({ records, leadId, date, toDate, productCode, isArchived, normalizeStatus,
   tourItems, primaryItem }) {
   const matching = new Map();
+  const nextDay = nextQuoteDate(date);
   let hasSameDateActivity = false;
   for (const record of records) {
     const status = normalizeStatus(record.status);
@@ -49,8 +47,8 @@ export function readQuoteParties({ records, leadId, date, toDate, productCode, i
     const quoteStatus = normalizeStatus(record.quote_status);
     for (const [index, item] of items.entries()) {
       const itemDate = toDate(item.date);
-      const distance = Math.abs(Date.parse(itemDate) - Date.parse(date));
-      if (!(distance <= NEARBY_DAYS * DAY_MS) || ["cancelled", "did_not_book", "completed", "duplicate"].includes(normalizeStatus(item.status))) continue;
+      if (!itemDate || (itemDate !== date && itemDate !== nextDay)
+          || ["cancelled", "did_not_book", "completed", "duplicate"].includes(normalizeStatus(item.status))) continue;
       hasSameDateActivity ||= itemDate === date;
       const code = productCode(item.product_selected);
       if (!Object.hasOwn(QUOTE_PRODUCTS, code)) continue;

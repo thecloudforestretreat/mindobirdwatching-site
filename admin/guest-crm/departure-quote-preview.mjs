@@ -16,6 +16,14 @@ const activeParty = party => party.stage === "booked" || party.stage === "deposi
 const digitCents = input => input.value !== "" && input.validity.valid && Number.isFinite(input.valueAsNumber)
   ? Math.round(input.valueAsNumber * 100) : null;
 
+export function nextQuoteDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+  const day = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(day.valueOf()) || day.toISOString().slice(0, 10) !== date) return "";
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
 async function requestCapacity(scope, change) {
   const response = await fetch(change ? capacityUrl : `${capacityUrl}?${new URLSearchParams(scope)}`,
     change ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...scope, ...change }),
@@ -186,12 +194,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
         <div class="departure-quote__modes" data-field="modes" role="group" aria-label="Compare booking plans">
           <button type="button" data-mode="share">Share a departure</button>
           <button type="button" data-mode="split">Run separately</button>
-          <button type="button" data-mode="alternate">Alternate dates</button>
+          <button type="button" data-mode="alternate">Next day</button>
         </div>
-        <label class="departure-quote__input departure-quote__alternate" data-field="alternate-label" hidden>
-          Nearby date with a booked or deposit-held party
-          <select data-field="alternate-date"></select>
-        </label>
+        <p class="departure-quote__context" data-field="alternate-date" hidden></p>
         <div class="departure-quote__plan-layout" data-field="plan">
           <div class="departure-quote__summary" data-field="summary" aria-label="Quote options"></div>
           <section class="departure-quote__activity" data-field="activity" aria-label="Selected booking plan">
@@ -248,9 +253,10 @@ export function mountDepartureQuotePreview(panel, readLead) {
   function renderQuotes() {
     const lead = currentLead;
     if (!lead?.date || field("plan").hidden) return;
-    const date = mode === "alternate" ? field("alternate-date").value : lead.date;
+    const date = mode === "alternate" ? nextQuoteDate(lead.date) : lead.date;
     const entries = groupEntries.filter(entry => entry.scope.date === date);
-    const options = mode === "split"
+    const nextDayStandalone = mode === "alternate" && Boolean(date) && !entries.length && lead.guests >= 2;
+    const options = mode === "split" || nextDayStandalone
       ? [JEWELS, HALF_DAY, FULL_DAY].map(code => ({ code, entry: null }))
       : entries.flatMap(entry => [HALF_DAY, FULL_DAY, JEWELS].filter(code => groupMatchesTour(entry, code)).map(code => ({ code, entry })));
     for (const option of options) {
@@ -269,7 +275,8 @@ export function mountDepartureQuotePreview(panel, readLead) {
       button.setAttribute("aria-pressed", String(key === selection));
       const identity = el("span", "departure-quote__plan-name");
       identity.append(el("strong", "", `${product.name} · ${product.length}`),
-        el("span", "", entry ? entry.parties.map(party => party.name).join(" + ") : "Own guide and vehicle plan"));
+        el("span", "", entry ? entry.parties.map(party => party.name).join(" + ")
+          : nextDayStandalone ? "New departure · two-guest minimum met" : "Own guide and vehicle plan"));
       const range = quote.state === "priced"
         ? quote.minimum === quote.maximum ? usd(quote.minimum) : `${usd(quote.minimum)}–${usd(quote.maximum)}`
         : quote.state === "above" ? "Above price cap" : "Price to check";
@@ -289,23 +296,27 @@ export function mountDepartureQuotePreview(panel, readLead) {
       });
       return button;
     });
+    if (nextDayStandalone) rows.unshift(el("p", "departure-quote__quote-note",
+      "No compatible departure to join. Compare a new tour for this party."));
     if (!rows.length) rows.push(el("p", "departure-quote__quote-note", mode === "alternate"
-      ? "No booked or deposit-held compatible departures found within seven days."
-      : "No same-date departure to share. Compare a separate departure or nearby date."));
+      ? "No compatible departure to join. A new departure for one guest needs manual review."
+      : "No same-day departure to share. Compare a separate departure or check the next day."));
     field("summary").replaceChildren(...rows);
     if (focus) rows.find(row => row.dataset.quotePlan === selection)?.focus({ preventScroll: true });
 
     for (const entry of groupEntries) entry.element.hidden = entry !== chosen?.entry;
     field("activity").hidden = !chosen;
-    field("split-detail").hidden = mode !== "split";
+    const showStandalone = chosen && !chosen.entry;
+    field("split-detail").hidden = !showStandalone;
     for (const entry of groupEntries) {
       if (entry === chosen?.entry) entry.showTour(chosen.code);
     }
-    if (mode === "split" && chosen && renderedSplit !== chosen.key) {
+    if (showStandalone && renderedSplit !== chosen.key) {
       renderedSplit = chosen.key;
       const detail = el("article", "departure-quote__group");
       const key = costKey(date, null, chosen.code);
-      detail.append(el("h4", "", `Separate departure · ${QUOTE_PRODUCTS[chosen.code].name}`),
+      const title = nextDayStandalone ? `New departure · ${tourDate.format(new Date(date))}` : "Separate departure";
+      detail.append(el("h4", "", `${title} · ${QUOTE_PRODUCTS[chosen.code].name}`),
         el("p", "departure-quote__quote-note", `${lead.guests} guests on their own guide and vehicle plan. Quote uses this departure’s costs and revenue.`),
         amountField("All-in cost for this separate departure (USD)", costs.get(key), value => {
           costs.set(key, value);
@@ -527,7 +538,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     currentLead = lead;
     const context = field("context");
     field("plan").hidden = field("modes").hidden = !valid;
-    field("alternate-label").hidden = true;
+    field("alternate-date").hidden = true;
     field("test").hidden = !valid;
     groupEntries = [];
     depositDetails = [];
@@ -537,18 +548,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
     }
     const ratePeriod = lead.date < CUTOVER ? "Pre–Jan 1 rates" : "Jan 1 candidate rates";
     context.textContent = `${tourDate.format(date)} · ${lead.guests} new ${lead.guests === 1 ? "guest" : "guests"} · ${ratePeriod} · USD per guest · 30% target margin · 5% estimated fees · $5 reserve separate`;
-    const dateParts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Guayaquil", year: "numeric", month: "2-digit", day: "2-digit" })
-      .formatToParts(new Date());
-    const today = ["year", "month", "day"].map(type => dateParts.find(part => part.type === type).value).join("-");
-    const nearby = [...new Set(lead.parties.filter(party => activeParty(party) && party.date !== lead.date
-      && party.date >= today).map(party => party.date))]
-      .sort((a, b) => Math.abs(Date.parse(a) - date) - Math.abs(Date.parse(b) - date) || a.localeCompare(b));
-    const alternate = field("alternate-date");
-    const priorDate = changedLead ? "" : alternate.value;
-    alternate.replaceChildren(...nearby.map(day => new Option(tourDate.format(new Date(day)), day)));
-    if (nearby.includes(priorDate)) alternate.value = priorDate;
-    alternate.disabled = !nearby.length;
-    groupEntries = [lead.date, ...nearby].flatMap(day => departurePlans(lead, day));
+    const nextDay = nextQuoteDate(lead.date);
+    field("alternate-date").textContent = nextDay ? `Next day · ${tourDate.format(new Date(nextDay))}` : "";
+    groupEntries = [lead.date, nextDay].filter(Boolean).flatMap(day => departurePlans(lead, day));
     if (changedLead) mode = groupEntries.some(entry => entry.scope.date === lead.date) ? "share" : "split";
     const existing = groupEntries.map(entry => {
       entry.testCapacity = testCapacities.get(JSON.stringify(entry.scope)) ?? null;
@@ -568,7 +570,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     for (const button of field("modes").querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
     }
-    field("alternate-label").hidden = mode !== "alternate" || field("alternate-date").disabled;
+    field("alternate-date").hidden = mode !== "alternate";
     renderQuotes();
     refreshCapacities();
     refreshDeposits();
@@ -578,10 +580,6 @@ export function mountDepartureQuotePreview(panel, readLead) {
     const button = event.target.closest("button[data-mode]");
     if (!button || button.dataset.mode === mode) return;
     mode = button.dataset.mode;
-    selection = "";
-    renderMode();
-  });
-  field("alternate-date").addEventListener("change", () => {
     selection = "";
     renderMode();
   });
