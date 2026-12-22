@@ -1,0 +1,208 @@
+/* These pages opt in to natural image sizing. Older page styles give their
+   hero, gallery, and card photos fixed heights. */
+body[data-landing-media-layout][data-page-type] .landingPhotoFrame {
+  align-self: start;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+}
+
+body[data-landing-media-layout][data-page-type] .landingPhotoFrame > img,
+body[data-landing-media-layout="plan"][data-page-type] .landingPlanPath > img,
+body[data-landing-media-layout="mindo-guide"][data-page-type] .landingGuideCards .tourMedia img,
+body[data-landing-media-layout="mindo-guide"][data-page-type] .landingGuideRelated .relatedMedia {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  object-fit: contain !important;
+}
+
+body[data-landing-media-layout="reserves"][data-page-type][data-css-cluster] .reserveHero .landingPhotoFrame > img:first-child {
+  aspect-ratio: auto 3 / 4;
+}
+
+body[data-landing-media-layout="plan"][data-page-type] .landingPlanPath > img {
+  aspect-ratio: auto 8 / 3;
+}
+
+body[data-landing-media-layout="sightings"][data-page-type] .recentHero .landingPhotoFrame > img {
+  aspect-ratio: auto 3 / 4;
+}
+
+body[data-landing-media-layout="mindo-guide"][data-page-type] .landingGuideCards .tourMedia {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+}
+
+body[data-landing-media-layout="home"][data-page-type] .homePhotoVideoPair .videoFrame {
+  height: auto;
+  aspect-ratio: 9 / 16;
+}
+
+@media (min-width: 901px) {
+  /* Equal column heights depend on the 8:5 photos, 9:16 Short, and the
+     extra caption, card border, and gap in the two-photo column. */
+  body[data-landing-media-layout="home"][data-page-type] .homePhotoVideoPair {
+    --media-gap: 14px;
+    --media-caption-height: 56px;
+    --available-media-width: calc(100% - var(--media-gap) - 4px);
+    --video-height-per-pixel: calc(16 / 9);
+    --photo-pair-height-per-pixel: calc(2 * 5 / 8);
+    --photo-column-width: calc(
+      (var(--video-height-per-pixel) * var(--available-media-width) - var(--media-caption-height) - var(--media-gap) - 2px)
+      / (var(--video-height-per-pixel) + var(--photo-pair-height-per-pixel)) + 2px
+    );
+    grid-template-columns: minmax(0, var(--photo-column-width)) minmax(0, 1fr);
+    gap: var(--media-gap);
+  }
+
+  body[data-landing-media-layout="home"][data-page-type] .homePhotoVideoPair .mediaCol {
+    gap: var(--media-gap);
+  }
+
+  body[data-landing-media-layout="home"][data-page-type] .homePhotoVideoPair .mediaBar {
+    box-sizing: border-box;
+    min-height: var(--media-caption-height);
+    gap: 6px;
+  }
+}
+
+body[data-landing-media-layout="about"][data-page-type] .landingAboutVisual {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+body[data-landing-media-layout="about"][data-page-type] .landingAboutVisual .sideImage img {
+  transform: none;
+}
+
+body[data-landing-media-layout="about"][data-page-type] .landingAboutVisual .sideImage::after {
+  content: none;
+}
+
+body[data-landing-media-layout="about"][data-page-type] .landingAboutVisual .sideImageCaption {
+  position: static;
+  padding: 12px 14px;
+  color: var(--ink);
+  text-shadow: none;
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .guideHeroSplit {
+  grid-template-areas: "copy" "photo" "stats";
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .guideHeroCopy {
+  grid-area: copy;
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .guideHeroPhoto {
+  grid-area: photo;
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .guideHeroSplit > .guideStats {
+  grid-area: stats;
+  align-self: start;
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1001px) {
+  body[data-landing-media-layout="our-guide"][data-page-type] .guideHeroSplit {
+    grid-template-areas: "copy photo" "copy stats";
+    grid-template-rows: auto 1fr;
+  }
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .guideStoryCarousel {
+  min-height: 0;
+  align-self: start;
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .guideStoryCarousel .landingGuideCarousel {
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 4;
+}
+
+body[data-landing-media-layout="our-guide"][data-page-type] .landingGuideCarousel .mbwVSlide img {
+  min-height: 0;
+  object-fit: contain;
+}
+
+body[data-landing-media-layout="ecuador-plan"][data-page-type][data-css-cluster] .landingPlanCard {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+body[data-landing-media-layout="ecuador-plan"][data-page-type][data-css-cluster] .landingEcuadorCarousel {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+body[data-landing-media-layout="ecuador-plan"][data-page-type][data-css-cluster] .landingEcuadorCarousel .carouselSlide {
+  position: static;
+  height: auto;
+}
+
+body[data-landing-media-layout="ecuador-plan"][data-page-type][data-css-cluster] .landingEcuadorCarousel .carouselSlide > img {
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+}
+
+body[data-landing-media-layout="ecuador-plan"][data-page-type][data-css-cluster] .landingEcuadorCarousel .carouselOverlay {
+  position: static;
+  padding: 14px 18px;
+  color: var(--ink);
+  background: #f5f8ef;
+}
+
+body[data-landing-media-layout="ecuador-plan"][data-page-type][data-css-cluster] .landingEcuadorCarousel .carouselControls {
+  top: 12px;
+  transform: none;
+}
+
+body[data-landing-media-layout="adventure"][data-page-type][data-css-cluster][data-activity-variant] .heroMedia:has(.landingAdventuresCarousel) {
+  align-self: start;
+}
+
+body[data-landing-media-layout="adventure"][data-page-type][data-css-cluster][data-activity-variant] .landingAdventuresCarousel {
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 4;
+}
+
+body[data-landing-media-layout="adventure"][data-page-type][data-css-cluster][data-activity-variant] .landingAdventuresCarousel img {
+  min-height: 0;
+  object-fit: contain;
+}
+
+body[data-landing-media-layout="reviews"][data-page-type] .vCarousel:has(.landingReviewsCarousel) {
+  min-height: 0 !important;
+  align-self: start;
+}
+
+body[data-landing-media-layout="reviews"][data-page-type] .vStage.landingReviewsCarousel {
+  min-height: 0 !important;
+  flex: 0 0 auto !important;
+  aspect-ratio: 3 / 4 !important;
+}
+
+body[data-landing-media-layout="reviews"][data-page-type] .landingReviewsCarousel img {
+  object-fit: contain !important;
+  transform: none;
+}
+
+@media (min-width: 901px) {
+  body[data-landing-media-layout="transport"][data-page-type] .transportMediaGrid {
+    grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 5fr));
+  }
+}
