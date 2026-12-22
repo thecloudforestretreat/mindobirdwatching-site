@@ -473,6 +473,16 @@
       device_type: context.device_type
     };
     var data = payload || {};
+    if (name === "internal_link_click" && data.cta_location === "tour_formats") {
+      var expectedLabel = {
+        "/tours/": "Choose your target birds",
+        "/es/tours/": "Elige las aves que buscas"
+      }[context.page_path];
+      if (expectedLabel && data.event_label === expectedLabel) {
+        safe.event_label = expectedLabel;
+        safe.cta_location = "tour_formats";
+      }
+    }
     if (name === "review_link_click") {
       if (!reviewProviders.test(data.review_provider || "") || !reviewLinkTypes.test(data.review_link_type || "")) return;
       safe.review_provider = data.review_provider;
