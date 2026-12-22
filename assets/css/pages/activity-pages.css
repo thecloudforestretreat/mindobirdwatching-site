@@ -2358,3 +2358,90 @@ body[data-css-cluster][data-page-content-group][data-activity-variant] .heroMedi
   height: auto;
   align-self: start;
 }
+
+/* Match the visible photo and video heights. The photo column follows the
+   active slide's aspect ratio, while each frame retains its source shape. */
+@media (min-width: 981px) {
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .mediaGrid.activityMediaPair {
+    --activity-pair-gap: 14px;
+    --activity-card-padding: 12px;
+    --activity-media-inset: calc(2 * (var(--activity-card-padding) + 2px));
+    --activity-video-ratio: calc(9 / 16);
+    --activity-photo-ratio: calc(9 / 16);
+    --activity-video-share: calc(var(--activity-video-ratio) / (var(--activity-video-ratio) + var(--activity-photo-ratio)));
+    --activity-pair-content-width: calc(100% - var(--activity-pair-gap) - 2 * var(--activity-media-inset));
+    grid-template-columns:
+      minmax(0, calc(var(--activity-pair-content-width) * var(--activity-video-share) + var(--activity-media-inset)))
+      minmax(0, 1fr);
+    gap: var(--activity-pair-gap);
+    align-items: stretch;
+  }
+
+  body[data-page-type="activity_tour"][data-activity-variant="waterfall_tour"] .mediaGrid.activityMediaPair,
+  body[data-page-type="activity_tour"][data-activity-variant="ziplining"] .mediaGrid.activityMediaPair {
+    --activity-photo-ratio: calc(24 / 43);
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .mediaGrid.activityMediaPair:has(.carouselSlide.active[data-photo-ratio="4:5"]) {
+    --activity-photo-ratio: calc(4 / 5);
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .mediaGrid.activityMediaPair:has(.carouselSlide.active[data-photo-ratio="3:4"]) {
+    --activity-photo-ratio: calc(3 / 4);
+  }
+
+  body[data-css-cluster][data-page-content-group][data-activity-variant] .mediaGrid.activityMediaPair > .mediaCard {
+    align-self: stretch;
+    padding: 0;
+    border-width: 1px;
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .activityMediaPair > .mediaCard > .mediaInner {
+    padding: var(--activity-card-padding);
+    gap: 0;
+    height: auto;
+    flex: 1;
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .activityMediaPair .mediaInner > :is(.videoFrame, .videoCarouselViewport) {
+    aspect-ratio: 9 / 16;
+    height: auto;
+    min-height: 0;
+    border: 1px solid var(--line);
+    flex: 0 0 auto;
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .activityMediaPair .mediaFooter {
+    flex: 1;
+    margin: 12px 0 0;
+  }
+
+  /* Both carousels get the same navigation row above their media. */
+  .activityMediaPair:has(.videoCarouselControls) {
+    --activity-media-controls-height: 58px;
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .activityMediaPair .videoCarouselControls {
+    padding: 7px 8px;
+    height: var(--activity-media-controls-height);
+    flex: 0 0 var(--activity-media-controls-height);
+  }
+
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .activityMediaPair:has(.videoCarouselControls) .activityPhotoCarousel > .carouselOverlay {
+    height: var(--activity-media-controls-height);
+  }
+
+  /* A single video needs no carousel controls, so overlay the photo controls. */
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .activityMediaPair:not(:has(.videoCarouselControls)) .activityPhotoCarousel > .carouselOverlay {
+    position: absolute;
+    inset: 8px 6px auto;
+    padding: 0;
+    z-index: 2;
+  }
+}
+
+@media (max-width: 980px) {
+  body[data-page-type="activity_tour"][data-page-content-group="activities"] .mediaGrid.activityMediaPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
