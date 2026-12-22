@@ -1752,15 +1752,8 @@ body[data-page-type="activity_tour"][data-activity-variant="ziplining"] .ziplini
 
 /* =========================================================
    Trail Running in Mindo
-   Corrected activity-page consistency lock
-
-   Important:
-   The trail-running carousel mechanics are owned by travel-guides.css.
-   Do not override carouselViewport height/positioning or carouselSlide
-   display/positioning here. That previously collapsed the hero images.
-
-   This file only aligns the hero/card rhythm and ensures images remain
-   fully visible without cropping.
+   The shared activity photo carousel rules at the end of this sheet
+   size the frame from its active image. These rules align the hero cards.
    ========================================================= */
 
 body[data-page-content-group="active_adventures"][data-page-type="activity_detail_page"][data-activity-variant="trail_running"] .activeHero {
@@ -2303,17 +2296,65 @@ body[data-page-type="activity_tour"][data-activity-variant="waterfall_tour"] .me
   }
 }
 
-/* Coffee tour: fill the fixed portrait carousel frame. The 4:5 guest photos
-   use a centered crop instead of dark letterboxing inside the 9:16 viewport. */
-body[data-page-content-group="activities"][data-page-type="activity_tour"][data-activity-variant="coffee_tour"] .carouselSlide {
-  margin: 0;
+/* The active photo determines the frame height. Keep navigation above it
+   so switching between portrait sizes leaves the controls in place. */
+body[data-css-cluster][data-page-content-group][data-activity-variant] .carouselViewport.activityPhotoCarousel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  aspect-ratio: auto;
+  min-height: 0;
+  height: auto;
+  flex: 0 0 auto;
+  background: #f5f8ef;
 }
 
-body[data-page-content-group="activities"][data-page-type="activity_tour"][data-activity-variant="coffee_tour"] .carouselSlide img {
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none;
-  object-fit: cover !important;
-  object-position: center !important;
+body[data-css-cluster][data-page-content-group][data-activity-variant] .activityPhotoCarousel > .carouselSlide {
+  display: none;
+  position: static;
+  grid-row: 2;
+  margin: 0;
   background: transparent;
+}
+
+body[data-css-cluster][data-page-content-group][data-activity-variant] .activityPhotoCarousel > .carouselSlide.active {
+  display: block;
+}
+
+body[data-css-cluster][data-page-content-group][data-activity-variant] .carouselViewport.activityPhotoCarousel > .carouselSlide > img {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  object-fit: contain !important;
+  border-radius: 0;
+  transform: none;
+}
+
+body[data-css-cluster][data-page-content-group][data-activity-variant] .activityPhotoCarousel > .carouselOverlay {
+  position: static;
+  display: flex;
+  grid-row: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 8px;
+}
+
+body[data-css-cluster][data-page-content-group][data-activity-variant] .activityPhotoCarousel .carouselDots {
+  min-width: 0;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+}
+
+body[data-css-cluster][data-page-content-group][data-activity-variant] .activityPhotoCarousel .carouselBtn {
+  flex: 0 0 auto;
+}
+
+body[data-css-cluster][data-page-content-group][data-activity-variant] .mediaGrid:has(.activityPhotoCarousel) > .mediaCard,
+body[data-css-cluster][data-page-content-group][data-activity-variant] .heroMedia:has(> .activityPhotoCarousel) {
+  height: auto;
+  align-self: start;
 }
