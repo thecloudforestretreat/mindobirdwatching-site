@@ -1,0 +1,116 @@
+/* Tour carousels opt in from their page markup. Let the photos size the
+   track so the fixed-height rules in older page styles cannot crop them. */
+body[data-page-type][data-page-content-group] .birdCompareFeature.tourPhotoComparison > .activityMedia,
+body[data-page-type="tour_category"][data-tour-category] :is(.halfDayHeroCarousel, .frame916:has(> .tourPhotoCarousel)) {
+  align-self: center;
+  height: auto;
+  min-height: 0 !important;
+  aspect-ratio: auto;
+}
+
+body[data-page-type="tour_category"][data-tour-category] .halfDayHeroCarousel {
+  align-self: start;
+}
+
+body[data-page-type][data-page-content-group] .mbwCarousel.tourPhotoCarousel,
+body[data-page-type][data-page-content-group] .mbwCarousel.tourPhotoCarousel :is(
+  .mbwCarouselViewport,
+  .mbwCarouselTrack,
+  .mbwSlide,
+  .mbwSlide img
+) {
+  height: auto;
+  min-height: 0 !important;
+  aspect-ratio: auto;
+}
+
+body[data-page-type][data-page-content-group] .mbwCarousel.tourPhotoCarousel .mbwSlide img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+}
+
+/* Column widths follow the 3:4 photos and 9:16 videos so both are the same
+   height on desktop. Mobile keeps the existing single-column order. */
+@media (min-width: 901px) {
+  body[data-page-type="tour_category"][data-tour-category] .videoGrid.tourPhotoMediaPair {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
+    align-items: stretch;
+  }
+}
+
+/* The bear carousel contains landscape and portrait photos. Place the
+   controls above the active image and let the card follow that image. */
+body[data-tour-variant="spectacled_bear_tour"][data-page-type="tour_detail"] .bearTourHero:has(> .tourBearPhotoCarousel) {
+  grid-template-areas: "intro" "photos" "answer";
+}
+
+body[data-tour-variant="spectacled_bear_tour"][data-page-type="tour_detail"] .bearTourHero:has(> .tourBearPhotoCarousel) > .heroCopy {
+  grid-area: intro;
+  height: auto;
+  min-height: 0;
+  align-self: start;
+}
+
+body[data-tour-variant="spectacled_bear_tour"] .bearTourHero > .bearHeroAnswer {
+  grid-area: answer;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+body[data-tour-variant="spectacled_bear_tour"][data-page-type="tour_detail"][data-css-cluster="tour_collection"] .bearTourHero > .tourBearPhotoCarousel {
+  grid-area: photos;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: auto;
+  min-height: 0;
+}
+
+body[data-tour-variant="spectacled_bear_tour"][data-css-cluster="tour_collection"] .bearHeroCarousel.tourBearPhotoCarousel .carouselViewport {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
+  background: #f5f8ef;
+}
+
+body[data-tour-variant="spectacled_bear_tour"][data-css-cluster="tour_collection"] .bearHeroCarousel.tourBearPhotoCarousel .carouselSlide {
+  position: static;
+  grid-row: 2;
+  min-height: 0;
+}
+
+body[data-tour-variant="spectacled_bear_tour"][data-css-cluster="tour_collection"] .bearHeroCarousel.tourBearPhotoCarousel .carouselSlide img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+}
+
+body[data-tour-variant="spectacled_bear_tour"][data-css-cluster="tour_collection"] .bearHeroCarousel.tourBearPhotoCarousel .carouselOverlay {
+  position: static;
+  grid-row: 1;
+  padding: 7px 10px;
+}
+
+@media (min-width: 901px) {
+  body[data-tour-variant="spectacled_bear_tour"][data-page-type="tour_detail"] .bearTourHero:has(> .tourBearPhotoCarousel) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 54%);
+    grid-template-areas: "intro photos" "answer answer";
+  }
+
+  body[data-tour-variant="spectacled_bear_tour"][data-page-type="tour_detail"] .bearTourHero:has(> .tourBearPhotoCarousel) > .heroCopy {
+    align-self: stretch;
+  }
+
+  body[data-tour-variant="spectacled_bear_tour"][data-page-type="tour_detail"] .bearTourHero:has(.tourBearPhotoCarousel .carouselSlide.active[data-photo-orientation="portrait"]) {
+    grid-template-columns: minmax(0, 1fr) minmax(245px, 28%);
+    grid-template-areas: "intro photos" "answer photos";
+    grid-template-rows: auto 1fr;
+  }
+}
