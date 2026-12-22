@@ -400,6 +400,7 @@
           <div class="view" id="intakeView">
             <h2 class="panelTitle">Create / Edit Record</h2>
             <p class="crmStatus" id="departurePricingAvailability"><strong>Group departure pricing: Disabled</strong></p>
+            <button type="button" id="openDepartureBookingOperator" hidden>Link saved booking to departure</button>
             <section class="formSection" id="departureQuotePreview" aria-label="Group quote preview" hidden></section>
             <nav class="mobileInquiryNav" aria-label="Inquiry quick links">
               <p id="mobileInquirySummary"></p>
@@ -723,6 +724,20 @@
       document.addEventListener("DOMContentLoaded", init);
       document.addEventListener("DOMContentLoaded", () => {
         if (location.hostname !== "admin.mindobirdwatching.com") return;
+        const departureOperator = document.getElementById("openDepartureBookingOperator");
+        departureOperator.hidden = false;
+        departureOperator.addEventListener("click", () => {
+          const record = getSelected();
+          const inquiryId = String(record?.inquiry_id ?? "").trim();
+          if (els.modeInput.value !== "update" || !/^[A-Za-z0-9_-]{1,100}$/.test(inquiryId)) {
+            showToast("Select a saved CRM booking first.");
+            return;
+          }
+          const endpoint = new URL("https://script.google.com/macros/s/AKfycbzer0aAFl0JczWuNbcurrjjXIYzbyhISWa32_GWikH8WeGgJhEoPBAOJlJEbV16wQWl/exec");
+          endpoint.searchParams.set("operator", "booking");
+          endpoint.searchParams.set("inquiry", inquiryId);
+          window.open(endpoint, "_blank", "noopener,noreferrer");
+        });
         const panel = document.getElementById("departureQuotePreview");
         import("./departure-quote-crm-hook.mjs?v=20261222-quest-floor").then(({attachDepartureQuoteToCrm}) => {
           attachDepartureQuoteToCrm({
