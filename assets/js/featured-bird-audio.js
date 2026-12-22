@@ -1,7 +1,6 @@
 (function () {
   "use strict";
 
-  const galleryProxy = "https://mbw-audio-proxy.mindobirdwatching.workers.dev/?url=";
   const spanish = document.documentElement.lang.toLowerCase().startsWith("es");
   const messages = spanish ? {
     unavailable: "No hay una grabación disponible.",
@@ -18,7 +17,7 @@
 
   function getRecordings() {
     if (!recordings) {
-      recordings = fetch("/assets/data/featured-bird-calls.json")
+      recordings = fetch("/assets/data/featured-bird-calls.json?v=rights-v1")
         .then(response => response.ok ? response.json() : {})
         .catch(() => ({}));
     }
@@ -32,7 +31,7 @@
 
     const local = /^\/assets\/audio\/birds\/xc(\d+)-[a-z0-9-]+\.mp3$/i.exec(url.pathname);
     if (local && (url.origin === location.origin || url.origin === "https://mindobirdwatching.com")) {
-      return { id: local[1], file: url.pathname, link: "https://xeno-canto.org/" + local[1] };
+      return { id: local[1], link: "https://xeno-canto.org/" + local[1] };
     }
     if (url.origin === "https://xeno-canto.org") {
       const recording = /^\/(\d+)(?:\/download)?\/?$/.exec(url.pathname);
@@ -45,7 +44,7 @@
     return null;
   }
 
-  async function render({ url, link, credit }) {
+  async function render({ url, link, credit, bird, surface }) {
     const section = document.querySelector("[data-featured-bird-call]");
     if (!section) return;
     const player = section.querySelector("[data-bird-call-player]");
@@ -64,6 +63,9 @@
 
     sourceLink.href = source.link;
     sourceLink.textContent = source.catalog ? messages.catalog : messages.recording;
+    sourceLink.dataset.analyticsEvent = "bird_audio_request";
+    sourceLink.dataset.analyticsBird = bird || "";
+    sourceLink.dataset.analyticsLocation = surface || "";
     sourceRow.hidden = false;
     if (source.catalog) {
       creditLine.textContent = "Macaulay Library";
@@ -72,23 +74,31 @@
     }
 
     const record = (await getRecordings())[source.id];
+    if (record?.nameEn) sourceLink.dataset.analyticsBird = record.nameEn;
     const creditedRecording = /\b(?:Xeno-canto\s+(?:XC)?|XC)(\d+)\b/i.exec(String(credit || ""));
     creditLine.textContent = record?.credit || (creditedRecording?.[1] === source.id ? credit : "Xeno-canto XC" + source.id);
     creditLine.hidden = false;
 
-    // Keep the Gallery's existing transport for Xeno-canto recordings absent from the hosted library.
-    let file = source.file || record?.file;
-    if (!file && section.hasAttribute("data-gallery-audio")) {
-      file = galleryProxy + encodeURIComponent(source.link + "/download");
-    }
-    if (!file) return;
+    if (!record?.file || record.license !== "https://creativecommons.org/licenses/by-sa/4.0/") return;
+    const licenseLink = document.createElement("a");
+    licenseLink.href = record.license;
+    licenseLink.textContent = "CC BY-SA 4.0";
+    creditLine.append(" · ", licenseLink);
+
+    audio.addEventListener("play", () => {
+      if (window.mbwAnalyticsTrack) window.mbwAnalyticsTrack("bird_audio_request", {
+        bird_name: sourceLink.dataset.analyticsBird,
+        link_url: source.link,
+        cta_location: surface
+      });
+    }, { once: true });
 
     audio.addEventListener("error", () => {
       player.hidden = true;
       status.textContent = messages.error;
       status.hidden = false;
     }, { once: true });
-    audio.src = file;
+    audio.src = record.file;
     player.hidden = false;
   }
 

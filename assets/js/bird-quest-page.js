@@ -104,23 +104,29 @@
   function metaTag(labelText, valueText, tone) {
     return '<span class="birdQuestTag ' + tone + '"><small>' + labelText + '</small><strong>' + valueText + '</strong></span>';
   }
-  function birdCallSource(url) {
-    var source = text(url).trim();
-    var recording = /^(?:https:\/\/mindobirdwatching\.com)?(\/assets\/audio\/birds\/[a-z0-9-]+\.mp3)$/i.exec(source);
-    if (recording) return { recording: recording[1] };
+  function birdCallSource(bird) {
+    var source = text(bird.audio).trim();
+    var recording = /^(?:https:\/\/mindobirdwatching\.com)?(\/assets\/audio\/birds\/xc(\d+)-[a-z0-9-]+\.mp3)$/i.exec(source);
+    if (recording) return {
+      link: 'https://xeno-canto.org/' + recording[2],
+      recording: bird.audioHosted && bird.audioLicense === 'https://creativecommons.org/licenses/by-sa/4.0/' ? recording[1] : ''
+    };
+    var xeno = /^https:\/\/xeno-canto\.org\/(\d+)(?:\/download)?$/i.exec(source);
+    if (xeno) return { link: 'https://xeno-canto.org/' + xeno[1] };
     var catalog = /^https:\/\/media\.ebird\.org\/catalog\?taxonCode=([a-z0-9]+)&mediaType=audio$/i.exec(source);
-    if (catalog) return { catalog: 'https://media.ebird.org/catalog?taxonCode=' + catalog[1] + '&amp;mediaType=audio' };
+    if (catalog) return { catalog: true, link: 'https://media.ebird.org/catalog?taxonCode=' + catalog[1] + '&amp;mediaType=audio' };
     return null;
   }
   function audioMarkup(bird) {
-    var source = birdCallSource(bird.audio);
+    var source = birdCallSource(bird);
     if (!source) return '';
     var heading = local('Listen to the call', 'Escucha el canto');
-    var playback = source.recording
-      ? '<audio controls preload="none" src="' + source.recording + '" data-audio-bird="' + bird.code + '" aria-label="' + heading + '"></audio><a class="birdQuestAudioFallback" href="' + source.recording + '" target="_blank" rel="noopener noreferrer" data-audio-fallback>' + local('Open call', 'Abrir canto') + '</a>'
-      : '<a class="btn secondary" href="' + source.catalog + '" target="_blank" rel="noopener noreferrer" data-bird-call-catalog>' + local('Listen on eBird', 'Escuchar en eBird') + '</a>';
+    var sourceLabel = source.catalog ? local('Listen on eBird', 'Escuchar en eBird') : local('Listen on Xeno-canto', 'Escuchar en Xeno-canto');
+    var playback = (source.recording ? '<audio controls preload="none" src="' + source.recording + '" aria-label="' + heading + '"></audio>' : '') +
+      '<a class="btn secondary" href="' + source.link + '" target="_blank" rel="noopener noreferrer" data-bird-call-source>' + sourceLabel + '</a>';
+    var license = source.recording ? ' · <a href="' + bird.audioLicense + '" target="_blank" rel="license noopener noreferrer">CC BY-SA 4.0</a>' : '';
     return '<div class="birdQuestInfoBlock birdQuestAudioBlock"><strong>' + heading + '</strong>' + local(bird.audioCaptionEn, bird.audioCaptionEs) +
-      '<div class="birdQuestAudioWrap">' + playback + '</div><div class="birdQuestCredit">' + bird.audioCredit + '</div></div>';
+      '<div class="birdQuestAudioWrap">' + playback + '</div><div class="birdQuestCredit">' + bird.audioCredit + license + '</div></div>';
   }
   function stopModalAudio() {
     if (!modal) return;
@@ -206,7 +212,7 @@
     if ($("birdQuestProgressCount")) $("birdQuestProgressCount").textContent = count + "/" + birds.length;
     if ($("birdQuestTotalPoints")) $("birdQuestTotalPoints").textContent = points;
     if ($("birdQuestSpeciesCount")) $("birdQuestSpeciesCount").textContent = birds.length;
-    if ($("birdQuestAudioCount")) $("birdQuestAudioCount").textContent = birds.filter(function (b) { return birdCallSource(b.audio); }).length;
+    if ($("birdQuestAudioCount")) $("birdQuestAudioCount").textContent = birds.filter(birdCallSource).length;
     if ($("birdQuestProgressRing")) $("birdQuestProgressRing").style.setProperty("--progress", ((count / total) * 100) + "%");
     ensureHud();
     var progressPercent = ((count / total) * 100) + "%";
@@ -264,19 +270,27 @@
       audioMarkup(bird) +
       '<div class="birdQuestActions"><button class="btn primary" type="button" data-spot-bird="' + bird.code + '" aria-pressed="' + isSpotted + '">' + (isSpotted ? local('Spotted', 'Visto') : local('Mark as Spotted', 'Marcar como visto')) + '</button>' + (bird.ebird ? '<a class="btn secondary" href="' + bird.ebird + '" target="_blank" rel="noreferrer">eBird</a>' : '') + '</div></section></div>';
     if (!modal.open) modal.showModal();
+    var sourceLink = modal.querySelector("[data-bird-call-source]");
+    if (sourceLink) {
+      sourceLink.dataset.analyticsEvent = "bird_audio_request";
+      sourceLink.dataset.analyticsBird = bird.nameEn || "";
+      sourceLink.dataset.analyticsLocation = "bird_quest";
+    }
     var audio = modal.querySelector("audio");
     if (audio) {
+      audio.addEventListener("play", function () {
+        if (sourceLink && window.mbwAnalyticsTrack) window.mbwAnalyticsTrack("bird_audio_request", {
+          bird_name: bird.nameEn,
+          link_url: sourceLink.href,
+          cta_location: "bird_quest"
+        });
+      }, { once: true });
       audio.addEventListener("playing", function () { track('bird_quest_audio_play', baseParams({ species_code: bird.code, bird_name: local(bird.nameEn, bird.nameEs), audio_hosted: true })); }, { once: true });
       audio.addEventListener("error", function () {
-        var wrap = audio.closest(".birdQuestAudioWrap");
-        if (wrap) wrap.classList.add("has-audio-error");
+        audio.remove();
         track('bird_quest_audio_error', baseParams({ species_code: bird.code, bird_name: local(bird.nameEn, bird.nameEs), audio_url: bird.audio }));
       }, { once: true });
     }
-    var catalogLink = modal.querySelector("[data-bird-call-catalog]");
-    if (catalogLink) catalogLink.addEventListener("click", function () {
-      track('bird_quest_audio_source_click', baseParams({ species_code: bird.code, target_url: catalogLink.href }));
-    });
     track('bird_quest_open_species', baseParams({ bird_name: local(bird.nameEn, bird.nameEs), species_code: bird.code, image_index: imageIndex + 1, image_count: galleryImages.length || 0 }));
   }
   document.addEventListener("click", function (event) {

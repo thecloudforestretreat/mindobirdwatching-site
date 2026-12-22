@@ -137,8 +137,8 @@
 <footer class="footer" id="siteFooter"></footer>
 </div>
 <script defer src="/assets/js/includes.js?v=20261027-journey"></script>
-<script defer src="/assets/js/site.js?v=20261027-journey"></script>
-<script defer src="/assets/js/featured-bird-audio.js?v=2"></script>
+<script defer src="/assets/js/site.js?v=bird-call-requests-v1"></script>
+<script defer src="/assets/js/featured-bird-audio.js?v=3"></script>
 <script>
 (function () {
   var BASE = "https://script.google.com/macros/s/AKfycbxfIDGv6fFR48tjEDKSKQiO2mO2OouQ_soUHwUuyBJHGH41qdBjR641YhXa_Uk4iSpLrA/exec";
@@ -157,7 +157,7 @@
     setText("factDiet", safeText(b.diet) || "-"); setText("factFun", safeText(b.fun_fact) || "-");
     setText("birdStory1", safeText(b.story_1) || ""); setText("birdStory2", safeText(b.story_2) || "");
     if (isHttpUrl(b.hero_image_url)) setImage("birdHeroImg", b.hero_image_url, common + " photo");
-    window.mbwFeaturedBirdAudio.render({ url: b.audio_url, link: b.audio_link, credit: b.audio_credit });
+    window.mbwFeaturedBirdAudio.render({ url: b.audio_url, link: b.audio_link, credit: b.audio_credit, bird: b.common_name_en || b.common_name, surface: "bird_week" });
     var hint = $("bowStatusHint"); if (hint) hint.textContent = "Cargado desde Mindo Bird Watching. Ave actual: " + common + ".";
   }
   function renderRecent(list) {

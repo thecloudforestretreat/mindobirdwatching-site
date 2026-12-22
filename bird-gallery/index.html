@@ -72,7 +72,7 @@
 </a>
 </div>
 <div class="bodAudio" hidden="" id="bodAudioWrap">
-<div data-featured-bird-call data-gallery-audio>
+<div data-featured-bird-call>
 <div data-bird-call-player hidden><audio controls id="bodAudio" preload="none" aria-label="Listen to the Bird of the Day"></audio></div>
 <p data-bird-call-status role="status" hidden></p>
 <p data-bird-call-source hidden><a class="btn secondary" target="_blank" rel="noopener noreferrer"></a></p>
@@ -134,8 +134,8 @@
 </div>
 <!-- ✅ Shared includes + header behavior -->
 <script defer="" src="/assets/js/includes.js?v=20261027-journey"></script>
-<script defer="" src="/assets/js/site.js?v=video-consent-visible-v2"></script>
-<script defer src="/assets/js/featured-bird-audio.js?v=1"></script>
+<script defer="" src="/assets/js/site.js?v=bird-call-requests-v1"></script>
+<script defer src="/assets/js/featured-bird-audio.js?v=3"></script>
 <script>
     (function () {
       "use strict";
@@ -206,7 +206,9 @@
           window.mbwFeaturedBirdAudio.render({
             url: data.audioUrl,
             link: data.audioLink,
-            credit: data.audioCredit
+            credit: data.audioCredit,
+            bird: data.birdName,
+            surface: "bird_gallery"
           });
         }
 

@@ -488,6 +488,15 @@
       safe.review_provider = data.review_provider;
       safe.review_link_type = data.review_link_type;
     }
+    if (name === "bird_audio_request") {
+      var source = /^(?:https:\/\/xeno-canto\.org\/\d{1,10}|https:\/\/media\.ebird\.org\/catalog\?taxonCode=[a-z0-9]{1,20}&mediaType=audio)$/i;
+      if (!source.test(data.link_url || "")) return;
+      safe.link_url = data.link_url;
+      if (/^[\p{L}\p{M} .’'()–-]{1,80}$/u.test(data.bird_name || "")) safe.bird_name = data.bird_name;
+      if (/^(?:bird_gallery|bird_week|bird_quest|bird_comparison|bird_profile)$/.test(data.cta_location || "")) {
+        safe.cta_location = data.cta_location;
+      }
+    }
     if (name === "page_view" && window.MBWAttribution) {
       var attribution = window.MBWAttribution.getAttribution();
       var touch = attribution && attribution.session.last_touch;
@@ -656,6 +665,7 @@
       payload.link_url = absUrl(el.getAttribute("href") || "");
       payload.link_type = classifyLink(el);
     }
+    if (d.analyticsEvent === "bird_audio_request" && d.analyticsLinkUrl) payload.link_url = d.analyticsLinkUrl;
 
     return payload;
   }
@@ -970,7 +980,10 @@
         trackUnattributedLink(e);
       }, true);
       document.addEventListener("auxclick", function (e) {
-        if (e.button === 1) trackReviewLink(e);
+        if (e.button !== 1) return;
+        trackReviewLink(e);
+        var birdLink = e.target && e.target.closest ? e.target.closest('a[data-analytics-event="bird_audio_request"]') : null;
+        if (birdLink) sendEvent("bird_audio_request", payloadFromElement(birdLink));
       }, true);
     }
   }

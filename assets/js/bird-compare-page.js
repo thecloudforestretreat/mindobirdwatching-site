@@ -123,7 +123,7 @@
     var analyticsElement = event.target.closest("[data-analytics-event]");
     if (analyticsElement) {
       var eventName = analyticsElement.getAttribute("data-analytics-event");
-      if (!eventName || eventName === "bird_audio_play" || eventName === "bird_filter_change") return;
+      if (!eventName || eventName === "bird_audio_play" || eventName === "bird_audio_request" || eventName === "bird_filter_change") return;
       track(eventName, {
         label: analyticsElement.getAttribute("data-analytics-label") || analyticsElement.textContent.trim(),
         bird_name: analyticsElement.getAttribute("data-analytics-bird") || "",
