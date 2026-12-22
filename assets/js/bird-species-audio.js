@@ -16,7 +16,7 @@
   const init = () => document.querySelectorAll("[data-bird-audio]").forEach((audio) => {
     if (audio.dataset.audioReady === "true") return;
     audio.dataset.audioReady = "true";
-    audio.addEventListener("play", () => track(audio));
+    audio.addEventListener("playing", () => track(audio));
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true }); else init();
 })();

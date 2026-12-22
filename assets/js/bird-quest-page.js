@@ -104,9 +104,23 @@
   function metaTag(labelText, valueText, tone) {
     return '<span class="birdQuestTag ' + tone + '"><small>' + labelText + '</small><strong>' + valueText + '</strong></span>';
   }
+  function birdCallSource(url) {
+    var source = text(url).trim();
+    var recording = /^(?:https:\/\/mindobirdwatching\.com)?(\/assets\/audio\/birds\/[a-z0-9-]+\.mp3)$/i.exec(source);
+    if (recording) return { recording: recording[1] };
+    var catalog = /^https:\/\/media\.ebird\.org\/catalog\?taxonCode=([a-z0-9]+)&mediaType=audio$/i.exec(source);
+    if (catalog) return { catalog: 'https://media.ebird.org/catalog?taxonCode=' + catalog[1] + '&amp;mediaType=audio' };
+    return null;
+  }
   function audioMarkup(bird) {
-    if (!bird.audio) return '';
-    return '<div class="birdQuestAudioWrap"><audio controls preload="none" src="' + bird.audio + '" data-audio-bird="' + bird.code + '"></audio><a class="birdQuestAudioFallback" href="' + bird.audio + '" target="_blank" rel="noreferrer" data-audio-fallback>' + local('Open call', 'Abrir canto') + '</a></div>';
+    var source = birdCallSource(bird.audio);
+    if (!source) return '';
+    var heading = local('Listen to the call', 'Escucha el canto');
+    var playback = source.recording
+      ? '<audio controls preload="none" src="' + source.recording + '" data-audio-bird="' + bird.code + '" aria-label="' + heading + '"></audio><a class="birdQuestAudioFallback" href="' + source.recording + '" target="_blank" rel="noopener noreferrer" data-audio-fallback>' + local('Open call', 'Abrir canto') + '</a>'
+      : '<a class="btn secondary" href="' + source.catalog + '" target="_blank" rel="noopener noreferrer" data-bird-call-catalog>' + local('Listen on eBird', 'Escuchar en eBird') + '</a>';
+    return '<div class="birdQuestInfoBlock birdQuestAudioBlock"><strong>' + heading + '</strong>' + local(bird.audioCaptionEn, bird.audioCaptionEs) +
+      '<div class="birdQuestAudioWrap">' + playback + '</div><div class="birdQuestCredit">' + bird.audioCredit + '</div></div>';
   }
   function stopModalAudio() {
     if (!modal) return;
@@ -192,7 +206,7 @@
     if ($("birdQuestProgressCount")) $("birdQuestProgressCount").textContent = count + "/" + birds.length;
     if ($("birdQuestTotalPoints")) $("birdQuestTotalPoints").textContent = points;
     if ($("birdQuestSpeciesCount")) $("birdQuestSpeciesCount").textContent = birds.length;
-    if ($("birdQuestAudioCount")) $("birdQuestAudioCount").textContent = birds.filter(function (b) { return b.audio; }).length;
+    if ($("birdQuestAudioCount")) $("birdQuestAudioCount").textContent = birds.filter(function (b) { return birdCallSource(b.audio); }).length;
     if ($("birdQuestProgressRing")) $("birdQuestProgressRing").style.setProperty("--progress", ((count / total) * 100) + "%");
     ensureHud();
     var progressPercent = ((count / total) * 100) + "%";
@@ -241,23 +255,28 @@
     var facts = (kidMode ? [local(bird.kidFactEn, bird.kidFactEs), local(bird.idTipEn, bird.idTipEs), local(bird.unlockEn, bird.unlockEs)] : local(bird.factsEn, bird.factsEs)).filter(Boolean);
     var isSpotted = spotted.has(bird.code);
     var elevation = bird.elevationMinM && bird.elevationMaxM ? bird.elevationMinM + "-" + bird.elevationMaxM + " m" : local("Guide review", "Revisión del guía");
+    stopModalAudio();
     modal.innerHTML = '<div class="birdQuestModalShell"><button class="birdQuestModalClose" type="button" data-close-bird aria-label="' + local('Close bird details', 'Cerrar detalles del ave') + '">×</button><section class="birdQuestGallery' + (isDirectImageUrl(image.url) ? '' : ' is-image-missing') + '"><div class="birdQuestGalleryMain">' + imageMarkup(image, imageAlt, true) + '</div>' + (galleryImages.length > 1 ? '<div class="birdQuestGalleryThumbs">' + galleryImages.map(function (thumb, i) { return '<button type="button" data-gallery-bird="' + bird.code + '" data-gallery-index="' + i + '" aria-pressed="' + (i === imageIndex) + '"><img src="' + thumb.url + '" alt=""></button>'; }).join('') + '</div>' : '') + '<div class="birdQuestGalleryBar"><small>' + (isDirectImageUrl(image.url) ? ((image.credit || local('Image credit pending review', 'Crédito de imagen por revisar')) + (galleryImages.length > 1 ? ' · ' + (imageIndex + 1) + '/' + galleryImages.length : '')) : local('Photo will be added after image review', 'La foto se agregará después de revisar la imagen')) + '</small><button class="btn" type="button" data-close-bird>' + local('Close', 'Cerrar') + '</button></div></section>' +
       '<section class="birdQuestDetail"><div class="birdQuestDetailTop"><div><h2>' + local(bird.nameEn, bird.nameEs) + '</h2><div class="birdQuestAlt">' + local(bird.nameEs, bird.nameEn) + ' · <span class="birdQuestSci">' + bird.scientific + '</span></div></div><span class="birdQuestDetailPoints">' + bird.points + '<small>pts</small></span></div>' +
       '<h3 class="birdQuestDetailLabel">' + local('Fun facts', 'Datos curiosos') + '</h3><ul class="birdQuestFactList">' + facts.map(function (fact) { return '<li>' + fact + '</li>'; }).join('') + '</ul>' +
       '<div class="birdQuestDetailMeta"><span><strong>' + local('Family', 'Familia') + '</strong>' + (bird.family || local('Guide review', 'Revisión del guía')) + '</span><span><strong>' + local('Elevation', 'Elevación') + '</strong>' + elevation + '</span></div>' +
       '<div class="birdQuestInfoBlock"><strong>' + local('Where to look', 'Dónde buscar') + '</strong>' + local(bird.whereEn, bird.whereEs) + '</div>' +
-      '<div class="birdQuestInfoBlock birdQuestAudioBlock"><strong>' + local('Listen to the call', 'Escucha el canto') + '</strong>' + local(bird.audioCaptionEn, bird.audioCaptionEs) + audioMarkup(bird) + '<div class="birdQuestCredit">' + bird.audioCredit + '</div></div>' +
+      audioMarkup(bird) +
       '<div class="birdQuestActions"><button class="btn primary" type="button" data-spot-bird="' + bird.code + '" aria-pressed="' + isSpotted + '">' + (isSpotted ? local('Spotted', 'Visto') : local('Mark as Spotted', 'Marcar como visto')) + '</button>' + (bird.ebird ? '<a class="btn secondary" href="' + bird.ebird + '" target="_blank" rel="noreferrer">eBird</a>' : '') + '</div></section></div>';
     if (!modal.open) modal.showModal();
     var audio = modal.querySelector("audio");
     if (audio) {
-      audio.addEventListener("play", function () { track('bird_quest_audio_play', baseParams({ species_code: bird.code, bird_name: local(bird.nameEn, bird.nameEs), audio_hosted: !!bird.audioHosted })); }, { once: true });
+      audio.addEventListener("playing", function () { track('bird_quest_audio_play', baseParams({ species_code: bird.code, bird_name: local(bird.nameEn, bird.nameEs), audio_hosted: true })); }, { once: true });
       audio.addEventListener("error", function () {
         var wrap = audio.closest(".birdQuestAudioWrap");
         if (wrap) wrap.classList.add("has-audio-error");
         track('bird_quest_audio_error', baseParams({ species_code: bird.code, bird_name: local(bird.nameEn, bird.nameEs), audio_url: bird.audio }));
       }, { once: true });
     }
+    var catalogLink = modal.querySelector("[data-bird-call-catalog]");
+    if (catalogLink) catalogLink.addEventListener("click", function () {
+      track('bird_quest_audio_source_click', baseParams({ species_code: bird.code, target_url: catalogLink.href }));
+    });
     track('bird_quest_open_species', baseParams({ bird_name: local(bird.nameEn, bird.nameEs), species_code: bird.code, image_index: imageIndex + 1, image_count: galleryImages.length || 0 }));
   }
   document.addEventListener("click", function (event) {
