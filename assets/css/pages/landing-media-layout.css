@@ -291,26 +291,144 @@ body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts :is
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"])[data-page-type="guide_page"] .tourPhotoComparison {
     grid-template-columns: minmax(0, 54%) minmax(0, 1fr);
   }
 
-  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison .activityBody {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"])[data-page-type="guide_page"] .tourPhotoComparison .activityBody {
     padding: 20px;
     gap: 9px;
   }
 
-  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison h2 {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"])[data-page-type="guide_page"] .tourPhotoComparison h2 {
     font-size: clamp(26px, 3vw, 32px);
   }
 
-  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison .tourActions {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"])[data-page-type="guide_page"] .tourPhotoComparison .tourActions {
     gap: 8px;
     margin-top: 4px;
   }
 }
 
 /* Reserve the bird carousel's native 4:3 height before lazy images load. */
-body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"][data-page-content-group] .tourPhotoCarousel .mbwSlide img {
+body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"])[data-page-type="guide_page"][data-page-content-group] .tourPhotoCarousel .mbwSlide img {
   aspect-ratio: auto 4 / 3;
+}
+
+/* Keep the day trip's transport quote close to the introduction on desktop.
+   On a phone the photo follows the introduction before the longer quote. */
+body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] .hero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "photo" "quote";
+}
+
+body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] .hero > .heroCard {
+  grid-area: intro;
+  min-width: 0;
+}
+
+body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] .hero > .imageCard {
+  grid-area: photo;
+  min-width: 0;
+}
+
+body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] .hero > .dayTripQuoteCard {
+  grid-area: quote;
+}
+
+@media (min-width: 761px) and (max-width: 980px) {
+  body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 36%);
+    grid-template-areas: "intro photo" "quote quote";
+    align-items: center;
+  }
+}
+
+@media (min-width: 981px) {
+  body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--day-trip-portrait-width, 34%));
+    grid-template-areas: "intro photo" "quote photo";
+    grid-template-rows: auto 1fr;
+  }
+
+  body[data-landing-media-layout="quito-day-trip"][data-page-language="es"][data-page-type="guide_page"] .hero {
+    --day-trip-portrait-width: 41%;
+  }
+}
+
+/* Keep the transportation portrait at its natural ratio, with the
+   existing highlights occupying the space below the introduction. */
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "photo" "highlights";
+  align-items: start;
+  gap: 14px;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHeroCopy {
+  grid-area: intro;
+  min-width: 0;
+  min-height: 0;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHeroVisual {
+  grid-area: photo;
+  min-width: 0;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHeroVisual > img {
+  flex: none;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHero > .heroFeatureGrid {
+  grid-area: highlights;
+  margin: 0;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHeroActions {
+  margin-top: 12px;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportVisualBar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportVisualBar > div {
+  padding: 7px;
+}
+
+body[data-landing-media-layout="transport"][data-page-type="guide_page"] .mapFrame {
+  display: block;
+  height: auto;
+  min-height: 260px;
+  max-height: 390px;
+  aspect-ratio: 16 / 9;
+}
+
+@media (min-width: 761px) {
+  body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 31%);
+    grid-template-areas: "intro photo" "highlights highlights";
+    align-items: center;
+  }
+
+  body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHero > .landingPhotoFrame {
+    align-self: center;
+  }
+}
+
+@media (min-width: 981px) {
+  body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 29%);
+    grid-template-areas: "intro photo" "highlights photo";
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  body[data-landing-media-layout="transport"][data-page-type="guide_page"] .transportHero > .landingPhotoFrame {
+    align-self: start;
+  }
 }
