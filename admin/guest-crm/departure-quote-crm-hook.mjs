@@ -1,4 +1,7 @@
-import { mountDepartureQuotePreview, QUOTE_PRODUCTS } from "./departure-quote-preview.mjs?v=20261221-guide-cost";
+import { mountDepartureQuotePreview, QUOTE_PRODUCTS } from "./departure-quote-preview.mjs?v=20261222-plans";
+
+const NEARBY_DAYS = 7;
+const DAY_MS = 86400000;
 
 const moneyCents = value => {
   const amount = String(value ?? "").trim().replace(/[$,]/g, "");
@@ -45,8 +48,10 @@ export function readQuoteParties({ records, leadId, date, toDate, productCode, i
     const quotes = recordedQuotes(record);
     const quoteStatus = normalizeStatus(record.quote_status);
     for (const [index, item] of items.entries()) {
-      if (toDate(item.date) !== date || ["cancelled", "did_not_book", "completed", "duplicate"].includes(normalizeStatus(item.status))) continue;
-      hasSameDateActivity = true;
+      const itemDate = toDate(item.date);
+      const distance = Math.abs(Date.parse(itemDate) - Date.parse(date));
+      if (!(distance <= NEARBY_DAYS * DAY_MS) || ["cancelled", "did_not_book", "completed", "duplicate"].includes(normalizeStatus(item.status))) continue;
+      hasSameDateActivity ||= itemDate === date;
       const code = productCode(item.product_selected);
       if (!Object.hasOwn(QUOTE_PRODUCTS, code)) continue;
       const guests = Number(item.guests);
@@ -75,8 +80,9 @@ export function readQuoteParties({ records, leadId, date, toDate, productCode, i
           ? moneyCents(record.amount_paid || record.paid_amount || record.total_amount_paid) : 0;
       const departureId = String(item.departure_id || rawItem?.departure_id || (isPrimary ? record.departure_id : "") || "").trim();
       const id = isPrimary ? record.inquiry_id : `${record.inquiry_id}:${index}`;
-      matching.set(id, { id, inquiryId: record.inquiry_id, date, guests, productCode: code, departureId,
+      matching.set(id, { id, inquiryId: record.inquiry_id, date: itemDate, guests, productCode: code, departureId,
         revenueCents, paidCents, payment, stage, quotes,
+        privateOnly: normalizeStatus(record.grouping_preference) === "private_only",
         grandfathered: actuallyBooked && [record.date_paid, record.confirmed_date]
           .map(toDate).some(bookedDate => bookedDate && bookedDate < "2027-01-01"),
         quoteSent: ["sent", "accepted"].includes(quoteStatus) || Boolean(record.quote_sent_at),

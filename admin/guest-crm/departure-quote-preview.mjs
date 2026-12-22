@@ -92,7 +92,7 @@ function quoteGuestCount(code, guests, parties, productCode) {
     + (code === productCode ? guests : 0);
 }
 
-export function quoteTour({ code, date, guests, parties = [], tourTotals = new Map(), agreedCost = 0, capacity = null }) {
+export function quoteTour({ code, date, guests, parties = [], tourTotals = new Map(), agreedCost = 0 }) {
   const product = QUOTE_PRODUCTS[code];
   const count = productCode => quoteGuestCount(code, guests, parties, productCode);
   const groupSize = guests + parties.reduce((sum, p) => sum + p.guests, 0);
@@ -100,9 +100,7 @@ export function quoteTour({ code, date, guests, parties = [], tourTotals = new M
   const oneFullDayMixed = parties.length && count(FULL_DAY) === 1 && count(HALF_DAY) > 0;
   const review = reason => ({ state: "review", minimum: null, maximum: product.cap, reason });
   if (groupSize > DEPARTURE_GUEST_LIMIT) {
-    const reason = !agreedCost ? `Enter the all-in guide cost for ${groupSize} guests.`
-      : capacity == null ? `Confirm capacity for ${groupSize} guests or enter a test capacity.`
-      : capacity < groupSize ? `Capacity ${capacity} is below the ${groupSize} seats needed.`
+    const reason = !agreedCost ? `Enter the all-in cost for ${groupSize} guests.`
       : totals.some(cents => !cents) ? "Existing tour price needed." : "";
     if (reason) return { state: "review", minimum: null, maximum: null, reason };
   }
@@ -142,16 +140,6 @@ const el = (tag, className, value) => {
   return element;
 };
 
-function priceBounds({ minimum, maximum }) {
-  const bounds = el("dl", "departure-quote__bounds");
-  for (const [label, amount] of [["Min", minimum], ["Max", maximum]]) {
-    const column = el("div");
-    column.append(el("dt", "", label), el("dd", "", amount == null ? "—" : usd(amount)));
-    bounds.append(column);
-  }
-  return bounds;
-}
-
 const capacityForPreview = entry => entry.testCapacity ?? entry.saved?.capacity ?? null;
 
 function capacityLabel(lead, entry) {
@@ -168,10 +156,26 @@ function capacityLabel(lead, entry) {
     : `${seats.spotsLeft} left if they join · ${label} ${limit}`;
 }
 
+export function departurePlans(lead, date) {
+  const scopedLead = { ...lead, date, departureId: lead.date === date ? lead.departureId : "" };
+  const entries = groupQuoteParties(scopedLead).filter(entry => !entry.parties.some(party => party.privateOnly));
+  entries.sort((a, b) => Number(b.parties.some(p => p.stage === "booked")) - Number(a.parties.some(p => p.stage === "booked")));
+  const shared = !scopedLead.departureId && sharedMorningCandidate(entries);
+  return shared ? [shared, ...entries.filter(entry => !shared.members.includes(entry))] : entries;
+}
+
+function logisticsAlert(lead, entry) {
+  const guests = entry ? projectDepartureSeats(lead, entry, capacityForPreview(entry)).ifJoined : lead.guests;
+  if (guests <= DEPARTURE_GUEST_LIMIT) return "";
+  const saved = entry?.saved?.capacity;
+  return saved >= guests ? "Large group · Confirm the vehicle and guide plan."
+    : `Vehicle or split departure to confirm for ${guests} guests.`;
+}
+
 export function mountDepartureQuotePreview(panel, readLead) {
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./departure-quote-preview.css?v=20261221-ranges", import.meta.url).href;
+  css.href = new URL("./departure-quote-preview.css?v=20261222-plans", import.meta.url).href;
   document.head.append(css);
   panel.classList.add("departure-quote");
   panel.innerHTML = `
@@ -179,11 +183,22 @@ export function mountDepartureQuotePreview(panel, readLead) {
       <summary>Group quote preview</summary>
       <div class="departure-quote__body">
         <p class="departure-quote__context" data-field="context"></p>
-        <div class="departure-quote__summary" data-field="summary"></div>
-        <section class="departure-quote__activity" data-field="activity" aria-label="Parties on this date">
-          <h4>Parties on this date</h4>
+        <div class="departure-quote__modes" data-field="modes" role="group" aria-label="Compare booking plans">
+          <button type="button" data-mode="share">Share a departure</button>
+          <button type="button" data-mode="split">Run separately</button>
+          <button type="button" data-mode="alternate">Alternate dates</button>
+        </div>
+        <label class="departure-quote__input departure-quote__alternate" data-field="alternate-label" hidden>
+          Nearby date with a booked or deposit-held party
+          <select data-field="alternate-date"></select>
+        </label>
+        <div class="departure-quote__plan-layout" data-field="plan">
+          <div class="departure-quote__summary" data-field="summary" aria-label="Quote options"></div>
+          <section class="departure-quote__activity" data-field="activity" aria-label="Selected booking plan">
           <div class="departure-quote__roster" data-field="roster"></div>
-        </section>
+          <div data-field="split-detail" hidden></div>
+          </section>
+        </div>
         <details class="departure-quote__scenario" data-field="test">
           <summary>Test with a hypothetical party</summary>
           <div class="departure-quote__inputs">
@@ -209,6 +224,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
   let groupEntries = [];
   let leadKey, previousKey, disclosureKey;
   let currentLead;
+  let mode = "share";
+  let selection = "";
+  let renderedSplit = "";
 
   function renderTest() {
     const guests = field("test-guests").valueAsNumber;
@@ -229,49 +247,76 @@ export function mountDepartureQuotePreview(panel, readLead) {
 
   function renderQuotes() {
     const lead = currentLead;
-    const cards = Object.entries(QUOTE_PRODUCTS).map(([code, product]) => {
-      const card = el("article", "departure-quote__tour");
-      card.dataset.tour = code;
-      const heading = el("div", "departure-quote__tour-heading");
-      heading.append(el("span", "", `${code} · ${product.length}`), el("h4", "", product.name));
-      card.append(heading);
-      const options = groupEntries.filter(entry => groupMatchesTour(entry, code));
-      for (const entry of options.length ? options : [null]) {
-        const scenario = el("section", "departure-quote__price");
-        const agreedCost = entry ? costs.get(`${entry.key}:${code}`) : 0;
-        const quote = quoteTour({ code, date: lead.date, guests: lead.guests, parties: entry?.parties,
-          tourTotals, agreedCost, capacity: entry ? capacityForPreview(entry) : null });
-        scenario.dataset.state = quote.state;
-        const names = entry?.parties.map(p => p.name).join(" + ");
-        scenario.append(el("h5", "", entry?.members ? `Shared morning · ${names}`
-          : names ? `Join ${names}` : "Separate departure"), priceBounds(quote));
-        if (quote.reason) scenario.append(el("p", "departure-quote__quote-note", quote.reason));
-        if (entry) {
-          const capacity = el("p", "departure-quote__capacity", capacityLabel(lead, entry));
-          if (entry.testCapacity == null && entry.saved?.capacity != null
-              && !projectDepartureSeats(lead, entry, entry.saved.capacity).exceedsLimit) capacity.dataset.state = "confirmed";
-          scenario.append(capacity);
-          if (agreedCost && quote.state === "priced") {
-            const count = productCode => quoteGuestCount(code, lead.guests, entry.parties, productCode);
-            const mix = code === JEWELS ? ""
-              : `${count(HALF_DAY)} half-day · ${count(FULL_DAY)} full-day · `;
-            scenario.append(el("p", "departure-quote__quote-note", `${mix}${usd(agreedCost)} guide cost before reserve`));
-          }
-          if (entry.members) {
-            scenario.append(el("p", "departure-quote__quote-note", "Confirm who is on the shared morning before quoting."));
-          } else if (entry.scope.kind === "inquiry" || !lead.departureId) {
-            scenario.append(el("p", "departure-quote__quote-note", "Confirm shared timing and pickup."));
-          } else if (entry.scope.id !== lead.departureId) {
-            scenario.append(el("p", "departure-quote__quote-note", "Different departure. Confirm reassignment."));
-          }
-        } else {
-          scenario.append(el("p", "departure-quote__capacity", "Confirm guide and capacity."));
-        }
-        card.append(scenario);
-      }
-      return card;
+    if (!lead?.date || field("plan").hidden) return;
+    const date = mode === "alternate" ? field("alternate-date").value : lead.date;
+    const entries = groupEntries.filter(entry => entry.scope.date === date);
+    const options = mode === "split"
+      ? [JEWELS, HALF_DAY, FULL_DAY].map(code => ({ code, entry: null }))
+      : entries.flatMap(entry => [HALF_DAY, FULL_DAY, JEWELS].filter(code => groupMatchesTour(entry, code)).map(code => ({ code, entry })));
+    for (const option of options) {
+      option.key = JSON.stringify([date, option.entry?.key ?? "split", option.code]);
+    }
+    const chosen = options.find(option => option.key === selection) ?? options[0];
+    selection = chosen?.key ?? "";
+    const focus = document.activeElement?.dataset.quotePlan;
+    const rows = options.map(({ code, entry, key }) => {
+      const product = QUOTE_PRODUCTS[code];
+      const agreedCost = costs.get(costKey(date, entry, code));
+      const quote = quoteTour({ code, date, guests: lead.guests, parties: entry?.parties, tourTotals, agreedCost });
+      const button = el("button", "departure-quote__plan-row");
+      button.type = "button";
+      button.dataset.quotePlan = key;
+      button.setAttribute("aria-pressed", String(key === selection));
+      const identity = el("span", "departure-quote__plan-name");
+      identity.append(el("strong", "", `${product.name} · ${product.length}`),
+        el("span", "", entry ? entry.parties.map(party => party.name).join(" + ") : "Own guide and vehicle plan"));
+      const range = quote.state === "priced"
+        ? quote.minimum === quote.maximum ? usd(quote.minimum) : `${usd(quote.minimum)}–${usd(quote.maximum)}`
+        : quote.state === "above" ? "Above price cap" : "Price to check";
+      const price = el("strong", "departure-quote__plan-rate", range);
+      const alert = logisticsAlert(lead, entry);
+      const availability = alert || (entry ? capacityLabel(lead, entry) : "Confirm guide and vehicle");
+      const note = el("span", "departure-quote__plan-note", alert && quote.state === "priced"
+        ? `Conditional quote · ${availability}` : availability);
+      if (alert) note.dataset.logisticsAlert = "";
+      button.append(identity, price, note);
+      if (quote.reason) button.append(el("span", "departure-quote__plan-note", quote.reason));
+      button.addEventListener("click", () => {
+        selection = key;
+        renderQuotes();
+        refreshCapacities();
+        refreshDeposits();
+      });
+      return button;
     });
-    field("summary").replaceChildren(...cards);
+    if (!rows.length) rows.push(el("p", "departure-quote__quote-note", mode === "alternate"
+      ? "No booked or deposit-held compatible departures found within seven days."
+      : "No same-date departure to share. Compare a separate departure or nearby date."));
+    field("summary").replaceChildren(...rows);
+    if (focus) rows.find(row => row.dataset.quotePlan === selection)?.focus({ preventScroll: true });
+
+    for (const entry of groupEntries) entry.element.hidden = entry !== chosen?.entry;
+    field("activity").hidden = !chosen;
+    field("split-detail").hidden = mode !== "split";
+    for (const entry of groupEntries) {
+      if (entry === chosen?.entry) entry.showTour(chosen.code);
+    }
+    if (mode === "split" && chosen && renderedSplit !== chosen.key) {
+      renderedSplit = chosen.key;
+      const detail = el("article", "departure-quote__group");
+      const key = costKey(date, null, chosen.code);
+      detail.append(el("h4", "", `Separate departure · ${QUOTE_PRODUCTS[chosen.code].name}`),
+        el("p", "departure-quote__quote-note", `${lead.guests} guests on their own guide and vehicle plan. Quote uses this departure’s costs and revenue.`),
+        amountField("All-in cost for this separate departure (USD)", costs.get(key), value => {
+          costs.set(key, value);
+          renderQuotes();
+        }));
+      field("split-detail").replaceChildren(detail);
+    }
+  }
+
+  function costKey(date, entry, code) {
+    return JSON.stringify([date, entry?.key ?? "split", code]);
   }
 
   function amountField(label, value, set) {
@@ -308,7 +353,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       detail.textContent = `${description} · ${price}${paid}`;
     }
     if (party.stage === "deposit_paid" && !party.paidCents) {
-      depositDetails.push({ id: party.inquiryId, update: updateDetails });
+      depositDetails.push({ id: party.inquiryId, row, update: updateDetails });
     }
     updateDetails();
     row.append(heading, detail);
@@ -334,6 +379,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
   function capacityControls(entry) {
     const controls = el("div", "departure-quote__capacity-controls");
     const counts = el("p", "departure-quote__counts");
+    const mix = el("p", "departure-quote__quote-note");
     const status = el("p", "departure-quote__capacity");
     status.setAttribute("role", "status");
     const reasons = el("p", "departure-quote__capacity-error");
@@ -391,45 +437,57 @@ export function mountDepartureQuotePreview(panel, readLead) {
     const buttons = el("div", "departure-quote__capacity-buttons");
     buttons.append(capacity, confirm, clear);
     settings.append(buttons, reasons);
-    controls.append(counts, status, settings);
-    const review = el("details", "departure-quote__scenario");
-    review.append(el("summary", "", "Test all-in guide cost and capacity"));
+    controls.append(counts, mix, status);
     const inputs = el("div", "departure-quote__inputs");
-    const testLabel = el("label", "departure-quote__input", "Capacity for this preview");
+    const testLabel = el("label", "departure-quote__input", "Test capacity");
     const testInput = el("input");
     Object.assign(testInput, { type: "number", min: "1", max: "999", step: "1", inputMode: "numeric",
       value: entry.testCapacity ?? "" });
     testInput.addEventListener("input", () => {
       entry.testCapacity = testInput.validity.valid && Number.isSafeInteger(testInput.valueAsNumber) ? testInput.valueAsNumber : null;
-      testCapacities.set(entry.key, entry.testCapacity);
+      testCapacities.set(JSON.stringify(entry.scope), entry.testCapacity);
       update();
       renderQuotes();
     });
     testInput.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
     testLabel.append(testInput);
-    inputs.append(testLabel);
+    const costFields = new Map();
     for (const code of Object.keys(QUOTE_PRODUCTS).filter(code => groupMatchesTour(entry, code))) {
-      const key = `${entry.key}:${code}`;
-      inputs.append(amountField(`${code} all-in guide cost before reserve (USD)`, costs.get(key), value => {
+      const key = costKey(entry.scope.date, entry, code);
+      const label = amountField("All-in cost before reserve (USD)", costs.get(key), value => {
         costs.set(key, value);
         renderQuotes();
-      }));
+      });
+      costFields.set(code, label);
+      inputs.append(label);
     }
-    review.append(inputs, el("p", "departure-quote__quote-note", "Enter the whole departure cost for each option. These inputs apply only to this preview."));
-    controls.append(review);
+    entry.showTour = code => {
+      for (const [productCode, label] of costFields) label.hidden = productCode !== code;
+      if (code === JEWELS) {
+        mix.textContent = "Confirm guide, route and pickup.";
+        return;
+      }
+      const guests = currentLead.guests;
+      const full = quoteGuestCount(code, guests, entry.parties, FULL_DAY);
+      const half = quoteGuestCount(code, guests, entry.parties, HALF_DAY);
+      mix.textContent = `${half + full} morning · ${full} continuing full day. Confirm shared timing and pickup.`;
+    };
+    controls.append(inputs, el("p", "departure-quote__quote-note", "Use the cost of the full plan, including any extra vehicle or guide. Preview only."));
+    buttons.append(testLabel);
+    controls.append(settings);
     update();
     return controls;
   }
 
   function refreshCapacities() {
     if (document.hidden || !disclosure.open || !panel.getClientRects().length) return;
-    for (const entry of groupEntries) void entry.refresh();
+    for (const entry of groupEntries) if (!entry.element.hidden) void entry.refresh();
   }
 
   function refreshDeposits() {
     if (document.hidden || !disclosure.open || !panel.getClientRects().length) return;
-    for (const { id } of depositDetails) {
-      if (!id || depositLookups.has(id)) continue;
+    for (const { id, row } of depositDetails) {
+      if (!id || !row.getClientRects().length || depositLookups.has(id)) continue;
       const entry = {};
       depositLookups.set(id, entry);
       void readStripeDeposit(id).then(amount => {
@@ -453,12 +511,14 @@ export function mountDepartureQuotePreview(panel, readLead) {
       disclosure.open = autoOpen;
     }
     const identity = JSON.stringify([lead.id, lead.date, lead.guests, lead.departureId]);
-    if (identity !== leadKey) {
+    const changedLead = identity !== leadKey;
+    if (changedLead) {
       leadKey = identity;
       tourTotals.clear();
       paidTotals.clear();
       costs.clear();
       testCapacities.clear();
+      selection = renderedSplit = "";
       field("test-guests").value = field("test-price").value = "";
     }
     const key = JSON.stringify([identity, lead.parties, valid]);
@@ -466,9 +526,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
     previousKey = key;
     currentLead = lead;
     const context = field("context");
-    field("summary").hidden = !valid;
+    field("plan").hidden = field("modes").hidden = !valid;
+    field("alternate-label").hidden = true;
     field("test").hidden = !valid;
-    field("activity").hidden = !valid || !lead.parties.length;
     groupEntries = [];
     depositDetails = [];
     if (!valid) {
@@ -476,30 +536,55 @@ export function mountDepartureQuotePreview(panel, readLead) {
       return;
     }
     const ratePeriod = lead.date < CUTOVER ? "Pre–Jan 1 rates" : "Jan 1 candidate rates";
-    context.textContent = `${tourDate.format(date)} · ${lead.guests} new ${lead.guests === 1 ? "guest" : "guests"} · ${ratePeriod} · USD per guest · 30% margin · 5% estimated fees · $5 reserve separate`;
-    groupEntries = groupQuoteParties(lead);
-    groupEntries.sort((a, b) => Number(b.parties.some(p => p.stage === "booked")) - Number(a.parties.some(p => p.stage === "booked")));
-    const sharedMorning = !lead.departureId && sharedMorningCandidate(groupEntries);
-    if (sharedMorning) groupEntries = [sharedMorning, ...groupEntries.filter(entry => !sharedMorning.members.includes(entry))];
+    context.textContent = `${tourDate.format(date)} · ${lead.guests} new ${lead.guests === 1 ? "guest" : "guests"} · ${ratePeriod} · USD per guest · 30% target margin · 5% estimated fees · $5 reserve separate`;
+    const dateParts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Guayaquil", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(new Date());
+    const today = ["year", "month", "day"].map(type => dateParts.find(part => part.type === type).value).join("-");
+    const nearby = [...new Set(lead.parties.filter(party => activeParty(party) && party.date !== lead.date
+      && party.date >= today).map(party => party.date))]
+      .sort((a, b) => Math.abs(Date.parse(a) - date) - Math.abs(Date.parse(b) - date) || a.localeCompare(b));
+    const alternate = field("alternate-date");
+    const priorDate = changedLead ? "" : alternate.value;
+    alternate.replaceChildren(...nearby.map(day => new Option(tourDate.format(new Date(day)), day)));
+    if (nearby.includes(priorDate)) alternate.value = priorDate;
+    alternate.disabled = !nearby.length;
+    groupEntries = [lead.date, ...nearby].flatMap(day => departurePlans(lead, day));
+    if (changedLead) mode = groupEntries.some(entry => entry.scope.date === lead.date) ? "share" : "split";
     const existing = groupEntries.map(entry => {
-      entry.testCapacity = testCapacities.get(entry.key) ?? null;
+      entry.testCapacity = testCapacities.get(JSON.stringify(entry.scope)) ?? null;
       const group = el("article", "departure-quote__group");
-      if (entry.members) group.append(el("h4", "", "Shared morning · Roster to confirm"));
-      group.append(...entry.parties.map(partyRow), capacityControls(entry));
+      group.hidden = true;
+      group.append(el("h4", "", entry.members ? "Shared morning · Roster to confirm" : "Departure details"),
+        capacityControls(entry), ...entry.parties.map(partyRow));
+      entry.element = group;
       return group;
     });
-    const quotes = lead.parties.filter(p => p.stage === "quoted").map(p => {
-      const row = el("article", "departure-quote__group");
-      row.append(partyRow(p));
-      return row;
-    });
-    field("roster").replaceChildren(...existing, ...quotes);
-    renderQuotes();
+    field("roster").replaceChildren(...existing);
+    renderMode();
     renderTest();
+  }
+
+  function renderMode() {
+    for (const button of field("modes").querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+    }
+    field("alternate-label").hidden = mode !== "alternate" || field("alternate-date").disabled;
+    renderQuotes();
     refreshCapacities();
     refreshDeposits();
   }
 
+  field("modes").addEventListener("click", event => {
+    const button = event.target.closest("button[data-mode]");
+    if (!button || button.dataset.mode === mode) return;
+    mode = button.dataset.mode;
+    selection = "";
+    renderMode();
+  });
+  field("alternate-date").addEventListener("change", () => {
+    selection = "";
+    renderMode();
+  });
   for (const id of ["dateInput", "guestCountInput", "recordStatusInput"]) {
     document.getElementById(id)?.addEventListener("change", refresh);
   }
