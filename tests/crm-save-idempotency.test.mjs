@@ -90,10 +90,11 @@ test("CRM inquiry write mappings cover the same writable columns",()=>{
 });
 
 test("only itinerary and revision changes can be rebased automatically",()=>{
-  const start=html.indexOf("const ITINERARY_SAVE_FIELDS");
-  const end=html.indexOf("async function saveRecord()",start);
+  // Execute only the rebase helper. Its neighbors may register browser events.
+  const source=html.match(/^      const ITINERARY_SAVE_FIELDS[^\n]*\n      function canRebaseInquirySave\([^\n]*\n[\s\S]*?^      \}/m)?.[0];
+  assert.ok(source,"Could not find the inquiry save rebase helper");
   const scope=vm.createContext({});
-  vm.runInContext(html.slice(start,end),scope);
+  vm.runInContext(source,scope);
   const baseline={status:"quoted",product_selected:"MBW005",is_archived:"No",updated_at:"old",itinerary_version:"1"};
   const newer={...baseline,updated_at:"new",itinerary_version:"2",itinerary_json:"{}"};
   assert.equal(scope.canRebaseInquirySave(baseline,newer),true);
