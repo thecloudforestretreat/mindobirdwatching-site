@@ -80,7 +80,12 @@
 <div class="trustBox"><strong>Diet</strong><p id="factDiet">Loading...</p></div>
 <div class="trustBox"><strong>Fun fact</strong><p id="factFun">Loading...</p></div>
 </div>
-<div class="sectionBox"><strong>Listen to the call</strong><p id="audioNote">Loading...</p><audio controls id="birdAudio" preload="none"><source src="" type="audio/mpeg"/></audio></div>
+<div class="sectionBox"><strong>Listen to the call</strong><div data-featured-bird-call>
+<div data-bird-call-player hidden><audio controls id="birdAudio" preload="none" aria-label="Listen to the Bird of the Week"></audio></div>
+<p id="audioNote" data-bird-call-status role="status" hidden></p>
+<p data-bird-call-source hidden><a class="btn secondary" target="_blank" rel="noopener noreferrer"></a></p>
+<p data-bird-call-credit hidden></p>
+</div></div>
 </aside>
 </div>
 <div class="sectionBox" aria-label="Bird description"><p id="birdStory1">Loading...</p><p id="birdStory2">Loading...</p></div>
@@ -133,6 +138,7 @@
 </div>
 <script defer src="/assets/js/includes.js?v=20261027-journey"></script>
 <script defer src="/assets/js/site.js?v=20261027-journey"></script>
+<script defer src="/assets/js/featured-bird-audio.js?v=1"></script>
 <script>
 (function () {
   var BASE = "https://script.google.com/macros/s/AKfycbxfIDGv6fFR48tjEDKSKQiO2mO2OouQ_soUHwUuyBJHGH41qdBjR641YhXa_Uk4iSpLrA/exec";
@@ -141,7 +147,6 @@
   function isHttpUrl(v) { v = safeText(v); return /^https?:\/\//i.test(v); }
   function setText(id, value) { var el = $(id); if (el) el.textContent = value; }
   function setImage(id, url, alt) { var el = $(id); if (!el || !url) return; el.src = url; if (alt) el.alt = alt; }
-  function setAudio(audioId, url) { var audio = $(audioId); if (!audio) return; var src = audio.querySelector("source"); if (src) src.src = url || ""; audio.load(); }
   function renderBird(b) {
     if (!b) return;
     var common = safeText(b.common_name) || "Bird of the Week";
@@ -152,8 +157,7 @@
     setText("factDiet", safeText(b.diet) || "-"); setText("factFun", safeText(b.fun_fact) || "-");
     setText("birdStory1", safeText(b.story_1) || ""); setText("birdStory2", safeText(b.story_2) || "");
     if (isHttpUrl(b.hero_image_url)) setImage("birdHeroImg", b.hero_image_url, common + " photo");
-    if (isHttpUrl(b.audio_url)) { setAudio("birdAudio", b.audio_url); setText("audioNote", "Audio ready"); }
-    else { setAudio("birdAudio", ""); setText("audioNote", "Audio not available"); }
+    window.mbwFeaturedBirdAudio.render({ url: b.audio_url, link: b.audio_link, credit: b.audio_credit });
     var hint = $("bowStatusHint"); if (hint) hint.textContent = "Loaded from Mindo Bird Watching. Current bird: " + common + ".";
   }
   function renderRecent(list) {
@@ -174,9 +178,11 @@
     if(slug) u += "&slug="+encodeURIComponent(slug); else if(weekId) u += "&week_id="+encodeURIComponent(weekId); else u += "&mode=current";
     return u + "&_=" + Date.now();
   }
-  function fail(msg) { var hint=$("bowStatusHint"); if(hint) hint.textContent = msg || "Could not load the Bird of the Week right now. Showing placeholders."; setText("audioNote", "Audio not available"); }
+  function fail(msg) { var hint=$("bowStatusHint"); if(hint) hint.textContent = msg || "Could not load the Bird of the Week right now. Showing placeholders."; setText("audioNote", "No recording is available."); $("audioNote").hidden = false; }
   window.mbwBowCb = function(json) { try { if(!json || json.ok !== true) { fail("API returned an error. Showing placeholders."); return; } renderBird(json.bird); renderRecent(json.recent || []); } catch(e) { fail(); console.log("[BOW] render failed", e); } };
-  try { var s=document.createElement("script"); s.async=true; s.src=buildJsonpUrl(); s.onerror=function(){fail();}; document.head.appendChild(s); } catch(e) { fail(); }
+  document.addEventListener("DOMContentLoaded", function () {
+    try { var s=document.createElement("script"); s.async=true; s.src=buildJsonpUrl(); s.onerror=function(){fail();}; document.head.appendChild(s); } catch(e) { fail(); }
+  }, { once: true });
 })();
 </script>
 </body>

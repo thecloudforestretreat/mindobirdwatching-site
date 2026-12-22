@@ -71,14 +71,15 @@
 </a>
 </div>
 <div class="bodAudio" hidden="" id="bodAudioWrap">
-<audio controls="" id="bodAudio" preload="none"></audio>
+<div data-featured-bird-call data-gallery-audio>
+<div data-bird-call-player hidden><audio controls id="bodAudio" preload="none" aria-label="Escuchar el canto del ave del día"></audio></div>
+<p data-bird-call-status role="status" hidden></p>
+<p data-bird-call-source hidden><a class="btn secondary" target="_blank" rel="noopener noreferrer"></a></p>
+<p data-bird-call-credit hidden></p>
+</div>
 <div class="bodLinks">
 <div>
 <span hidden="" id="bodImageCreditWrap">Credito de imagen: <a href="#" id="bodImageCredit" rel="noopener" target="_blank">Fuente</a></span>
-<span hidden="" id="bodAudioCreditWrap">Credito de audio: <a href="#" id="bodAudioCredit" rel="noopener" target="_blank">Fuente</a></span>
-</div>
-<div>
-<span hidden="" id="bodAudioSrcWrap">Fuente del audio: <a href="#" id="bodAudioSrc" rel="noopener" target="_blank">Abrir</a></span>
 </div>
 </div>
 </div>
@@ -133,18 +134,18 @@
 <!-- Shared includes + header behavior -->
 <script defer="" src="/assets/js/includes.js?v=20261027-journey"></script>
 <script defer="" src="/assets/js/site.js?v=video-consent-visible-v2"></script>
+<script defer src="/assets/js/featured-bird-audio.js?v=1"></script>
 <script>
     (function () {
       "use strict";
 
       /* =========================
-         Ave del Dia (fetch + Worker proxy audio fix)
+         Ave del Dia
          ========================= */
       if (document.documentElement.dataset.mbwBodInit !== "1") {
         document.documentElement.dataset.mbwBodInit = "1";
 
         const BASE = "https://script.google.com/macros/s/AKfycbzqTgsqS64wDI8vxeFEVtxPmuCj-Ls_09T798SMlqbvR23_X2C4HFg-Iy46qsIEmsCDvA/exec";
-        const AUDIO_PROXY = "https://mbw-audio-proxy.mindobirdwatching.workers.dev/?url=";
 
         const bodSub = document.getElementById("bodSub");
         const bodPill = document.getElementById("bodPill");
@@ -154,19 +155,11 @@
         const bodImgLink = document.getElementById("bodImgLink");
 
         const bodAudioWrap = document.getElementById("bodAudioWrap");
-        const bodAudio = document.getElementById("bodAudio");
 
         const bodImageCreditWrap = document.getElementById("bodImageCreditWrap");
         const bodImageCredit = document.getElementById("bodImageCredit");
 
-        const bodAudioCreditWrap = document.getElementById("bodAudioCreditWrap");
-        const bodAudioCredit = document.getElementById("bodAudioCredit");
-
-        const bodAudioSrcWrap = document.getElementById("bodAudioSrcWrap");
-        const bodAudioSrc = document.getElementById("bodAudioSrc");
-
         function safeText(s) { return String(s || "").trim(); }
-        function isHttpUrl(v) { return /^https?:\/\/\S+/i.test(String(v || "").trim()); }
 
         function setLoading() {
           if (bodSub) bodSub.textContent = "Cargando el ave de hoy...";
@@ -189,14 +182,7 @@
           const imageUrl = safeText(data.imageUrl);
           const imageLink = safeText(data.imageLink) || imageUrl;
 
-          const rawAudioUrl = isHttpUrl(data.audioUrl) ? safeText(data.audioUrl)
-                            : isHttpUrl(data.audioLink) ? safeText(data.audioLink)
-                            : "";
-
-          const audioLink = safeText(data.audioLink) || rawAudioUrl;
-
           const imageCredit = safeText(data.imageCredit);
-          const audioCredit = safeText(data.audioCredit);
 
           if (bodSub) bodSub.textContent = spanishName ? spanishName : "Seleccion de hoy en Mindo";
           if (bodPill) bodPill.textContent = "Hoy";
@@ -205,36 +191,22 @@
             bodImg.src = imageUrl;
             bodImg.alt = birdName + (spanishName ? (" (" + spanishName + ")") : "");
             if (bodImgLink) bodImgLink.href = imageLink || imageUrl;
-            if (bodMedia) bodMedia.hidden = false;
-          } else {
-            if (bodMedia) bodMedia.hidden = true;
           }
-
-          if (bodAudio && rawAudioUrl) {
-            const proxied = AUDIO_PROXY + encodeURIComponent(rawAudioUrl);
-
-            bodAudio.innerHTML = "";
-            const src = document.createElement("source");
-            src.src = proxied;
-            src.type = "audio/mpeg";
-            bodAudio.appendChild(src);
-
-            if (bodAudioWrap) bodAudioWrap.hidden = false;
-
-            bodAudio.addEventListener("loadstart", () => console.log("[Audio BOD] loadstart", proxied), { once: true });
-            bodAudio.addEventListener("error", () => console.log("[Audio BOD] error", bodAudio.error), { once: true });
-          } else {
-            if (bodAudioWrap) bodAudioWrap.hidden = true;
-          }
+          if (bodImgLink) bodImgLink.parentElement.hidden = !imageUrl;
+          if (bodMedia) bodMedia.hidden = false;
+          if (bodAudioWrap) bodAudioWrap.hidden = false;
 
           if (bodImageCreditWrap) bodImageCreditWrap.hidden = !imageCredit;
-          if (bodImageCredit && imageCredit) bodImageCredit.href = imageCredit;
+          if (bodImageCredit && imageCredit) {
+            if (/^https?:\/\/\S+$/i.test(imageCredit)) bodImageCredit.href = imageCredit;
+            else bodImageCredit.replaceWith(document.createTextNode(imageCredit));
+          }
 
-          if (bodAudioCreditWrap) bodAudioCreditWrap.hidden = !audioCredit;
-          if (bodAudioCredit && audioCredit) bodAudioCredit.href = audioCredit;
-
-          if (bodAudioSrcWrap) bodAudioSrcWrap.hidden = !audioLink;
-          if (bodAudioSrc && audioLink) bodAudioSrc.href = audioLink;
+          window.mbwFeaturedBirdAudio.render({
+            url: data.audioUrl,
+            link: data.audioLink,
+            credit: data.audioCredit
+          });
         }
 
         async function loadBod() {
@@ -249,7 +221,7 @@
           }
         }
 
-        loadBod();
+        document.addEventListener("DOMContentLoaded", loadBod, { once: true });
       }
 
       /* =========================
