@@ -65,7 +65,11 @@
     sourceLink.href = source.link;
     sourceLink.textContent = source.catalog ? messages.catalog : messages.recording;
     sourceRow.hidden = false;
-    if (source.catalog) return;
+    if (source.catalog) {
+      creditLine.textContent = "Macaulay Library";
+      creditLine.hidden = false;
+      return;
+    }
 
     const record = (await getRecordings())[source.id];
     const creditedRecording = /\b(?:Xeno-canto\s+(?:XC)?|XC)(\d+)\b/i.exec(String(credit || ""));
