@@ -291,27 +291,27 @@ body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts :is
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"])[data-page-type="guide_page"] .tourPhotoComparison {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"], [data-landing-media-layout="quito-birding-tour"])[data-page-type] .tourPhotoComparison {
     grid-template-columns: minmax(0, 54%) minmax(0, 1fr);
   }
 
-  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"])[data-page-type="guide_page"] .tourPhotoComparison .activityBody {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"], [data-landing-media-layout="quito-birding-tour"])[data-page-type] .tourPhotoComparison .activityBody {
     padding: 20px;
     gap: 9px;
   }
 
-  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"])[data-page-type="guide_page"] .tourPhotoComparison h2 {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"], [data-landing-media-layout="quito-birding-tour"])[data-page-type] .tourPhotoComparison h2 {
     font-size: clamp(26px, 3vw, 32px);
   }
 
-  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"])[data-page-type="guide_page"] .tourPhotoComparison .tourActions {
+  body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"], [data-landing-media-layout="quito-birding-tour"])[data-page-type] .tourPhotoComparison .tourActions {
     gap: 8px;
     margin-top: 4px;
   }
 }
 
 /* Reserve the bird carousel's native 4:3 height before lazy images load. */
-body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"])[data-page-type="guide_page"][data-page-content-group] .tourPhotoCarousel .mbwSlide img {
+body:is([data-landing-media-layout="mindo-travel"], [data-landing-media-layout="quito-day-trip"], [data-landing-media-layout="quito-cloud-forest"], [data-landing-media-layout="quito-birding-tour"])[data-page-type][data-page-content-group] .tourPhotoCarousel .mbwSlide img {
   aspect-ratio: auto 4 / 3;
 }
 
@@ -513,4 +513,106 @@ body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] :i
 
 body[data-landing-media-layout="quito-day-trip"][data-page-type="guide_page"] :is(.dayTripContext > .sectionBox, .dayTripAfterCard) > :last-child {
   margin-bottom: 0;
+}
+
+/* Let each Quito birding hero use the original image proportions. The
+   summary cards below the two columns are useful at every screen width. */
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .hero,
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .adHero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "photo";
+  align-items: start;
+  gap: 14px;
+}
+
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .adHero {
+  grid-template-areas: "intro" "photo" "summary";
+}
+
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .heroBody,
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .heroCopy {
+  grid-area: intro;
+  min-width: 0;
+}
+
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .heroMedia,
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .heroVisual {
+  grid-area: photo;
+  min-width: 0;
+}
+
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .heroVisual > img {
+  flex: none;
+}
+
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .hero > .trustPanel,
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .birdingComparisonAnswer {
+  grid-area: summary;
+  margin: 0;
+  min-width: 0;
+}
+
+body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .birdingComparisonAnswer > :last-child {
+  margin-bottom: 0;
+}
+
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .speciesGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .speciesPhotoRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .tourPhotoCarousel .mbwSlide img {
+  height: auto !important;
+}
+
+@media (min-width: 761px) {
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .hero {
+    grid-template-columns: minmax(0, 48%) minmax(0, 1fr);
+    grid-template-areas: "photo intro";
+    align-items: center;
+  }
+
+  body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .adHero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 33%);
+    grid-template-areas: "intro photo" "summary summary";
+    align-items: center;
+  }
+
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .heroMedia.landingPhotoFrame,
+  body[data-landing-media-layout="quito-birding-comparison"][data-page-type="comparison_page"] .heroVisual.landingPhotoFrame {
+    align-self: center;
+  }
+
+  /* Give the cards widths proportional to the photos so their tops and
+     captions line up even when a row mixes square and landscape images. */
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .speciesPhotoRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .speciesPhotoRow:first-child {
+    grid-template-columns: minmax(0, 12fr) minmax(0, 9fr) minmax(0, 16fr);
+  }
+
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .photoGrid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr);
+  }
+
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] :is(.species, .photoCard).landingPhotoFrame {
+    align-self: stretch;
+  }
+}
+
+@media (min-width: 901px) {
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .hero {
+    grid-template-areas: "photo intro" "summary summary";
+  }
+
+  body[data-landing-media-layout="quito-birding-tour"][data-page-type="tour_detail"] .hero > .trustPanel .trustGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
