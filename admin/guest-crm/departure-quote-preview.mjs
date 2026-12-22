@@ -255,7 +255,8 @@ export function mountDepartureQuotePreview(panel, readLead) {
     if (!lead?.date || field("plan").hidden) return;
     const date = mode === "alternate" ? nextQuoteDate(lead.date) : lead.date;
     const entries = groupEntries.filter(entry => entry.scope.date === date);
-    const options = mode === "split"
+    const nextDayStandalone = mode === "alternate" && Boolean(date) && !entries.length && lead.guests >= 2;
+    const options = mode === "split" || nextDayStandalone
       ? [JEWELS, HALF_DAY, FULL_DAY].map(code => ({ code, entry: null }))
       : entries.flatMap(entry => [HALF_DAY, FULL_DAY, JEWELS].filter(code => groupMatchesTour(entry, code)).map(code => ({ code, entry })));
     for (const option of options) {
@@ -274,7 +275,8 @@ export function mountDepartureQuotePreview(panel, readLead) {
       button.setAttribute("aria-pressed", String(key === selection));
       const identity = el("span", "departure-quote__plan-name");
       identity.append(el("strong", "", `${product.name} · ${product.length}`),
-        el("span", "", entry ? entry.parties.map(party => party.name).join(" + ") : "Own guide and vehicle plan"));
+        el("span", "", entry ? entry.parties.map(party => party.name).join(" + ")
+          : nextDayStandalone ? "New departure · two-guest minimum met" : "Own guide and vehicle plan"));
       const range = quote.state === "priced"
         ? quote.minimum === quote.maximum ? usd(quote.minimum) : `${usd(quote.minimum)}–${usd(quote.maximum)}`
         : quote.state === "above" ? "Above price cap" : "Price to check";
@@ -294,23 +296,27 @@ export function mountDepartureQuotePreview(panel, readLead) {
       });
       return button;
     });
+    if (nextDayStandalone) rows.unshift(el("p", "departure-quote__quote-note",
+      "No compatible departure to join. Compare a new tour for this party."));
     if (!rows.length) rows.push(el("p", "departure-quote__quote-note", mode === "alternate"
-      ? "No compatible booked or deposit-held departure to join on this date."
+      ? "No compatible departure to join. A new departure for one guest needs manual review."
       : "No same-day departure to share. Compare a separate departure or check the next day."));
     field("summary").replaceChildren(...rows);
     if (focus) rows.find(row => row.dataset.quotePlan === selection)?.focus({ preventScroll: true });
 
     for (const entry of groupEntries) entry.element.hidden = entry !== chosen?.entry;
     field("activity").hidden = !chosen;
-    field("split-detail").hidden = mode !== "split";
+    const showStandalone = chosen && !chosen.entry;
+    field("split-detail").hidden = !showStandalone;
     for (const entry of groupEntries) {
       if (entry === chosen?.entry) entry.showTour(chosen.code);
     }
-    if (mode === "split" && chosen && renderedSplit !== chosen.key) {
+    if (showStandalone && renderedSplit !== chosen.key) {
       renderedSplit = chosen.key;
       const detail = el("article", "departure-quote__group");
       const key = costKey(date, null, chosen.code);
-      detail.append(el("h4", "", `Separate departure · ${QUOTE_PRODUCTS[chosen.code].name}`),
+      const title = nextDayStandalone ? `New departure · ${tourDate.format(new Date(date))}` : "Separate departure";
+      detail.append(el("h4", "", `${title} · ${QUOTE_PRODUCTS[chosen.code].name}`),
         el("p", "departure-quote__quote-note", `${lead.guests} guests on their own guide and vehicle plan. Quote uses this departure’s costs and revenue.`),
         amountField("All-in cost for this separate departure (USD)", costs.get(key), value => {
           costs.set(key, value);
