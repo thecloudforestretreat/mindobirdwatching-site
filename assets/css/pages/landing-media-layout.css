@@ -206,3 +206,111 @@ body[data-landing-media-layout="reviews"][data-page-type] .landingReviewsCarouse
     grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 5fr));
   }
 }
+
+/* The Mindo guides pair a portrait with the introduction and practical
+   facts. Keep the introduction first when the three blocks stack. */
+body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "photo" "facts";
+  align-items: start;
+  gap: 14px;
+}
+
+body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero > .heroCopy {
+  grid-area: intro;
+  min-width: 0;
+}
+
+body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero > .heroVisual {
+  grid-area: photo;
+  min-width: 0;
+}
+
+body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero > .heroVisual img {
+  flex: none;
+}
+
+body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts {
+  grid-area: facts;
+  min-width: 0;
+  margin: 0;
+}
+
+body[data-landing-media-layout="mindo-access"][data-page-type="guide_page"] .mindoHeroFacts {
+  padding: 0;
+  border: 0;
+}
+
+body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts :is(.grid2, .quickGrid) {
+  gap: 10px;
+}
+
+@media (min-width: 761px) {
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero {
+    grid-template-columns: minmax(0, 37%) minmax(0, 1fr);
+    grid-template-areas: "photo intro" "facts facts";
+    align-items: center;
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero > .landingPhotoFrame {
+    align-self: center;
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts :is(.grid2, .quickGrid) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts .trustBox {
+    padding: 12px;
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts .trustBox :is(strong, h3) {
+    margin: 0 0 4px;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts .trustBox p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts .trustBox p + p {
+    margin-top: 4px;
+  }
+}
+
+@media (min-width: 981px) {
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoGuideHero {
+    grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  }
+
+  body[data-landing-media-layout][data-page-type="guide_page"] .mindoHeroFacts :is(.grid2, .quickGrid) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison {
+    grid-template-columns: minmax(0, 54%) minmax(0, 1fr);
+  }
+
+  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison .activityBody {
+    padding: 20px;
+    gap: 9px;
+  }
+
+  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison h2 {
+    font-size: clamp(26px, 3vw, 32px);
+  }
+
+  body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"] .tourPhotoComparison .tourActions {
+    gap: 8px;
+    margin-top: 4px;
+  }
+}
+
+/* Reserve the bird carousel's native 4:3 height before lazy images load. */
+body[data-landing-media-layout="mindo-travel"][data-page-type="guide_page"][data-page-content-group] .tourPhotoCarousel .mbwSlide img {
+  aspect-ratio: auto 4 / 3;
+}
