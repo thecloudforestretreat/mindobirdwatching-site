@@ -8,11 +8,10 @@
 .departure-quote__body {
   container-type: inline-size;
   display: grid;
-  gap: 16px;
-  padding-top: 10px;
+  gap: 12px;
+  padding-top: 8px;
 }
 .departure-quote h4,
-.departure-quote h5,
 .departure-quote p { margin: 0; }
 .departure-quote__context,
 .departure-quote__quote-note,
@@ -22,83 +21,77 @@
   font-size: .84rem;
   line-height: 1.42;
 }
-.departure-quote__summary,
-.departure-quote__roster {
+.departure-quote__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.departure-quote .departure-quote__modes button {
+  padding: 6px 10px;
+  min-height: 36px;
+  font-size: .81rem;
+}
+.departure-quote .departure-quote__modes button[aria-pressed="true"] {
+  background: #dcebdd;
+  border-color: #5b8964;
+  color: #183a25;
+}
+.departure-quote__plan-layout {
   display: grid;
   gap: 12px;
   align-items: start;
 }
-@container (min-width: 720px) {
-  .departure-quote__summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .departure-quote__tour-heading { min-block-size: 4.25rem; }
+@container (min-width: 680px) {
+  .departure-quote__plan-layout:has(.departure-quote__activity:not([hidden])) {
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  }
 }
-@container (min-width: 580px) {
-  .departure-quote__roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.departure-quote__tour,
-.departure-quote__group {
-  min-inline-size: 0;
-  padding: 14px;
-  border: 1px solid #d2e2d4;
-  border-radius: 12px;
-  background: #f7fbf6;
-}
-.departure-quote__tour {
+.departure-quote__summary { display: grid; gap: 6px; }
+.departure-quote .departure-quote__plan-row {
   display: grid;
-  gap: 10px;
-}
-.departure-quote__tour-heading {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-}
-.departure-quote__tour-heading > span {
-  color: #46584f;
-  font-size: .74rem;
-  font-weight: 650;
-}
-.departure-quote__tour h4,
-.departure-quote__activity h4 {
-  color: #17432a;
-  font-size: 1rem;
-  line-height: 1.25;
-}
-.departure-quote__price {
-  display: grid;
-  gap: 8px;
-  padding: 11px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
   border: 1px solid #d5e1d7;
   border-radius: 8px;
   background: #fff;
+  text-align: start;
+  white-space: normal;
+  box-shadow: none;
 }
-.departure-quote__price h5 {
-  color: #263d30;
-  font-size: .85rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+.departure-quote .departure-quote__plan-row[aria-pressed="true"] {
+  background: #eff7ee;
+  border-color: #6b9972;
 }
-.departure-quote__bounds {
+.departure-quote__plan-name { display: grid; gap: 2px; min-width: 0; }
+.departure-quote__plan-name strong,
+.departure-quote__plan-rate { color: #183a25; font-size: .9rem; }
+.departure-quote__plan-name span,
+.departure-quote__plan-note {
+  color: #46584f;
+  font-size: .78rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.departure-quote__plan-rate { text-align: right; font-variant-numeric: tabular-nums; }
+.departure-quote__plan-note { grid-column: 1 / -1; }
+.departure-quote__plan-note[data-logistics-alert] { color: #754600; font-weight: 650; }
+.departure-quote__group {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding-block: 6px;
-  border-block: 1px solid #e2ede3;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 10px 12px;
+  border: 1px solid #d2e2d4;
+  border-radius: 10px;
+  background: #f7fbf6;
 }
-.departure-quote__bounds div + div { text-align: right; }
-.departure-quote__bounds dt { color: #46584f; font-size: .75rem; }
-.departure-quote__bounds dd {
-  margin: 0;
-  color: #183a25;
-  font-size: 1.36rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.departure-quote__price[data-state="above"] .departure-quote__bounds div:first-child dd { color: #8b3229; }
-.departure-quote__activity { display: grid; gap: 8px; }
-.departure-quote__group,
+.departure-quote__group h4 { color: #17432a; font-size: .95rem; }
 .departure-quote__party,
-.departure-quote__capacity-controls { display: grid; gap: 7px; }
+.departure-quote__capacity-controls { display: grid; gap: 5px; }
+.departure-quote__party { padding-top: 7px; border-top: 1px solid #d5e1d7; }
 .departure-quote__party-heading {
   display: flex;
   flex-wrap: wrap;
@@ -110,19 +103,10 @@
 .departure-quote__badge {
   padding: 2px 8px;
   border-radius: 999px;
-  background: #e9eeea;
-  color: #374b3d;
-  font-size: .73rem;
-  font-weight: 700;
-}
-.departure-quote__badge[data-stage="booked"],
-.departure-quote__badge[data-stage="deposit_paid"] {
   background: #d7ebd5;
   color: #194828;
-}
-.departure-quote__capacity-controls {
-  padding-top: 7px;
-  border-top: 1px solid #d5e1d7;
+  font-size: .73rem;
+  font-weight: 700;
 }
 .departure-quote__capacity,
 .departure-quote__capacity-error {
@@ -143,15 +127,16 @@
 .departure-quote__capacity-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 6px 10px;
   align-items: end;
-  margin-block: 8px;
+  margin-block: 3px;
 }
 .departure-quote__input {
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: 3px;
   color: #46584f;
   font-size: .81rem;
 }
 .departure-quote__input input { width: 8rem; }
+.departure-quote__alternate select { width: max-content; max-width: 100%; }
