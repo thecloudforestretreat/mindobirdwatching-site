@@ -126,8 +126,9 @@
   ]
 }
 </script>
+<link rel="stylesheet" href="/assets/css/pages/lodging-media-layout.css?v=lodging-media-v1"/>
 </head>
-<body class="globalOnlyPage recommendationsPage" data-css-cluster="recommendations" data-recommendation="mindoloft" data-page-content-group="recommendations" data-page-language="en" data-page-location="mindo" data-page-region="mindo" data-page-type="local_recommendation_page">
+<body data-lodging-media="detail" class="globalOnlyPage recommendationsPage" data-css-cluster="recommendations" data-recommendation="mindoloft" data-page-content-group="recommendations" data-page-language="en" data-page-location="mindo" data-page-region="mindo" data-page-type="local_recommendation_page">
 <div class="container">
 <div data-current-lang="en" id="siteHeader"></div>
 <nav aria-label="Language switch" class="rawLangLinks"><a aria-current="page" href="https://mindobirdwatching.com/recommendations/mindoloft/" hreflang="en" lang="en">English</a><a href="https://mindobirdwatching.com/es/recomendaciones/mindoloft/" hreflang="es" lang="es">Español</a></nav>
@@ -154,16 +155,15 @@
 </div>
 <div aria-label="Mindoloft visual overview" class="visualCard">
 <div class="heroCarousel" data-carousel="">
-<div class="heroSlide is-active"><img alt="Mindoloft exterior surrounded by cloud forest vegetation near Mindo" decoding="async" fetchpriority="high" height="1350" loading="eager" src="/recommendations/mindoloft/mindoloft_exterior_01.jpg" width="1080"/></div>
+<div class="heroSlide is-active" data-portrait><img alt="Mindoloft exterior surrounded by cloud forest vegetation near Mindo" decoding="async" fetchpriority="high" height="1350" loading="eager" src="/recommendations/mindoloft/mindoloft_exterior_01.jpg" width="1080"/></div>
 <div class="heroSlide"><img alt="Mindoloft bedroom with large windows facing the forest" decoding="async" height="1792" loading="lazy" src="/recommendations/mindoloft/mindoloft_room_01.jpg" width="2400"/></div>
-<div class="heroSlide"><img alt="Private outdoor jacuzzi at Mindoloft overlooking the forest" decoding="async" height="1448" loading="lazy" src="/recommendations/mindoloft/mindoloft_tub_01.jpg" width="1086"/></div>
+<div class="heroSlide" data-portrait><img alt="Private outdoor jacuzzi at Mindoloft overlooking the forest" decoding="async" height="1448" loading="lazy" src="/recommendations/mindoloft/mindoloft_tub_01.jpg" width="1086"/></div>
 <button aria-label="Previous image" class="carouselBtn prev" type="button">❮</button><button aria-label="Next image" class="carouselBtn next" type="button">❯</button>
 <div aria-hidden="true" class="heroOverlay"><span class="heroTag featured">Private forest stay</span><span class="heroTag">About 3 km from Mindo</span><span class="heroTag">Kitchen + jacuzzi</span></div>
 <div aria-label="Carousel navigation" class="carouselDots"><button aria-current="true" aria-label="Show image 1" class="carouselDot" type="button"></button><button aria-current="false" aria-label="Show image 2" class="carouselDot" type="button"></button><button aria-current="false" aria-label="Show image 3" class="carouselDot" type="button"></button></div>
 </div>
 <div class="visualFooter"><img alt="Mindoloft logo" decoding="async" height="768" loading="lazy" src="/recommendations/mindoloft/mindoloft_logo_color_01.png" width="1366"/><div><strong>Mindoloft</strong><span>A private base for independent cloud forest stays and early Mindo birding plans.</span></div></div>
 </div>
-</section>
 <section class="section recStaySummary" id="stay-summary" aria-labelledby="stay-summary-heading">
   <h2 class="sectionTitle" id="stay-summary-heading">Stay at a glance</h2>
   <dl class="recStaySummaryFacts">
@@ -171,6 +171,7 @@
     <div><dt>Breakfast</dt><dd>The host supplies ingredients for a full vegetarian breakfast that you can prepare any time in the loft kitchen.</dd></div>
     <div><dt>Tour pickup</dt><dd>Guide vehicles can enter and park on the property. Share the host’s arrival directions with your guide.</dd></div>
   </dl>
+</section>
 </section>
 <section class="section" id="stay-map" aria-labelledby="stay-map-heading">
   <div class="sectionHead"><h2 id="stay-map-heading">Where to find Mindoloft</h2></div>
@@ -227,9 +228,7 @@
 </main>
 <div id="siteFooter"></div>
 </div>
-<script>
-(function(){var carousel=document.querySelector('[data-carousel]');if(!carousel)return;var slides=[].slice.call(carousel.querySelectorAll('.heroSlide'));var dots=[].slice.call(carousel.querySelectorAll('.carouselDot'));var prev=carousel.querySelector('.carouselBtn.prev');var next=carousel.querySelector('.carouselBtn.next');var index=0;var timer=null;function render(){slides.forEach(function(slide,i){slide.classList.toggle('is-active',i===index);});dots.forEach(function(dot,i){dot.setAttribute('aria-current',i===index?'true':'false');});}function goTo(i){index=(i+slides.length)%slides.length;render();}function stop(){if(timer)window.clearInterval(timer);}function start(){stop();timer=window.setInterval(function(){goTo(index+1);},3000);}if(prev)prev.addEventListener('click',function(){goTo(index-1);start();});if(next)next.addEventListener('click',function(){goTo(index+1);start();});dots.forEach(function(dot,i){dot.addEventListener('click',function(){goTo(i);start();});});carousel.addEventListener('mouseenter',stop);carousel.addEventListener('mouseleave',start);carousel.addEventListener('focusin',stop);carousel.addEventListener('focusout',start);render();start();})();
-</script>
+<script defer src="/assets/js/lodging-carousels.js?v=lodging-media-v1"></script>
 <script defer src="/assets/js/includes.js?v=20261027-journey"></script>
 <script defer src="/assets/js/site.js?v=20261216-recommendations"></script>
 </body>

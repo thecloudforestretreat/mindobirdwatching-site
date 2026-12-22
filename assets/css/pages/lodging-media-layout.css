@@ -1,0 +1,240 @@
+/* The comparison cards keep a consistent frame as guests browse. A softened
+   copy of the current photo fills the area behind its full, original image. */
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recGrid3Featured {
+  grid-auto-rows: auto;
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recMedia {
+  aspect-ratio: 4 / 3;
+  max-height: none;
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recViewport {
+  touch-action: pan-y;
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recSlide {
+  isolation: isolate;
+  overflow: hidden;
+  background: #edf3e8;
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recSlide::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: var(--lodging-preview-photo) center / cover no-repeat;
+  filter: blur(18px) brightness(.72);
+  transform: scale(1.18);
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recSlide img {
+  object-fit: contain;
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recSlide::after {
+  content: none;
+}
+
+body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recNav {
+  width: 44px;
+  height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page-type="recommendations_hub_page"][data-lodging-media="hub"] .recTrack {
+    transition: none;
+  }
+}
+
+/* Keep the stay details beside shorter photos. The current photo, rather
+   than the text column or an arbitrary height, sizes the gallery. */
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .hero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "photos" "facts";
+  align-items: start;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .heroCard {
+  grid-area: intro;
+  min-height: 0;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .visualCard {
+  grid-area: photos;
+  grid-template-rows: auto auto;
+  min-width: 0;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .recStaySummary {
+  grid-area: facts;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (min-width: 981px) {
+  body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "intro photos" "intro facts";
+    grid-template-rows: auto 1fr;
+  }
+
+  body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .recStaySummaryFacts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .5rem;
+  }
+
+  body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .hero:has(.heroSlide:first-child[data-portrait]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 37%);
+    grid-template-areas: "intro photos" "facts facts";
+    grid-template-rows: auto auto;
+  }
+
+  body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .hero:has(.heroSlide:first-child[data-portrait]) .recStaySummaryFacts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .heroCarousel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  background: #edf3e8;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .heroSlide {
+  position: static;
+  display: none;
+  grid-area: 2 / 1 / 3 / -1;
+  touch-action: pan-y;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .heroSlide.is-active {
+  display: block;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] :is(.heroSlide, .stayImage, .experienceImage) img,
+body[data-page-type="planning_guide"][data-lodging-media="guide"] .heroVisual img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] :is(.carouselBtn, .carouselDots) {
+  position: static;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  transform: none;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselBtn.prev { grid-column: 1; }
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselDots { grid-column: 2; }
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselBtn.next { grid-column: 3; }
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselBtn {
+  margin: 4px 8px;
+  color: var(--forest);
+  background: #fff;
+  border-color: var(--line);
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselDots {
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselDot {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselDot::before {
+  width: 9px;
+  height: 9px;
+  content: "";
+  border-radius: 50%;
+  border: 1px solid var(--forest);
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselDot[aria-current="true"] {
+  background: transparent;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .carouselDot[aria-current="true"]::before {
+  background: var(--forest);
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .heroOverlay {
+  position: static;
+  grid-area: 3 / 1 / 4 / -1;
+  padding: 8px 12px;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] :is(.stayImage, .experienceImage) {
+  height: auto;
+  aspect-ratio: auto;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] :is(.stayGrid, .experienceGrid) {
+  align-items: start;
+}
+
+body[data-page-type="local_recommendation_page"][data-lodging-media="detail"] .experienceCard {
+  height: auto;
+}
+
+body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "photo" "answer";
+  align-items: start;
+}
+
+body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero > .heroCopy { grid-area: intro; }
+body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero > .heroVisual {
+  grid-area: photo;
+  min-height: 0;
+}
+body[data-page-type="planning_guide"][data-lodging-media="guide"] .heroVisual img { flex: none; }
+
+body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero > .section {
+  grid-area: answer;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (min-width: 981px) {
+  body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-areas: "intro photo" "intro answer";
+    grid-template-rows: auto 1fr;
+  }
+
+  body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero > .section .sectionHead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero .comparisonGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  body[data-page-type="planning_guide"][data-lodging-media="guide"] .adHero .comparisonGrid .sectionBox {
+    padding: 12px 14px;
+  }
+}
