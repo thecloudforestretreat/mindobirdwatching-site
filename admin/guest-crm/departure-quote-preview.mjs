@@ -5,7 +5,7 @@ const CUTOVER = "2027-01-01";
 export const QUOTE_PRODUCTS = Object.freeze({
   [JEWELS]: { name: "Jewels of the Morning Forest", length: "Half day", floor: 6000, cap: 6000, legacyCost: 3500 },
   [HALF_DAY]: { name: "Cock-of-the-Rock", length: "Half day", floor: 8500, cap: 10000, legacyCost: 6000 },
-  [FULL_DAY]: { name: "Quest", length: "Full day", floor: 0, cap: 12500, legacyCost: 8000 },
+  [FULL_DAY]: { name: "Quest", length: "Full day", floor: 0, sharedFloor: 11000, cap: 12500, legacyCost: 8000 },
 });
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -133,7 +133,8 @@ export function quoteTour({ code, date, guests, parties = [], tourTotals = new M
   const confirmedRevenueCents = totals.reduce((sum, cents) => sum + cents, 0);
   const result = calculateQuoteFromGuideCost({ grossCents, guests, ceilingCents: product.cap, confirmedRevenueCents });
   // Raise the minimum to the next $5. Rounding down would miss the margin.
-  const minimum = Math.max(product.floor, Math.ceil(result.minimumCents / 500) * 500);
+  const floor = parties.length ? product.sharedFloor ?? product.floor : product.floor;
+  const minimum = Math.max(floor, Math.ceil(result.minimumCents / 500) * 500);
   const basis = { grossCents, marginMinimum: result.minimumCents };
   if (minimum > product.cap) return { state: "above", minimum, maximum: product.cap, reason: "30% minimum exceeds the cap.", basis };
   if (groupSize > guests && groupSize - guests < 2) {
