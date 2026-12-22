@@ -87,17 +87,24 @@ export function projectDepartureSeats(lead, group, capacity) {
     exceedsLimit: ifJoined > limit };
 }
 
-export function quoteTour({ code, date, guests, parties = [], tourTotals = new Map(), agreedCost = 0 }) {
-  const product = QUOTE_PRODUCTS[code];
-  const count = productCode => parties.filter(p => p.productCode === productCode).reduce((sum, p) => sum + p.guests, 0)
+function quoteGuestCount(code, guests, parties, productCode) {
+  return parties.filter(p => p.productCode === productCode).reduce((sum, p) => sum + p.guests, 0)
     + (code === productCode ? guests : 0);
+}
+
+export function quoteTour({ code, date, guests, parties = [], tourTotals = new Map(), agreedCost = 0, capacity = null }) {
+  const product = QUOTE_PRODUCTS[code];
+  const count = productCode => quoteGuestCount(code, guests, parties, productCode);
   const groupSize = guests + parties.reduce((sum, p) => sum + p.guests, 0);
   const totals = parties.map(p => tourTotals.get(p.id) || p.revenueCents);
   const oneFullDayMixed = parties.length && count(FULL_DAY) === 1 && count(HALF_DAY) > 0;
   const review = reason => ({ state: "review", minimum: null, maximum: product.cap, reason });
   if (groupSize > DEPARTURE_GUEST_LIMIT) {
-    return { state: "review", minimum: null, maximum: null,
-      reason: `${groupSize} guests · Pricing needs review for groups over four.` };
+    const reason = !agreedCost ? `Enter the all-in guide cost for ${groupSize} guests.`
+      : capacity == null ? `Confirm capacity for ${groupSize} guests or enter a test capacity.`
+      : capacity < groupSize ? `Capacity ${capacity} is below the ${groupSize} seats needed.`
+      : totals.some(cents => !cents) ? "Existing tour price needed." : "";
+    if (reason) return { state: "review", minimum: null, maximum: null, reason };
   }
   if (groupSize === 1) return review("Solo pricing needs review.");
   if (totals.some(cents => !cents)) return review("Existing tour price needed.");
@@ -145,17 +152,20 @@ function priceBounds({ minimum, maximum }) {
   return bounds;
 }
 
+const capacityForPreview = entry => entry.testCapacity ?? entry.saved?.capacity ?? null;
+
 function capacityLabel(lead, entry) {
-  const saved = entry.saved?.capacity ?? null;
-  const seats = projectDepartureSeats(lead, entry, saved);
-  if (saved === null) {
+  const limit = capacityForPreview(entry);
+  const seats = projectDepartureSeats(lead, entry, limit);
+  if (limit === null) {
     if (entry.members) return `${seats.ifJoined} seats needed · Confirm shared capacity`;
     const estimate = seats.exceedsLimit ? `over the ${DEPARTURE_GUEST_LIMIT}-guest planning limit`
       : `${seats.spotsLeft} estimated left`;
     return `Capacity needs confirmation · ${estimate}`;
   }
-  return seats.exceedsLimit ? `0 left · Capacity ${saved}, needs ${seats.ifJoined}`
-    : `${seats.spotsLeft} left if they join · Capacity ${saved}`;
+  const label = entry.testCapacity == null ? "Capacity" : "Test capacity";
+  return seats.exceedsLimit ? `0 left · ${label} ${limit}, needs ${seats.ifJoined}`
+    : `${seats.spotsLeft} left if they join · ${label} ${limit}`;
 }
 
 export function mountDepartureQuotePreview(panel, readLead) {
@@ -193,6 +203,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
   const tourTotals = new Map();
   const paidTotals = new Map();
   const costs = new Map();
+  const testCapacities = new Map();
   const depositLookups = new Map();
   let depositDetails = [];
   let groupEntries = [];
@@ -227,8 +238,9 @@ export function mountDepartureQuotePreview(panel, readLead) {
       const options = groupEntries.filter(entry => groupMatchesTour(entry, code));
       for (const entry of options.length ? options : [null]) {
         const scenario = el("section", "departure-quote__price");
+        const agreedCost = entry ? costs.get(`${entry.key}:${code}`) : 0;
         const quote = quoteTour({ code, date: lead.date, guests: lead.guests, parties: entry?.parties,
-          tourTotals, agreedCost: entry ? costs.get(entry.key) : 0 });
+          tourTotals, agreedCost, capacity: entry ? capacityForPreview(entry) : null });
         scenario.dataset.state = quote.state;
         const names = entry?.parties.map(p => p.name).join(" + ");
         scenario.append(el("h5", "", entry?.members ? `Shared morning · ${names}`
@@ -236,8 +248,15 @@ export function mountDepartureQuotePreview(panel, readLead) {
         if (quote.reason) scenario.append(el("p", "departure-quote__quote-note", quote.reason));
         if (entry) {
           const capacity = el("p", "departure-quote__capacity", capacityLabel(lead, entry));
-          if (entry.saved?.capacity != null && !projectDepartureSeats(lead, entry, entry.saved.capacity).exceedsLimit) capacity.dataset.state = "confirmed";
+          if (entry.testCapacity == null && entry.saved?.capacity != null
+              && !projectDepartureSeats(lead, entry, entry.saved.capacity).exceedsLimit) capacity.dataset.state = "confirmed";
           scenario.append(capacity);
+          if (agreedCost && quote.state === "priced") {
+            const count = productCode => quoteGuestCount(code, lead.guests, entry.parties, productCode);
+            const mix = code === JEWELS ? ""
+              : `${count(HALF_DAY)} half-day · ${count(FULL_DAY)} full-day · `;
+            scenario.append(el("p", "departure-quote__quote-note", `${mix}${usd(agreedCost)} guide cost before reserve`));
+          }
           if (entry.members) {
             scenario.append(el("p", "departure-quote__quote-note", "Confirm who is on the shared morning before quoting."));
           } else if (entry.scope.kind === "inquiry" || !lead.departureId) {
@@ -261,6 +280,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     Object.assign(input, { type: "number", min: "0.01", max: "100000", step: "0.01", inputMode: "decimal",
       value: value ? String(value / 100) : "" });
     input.addEventListener("input", () => set(digitCents(input)));
+    input.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
     wrapper.append(input);
     return wrapper;
   }
@@ -346,10 +366,10 @@ export function mountDepartureQuotePreview(panel, readLead) {
       }
     };
     function update() {
-      const seats = projectDepartureSeats(currentLead, entry, entry.saved?.capacity);
+      const seats = projectDepartureSeats(currentLead, entry, capacityForPreview(entry));
       counts.textContent = `${seats.confirmed} booked · ${seats.depositPaid} held by deposit · ${seats.ifJoined} if lead joins`;
       status.textContent = capacityLabel(currentLead, entry);
-      status.dataset.state = entry.saved?.capacity != null && !seats.exceedsLimit ? "confirmed" : "review";
+      status.dataset.state = entry.testCapacity == null && entry.saved?.capacity != null && !seats.exceedsLimit ? "confirmed" : "review";
       if (draftRevision === null) input.value = entry.saved?.capacity ?? "";
       confirm.disabled = clear.disabled = entry.busy || !entry.saved;
       clear.hidden = entry.saved?.capacity == null;
@@ -372,16 +392,31 @@ export function mountDepartureQuotePreview(panel, readLead) {
     buttons.append(capacity, confirm, clear);
     settings.append(buttons, reasons);
     controls.append(counts, status, settings);
-    const fullDayGuests = entry.parties.filter(p => p.productCode === FULL_DAY).reduce((sum, p) => sum + p.guests, 0);
-    if (fullDayGuests === 1) {
-      const review = el("details", "departure-quote__scenario");
-      review.append(el("summary", "", "Check mixed-tour margin"),
-        amountField("Agreed group cost before reserve (USD)", costs.get(entry.key), value => {
-          costs.set(entry.key, value);
-          renderQuotes();
-        }));
-      controls.append(review);
+    const review = el("details", "departure-quote__scenario");
+    review.append(el("summary", "", "Test all-in guide cost and capacity"));
+    const inputs = el("div", "departure-quote__inputs");
+    const testLabel = el("label", "departure-quote__input", "Capacity for this preview");
+    const testInput = el("input");
+    Object.assign(testInput, { type: "number", min: "1", max: "999", step: "1", inputMode: "numeric",
+      value: entry.testCapacity ?? "" });
+    testInput.addEventListener("input", () => {
+      entry.testCapacity = testInput.validity.valid && Number.isSafeInteger(testInput.valueAsNumber) ? testInput.valueAsNumber : null;
+      testCapacities.set(entry.key, entry.testCapacity);
+      update();
+      renderQuotes();
+    });
+    testInput.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
+    testLabel.append(testInput);
+    inputs.append(testLabel);
+    for (const code of Object.keys(QUOTE_PRODUCTS).filter(code => groupMatchesTour(entry, code))) {
+      const key = `${entry.key}:${code}`;
+      inputs.append(amountField(`${code} all-in guide cost before reserve (USD)`, costs.get(key), value => {
+        costs.set(key, value);
+        renderQuotes();
+      }));
     }
+    review.append(inputs, el("p", "departure-quote__quote-note", "Enter the whole departure cost for each option. These inputs apply only to this preview."));
+    controls.append(review);
     update();
     return controls;
   }
@@ -423,6 +458,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
       tourTotals.clear();
       paidTotals.clear();
       costs.clear();
+      testCapacities.clear();
       field("test-guests").value = field("test-price").value = "";
     }
     const key = JSON.stringify([identity, lead.parties, valid]);
@@ -446,6 +482,7 @@ export function mountDepartureQuotePreview(panel, readLead) {
     const sharedMorning = !lead.departureId && sharedMorningCandidate(groupEntries);
     if (sharedMorning) groupEntries = [sharedMorning, ...groupEntries.filter(entry => !sharedMorning.members.includes(entry))];
     const existing = groupEntries.map(entry => {
+      entry.testCapacity = testCapacities.get(entry.key) ?? null;
       const group = el("article", "departure-quote__group");
       if (entry.members) group.append(el("h4", "", "Shared morning · Roster to confirm"));
       group.append(...entry.parties.map(partyRow), capacityControls(entry));

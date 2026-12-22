@@ -1,4 +1,4 @@
-import { mountDepartureQuotePreview, QUOTE_PRODUCTS } from "./departure-quote-preview.mjs?v=20261221-shared";
+import { mountDepartureQuotePreview, QUOTE_PRODUCTS } from "./departure-quote-preview.mjs?v=20261221-guide-cost";
 
 const moneyCents = value => {
   const amount = String(value ?? "").trim().replace(/[$,]/g, "");
