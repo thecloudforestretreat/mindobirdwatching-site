@@ -46,7 +46,7 @@ async function readStripeDeposit(inquiryId) {
 export function groupQuoteParties(lead) {
   const groups = new Map();
   for (const party of lead.parties) {
-    if (!activeParty(party)) continue;
+    if (!activeParty(party) || party.date !== lead.date) continue;
     const compatibleGroup = party.productCode === JEWELS ? "jewels" : "cock-and-quest";
     const scope = { date: lead.date, kind: party.departureId ? "departure" : "inquiry",
       id: party.departureId || party.inquiryId || party.id };
@@ -55,6 +55,22 @@ export function groupQuoteParties(lead) {
     groups.get(key).parties.push(party);
   }
   return [...groups.values()];
+}
+
+export function sharedMorningCandidate(groups) {
+  // Keep confirmed departure assignments intact. Show a combined scenario only
+  // when there is one unassigned party of two or more for each compatible tour.
+  const unassigned = groups.filter(group => group.scope.kind === "inquiry" && group.parties.length === 1);
+  const forTour = code => unassigned.filter(group => group.parties[0].productCode === code && group.parties[0].guests >= 2);
+  const half = forTour(HALF_DAY);
+  const full = forTour(FULL_DAY);
+  if (half.length !== 1 || full.length !== 1) return null;
+  const members = [half[0], full[0]];
+  const ids = members.map(group => group.scope.id).sort();
+  if (ids[0] === ids[1]) return null;
+  const id = `shared-morning:${ids.join(":")}`;
+  return { key: id, scope: { date: half[0].scope.date, kind: "departure", id },
+    parties: members.flatMap(group => group.parties), members };
 }
 
 function groupMatchesTour(group, code) {
@@ -79,7 +95,10 @@ export function quoteTour({ code, date, guests, parties = [], tourTotals = new M
   const totals = parties.map(p => tourTotals.get(p.id) || p.revenueCents);
   const oneFullDayMixed = parties.length && count(FULL_DAY) === 1 && count(HALF_DAY) > 0;
   const review = reason => ({ state: "review", minimum: null, maximum: product.cap, reason });
-  if (groupSize > DEPARTURE_GUEST_LIMIT) return review("Group exceeds four guests. Confirm group pricing.");
+  if (groupSize > DEPARTURE_GUEST_LIMIT) {
+    return { state: "review", minimum: null, maximum: null,
+      reason: `${groupSize} guests · Pricing needs review for groups over four.` };
+  }
   if (groupSize === 1) return review("Solo pricing needs review.");
   if (totals.some(cents => !cents)) return review("Existing tour price needed.");
   if (oneFullDayMixed && !agreedCost) {
@@ -130,6 +149,7 @@ function capacityLabel(lead, entry) {
   const saved = entry.saved?.capacity ?? null;
   const seats = projectDepartureSeats(lead, entry, saved);
   if (saved === null) {
+    if (entry.members) return `${seats.ifJoined} seats needed · Confirm shared capacity`;
     const estimate = seats.exceedsLimit ? `over the ${DEPARTURE_GUEST_LIMIT}-guest planning limit`
       : `${seats.spotsLeft} estimated left`;
     return `Capacity needs confirmation · ${estimate}`;
@@ -211,13 +231,16 @@ export function mountDepartureQuotePreview(panel, readLead) {
           tourTotals, agreedCost: entry ? costs.get(entry.key) : 0 });
         scenario.dataset.state = quote.state;
         const names = entry?.parties.map(p => p.name).join(" + ");
-        scenario.append(el("h5", "", names ? `Join ${names}` : "Separate departure"), priceBounds(quote));
+        scenario.append(el("h5", "", entry?.members ? `Shared morning · ${names}`
+          : names ? `Join ${names}` : "Separate departure"), priceBounds(quote));
         if (quote.reason) scenario.append(el("p", "departure-quote__quote-note", quote.reason));
         if (entry) {
           const capacity = el("p", "departure-quote__capacity", capacityLabel(lead, entry));
           if (entry.saved?.capacity != null && !projectDepartureSeats(lead, entry, entry.saved.capacity).exceedsLimit) capacity.dataset.state = "confirmed";
           scenario.append(capacity);
-          if (entry.scope.kind === "inquiry" || !lead.departureId) {
+          if (entry.members) {
+            scenario.append(el("p", "departure-quote__quote-note", "Confirm who is on the shared morning before quoting."));
+          } else if (entry.scope.kind === "inquiry" || !lead.departureId) {
             scenario.append(el("p", "departure-quote__quote-note", "Confirm shared timing and pickup."));
           } else if (entry.scope.id !== lead.departureId) {
             scenario.append(el("p", "departure-quote__quote-note", "Different departure. Confirm reassignment."));
@@ -420,8 +443,11 @@ export function mountDepartureQuotePreview(panel, readLead) {
     context.textContent = `${tourDate.format(date)} · ${lead.guests} new ${lead.guests === 1 ? "guest" : "guests"} · ${ratePeriod} · USD per guest · 30% margin · 5% estimated fees · $5 reserve separate`;
     groupEntries = groupQuoteParties(lead);
     groupEntries.sort((a, b) => Number(b.parties.some(p => p.stage === "booked")) - Number(a.parties.some(p => p.stage === "booked")));
+    const sharedMorning = !lead.departureId && sharedMorningCandidate(groupEntries);
+    if (sharedMorning) groupEntries = [sharedMorning, ...groupEntries.filter(entry => !sharedMorning.members.includes(entry))];
     const existing = groupEntries.map(entry => {
       const group = el("article", "departure-quote__group");
+      if (entry.members) group.append(el("h4", "", "Shared morning · Roster to confirm"));
       group.append(...entry.parties.map(partyRow), capacityControls(entry));
       return group;
     });
