@@ -13,11 +13,11 @@ export async function onRequestGet({request, env}) {
 export async function onRequestPost({request, env}) {
   const denied = await authorize(request);
   if (denied) return denied;
-  if (request.headers.get("Origin") !== new URL(request.url).origin) return reply(403,{ok:false});
-  if (!env.N8N_CRM_ADMIN_TOKEN) return reply(503,{ok:false});
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return reply(403,{ok:false,error:"origin_rejected"});
+  if (!env.N8N_CRM_ADMIN_TOKEN) return reply(503,{ok:false,error:"gateway_not_configured"});
   const body = await request.json().catch(()=>null);
   const assignmentId = body?.assignment_id;
-  if (typeof assignmentId !== "string" || !/^ASN-[a-z0-9-]{4,70}$/i.test(assignmentId)) return reply(400,{ok:false});
+  if (typeof assignmentId !== "string" || !/^ASN-[a-z0-9-]{4,70}$/i.test(assignmentId)) return reply(400,{ok:false,error:"invalid_assignment"});
   try {
     const response = await fetch(webhook,{
       method:"POST",
@@ -26,13 +26,13 @@ export async function onRequestPost({request, env}) {
       redirect:"error",
       signal:AbortSignal.timeout(12000)
     });
-    if(!response.ok)return reply(502,{ok:false});
-    const result = await response.json();
+    if(!response.ok)return reply(502,{ok:false,error:"calendar_gateway_"+response.status});
+    const result = await response.json().catch(()=>null);
     const row = result?.record;
-    if(!result?.ok||row?.assignment_id!==assignmentId||!statuses.test(row.calendar_sync_status))return reply(502,{ok:false});
+    if(!result?.ok||row?.assignment_id!==assignmentId||!statuses.test(row.calendar_sync_status))return reply(502,{ok:false,error:"calendar_status_unverified"});
     return reply(200,{ok:true,assignment_id:assignmentId,calendar_sync_status:row.calendar_sync_status,
       google_calendar_event_id:row.google_calendar_event_id,status_saved:result.status_saved!==false});
   } catch {
-    return reply(502,{ok:false});
+    return reply(502,{ok:false,error:"calendar_gateway_unavailable"});
   }
 }

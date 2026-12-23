@@ -3220,7 +3220,7 @@
               const response=await fetch("/api/admin/crm-guide-invite",{method:"POST",headers:{"Content-Type":"application/json"},
                 body:JSON.stringify({assignment_id:id})});
               const result=await response.json();
-              if(!response.ok||!result.ok||result.assignment_id!==id||result.google_calendar_event_id!==row.google_calendar_event_id)throw new Error("Calendar check unavailable");
+              if(!response.ok||!result.ok||result.assignment_id!==id||result.google_calendar_event_id!==row.google_calendar_event_id)throw new Error(result.error||"calendar_status_unverified");
               guideStatusChecks.set(key,Date.now()+(result.status_saved?300000:60000));
               guideStatusMessages.set(id,result.status_saved?"Calendar guest list checked":"Calendar checked · CRM status save pending");
               if(state.selectedId!==inquiryId)return;
@@ -3232,9 +3232,10 @@
               }
               if(/^guide_(invited|accepted|declined|tentative)/.test(result.calendar_sync_status))unconfirmedGuideInvites.delete(id);
               renderAssignments();
-            }catch{
+            }catch(error){
               guideStatusChecks.set(key,Date.now()+60000);
               guideStatusMessages.set(id,"Calendar guest list unavailable");
+              console.warn("Calendar guest status check:",error.message);
               if(state.selectedId===inquiryId)renderAssignments();
             }finally{
               guideStatusInFlight.delete(key);
