@@ -3194,6 +3194,7 @@
         const target=providerSortName(item.provider_name==="Other"?(item.provider_name_other||""):item.provider_name);
         return (state.providers||[]).find(row=>providerSortName(row.provider_name)===target)||null;
       }
+      const unconfirmedGuideInvites=new Set();
       function assignmentCalendarState(item){
         const sync=clean(item.calendar_sync_status).toLowerCase();
         if(["completed","cancelled"].includes(normalizeStatus(item.assignment_status)))return {label:labelStatus(normalizeStatus(item.assignment_status)),tone:"pending",canInvite:false,invited:false,closed:true};
@@ -3203,6 +3204,7 @@
         const invitation=sync.replace(/_end_tbd$/,"");
         const invitationLabels={guide_invited:"Guide Invited",guide_accepted:"Guide Accepted",guide_declined:"Guide Declined",guide_tentative:"Guide Tentative"};
         if(invitationLabels[invitation])return {label:invitationLabels[invitation]+(sync.endsWith("_end_tbd")?" - End TBD":""),tone:invitation==="guide_declined"?"error":"invited",canInvite:false,invited:true};
+        if(unconfirmedGuideInvites.has(item.assignment_id))return {label:"Invite unconfirmed · check Calendar",tone:"pending",canInvite:false,invited:false};
         if(invitation==="guide_invitation_review"){
           const providerName=clean(item.provider_name)==="Other"?clean(item.provider_name_other):clean(item.provider_name);
           const canReplace=Boolean(inviteEnabled&&email&&!/^pending$/i.test(email));
@@ -3245,18 +3247,34 @@
           const email=provider&&clean(provider.google_calendar_email||provider.provider_email||provider.email);
           const calendarState=assignmentCalendarState(item);
           const providerName=clean(item.provider_name)==="Other"?clean(item.provider_name_other):clean(item.provider_name);
+          if(!calendarState.canInvite)return;
           if(!email){showToast("This provider does not have a Google Calendar email");return;}
           const confirmation=calendarState.replaceInvite
             ? `Replace the current Google Calendar guest with ${providerName||"the assigned provider"} (${email})? This updates the existing event and sends the invitation to the assigned provider.`
             : `Send Google Calendar invitation to ${email}?`;
           if(!confirm(confirmation)) return;
+          const inquiryId=getSelected()?.inquiry_id;
+          const assignmentId=item.assignment_id;
           button.disabled=true;
+          unconfirmedGuideInvites.add(assignmentId);
           try{
-            const result=await api("invite_assignment_provider",{assignment_id:item.assignment_id,created_by:els.assignmentStaff?.value||"JPG",guest_phone:(clean(els.phoneInput.value)||clean(getSelected()?.phone_number)||clean(getSelected()?.phone_normalized)||clean(getSelected()?.phone_raw)||"")});
-            await loadGuestWorkspace();
-            showToast(result&&result.guide_invited?"Guide invitation sent":"Guide invitation completed");
-          }catch(error){showToast(error.message);}
-          finally{button.disabled=false;}
+            await api("invite_assignment_provider",{assignment_id:assignmentId,created_by:els.assignmentStaff?.value||"JPG",guest_phone:(clean(els.phoneInput.value)||clean(getSelected()?.phone_number)||clean(getSelected()?.phone_normalized)||clean(getSelected()?.phone_raw)||"")});
+          }catch(error){
+            // The Calendar write can succeed before the CRM response fails.
+            // Check the saved status without replaying the invitation.
+          }
+          if(getSelected()?.inquiry_id!==inquiryId)return;
+          await loadGuestWorkspace();
+          if(getSelected()?.inquiry_id!==inquiryId)return;
+          const saved=state.assignments.find(row=>row.assignment_id===assignmentId);
+          const invitation=saved&&assignmentCalendarState(saved);
+          if(invitation?.invited){
+            unconfirmedGuideInvites.delete(assignmentId);
+            showToast(invitation.label);
+          }else{
+            showToast("CRM could not verify the invitation. Open Event and check the guest list before sending again.","caution");
+          }
+          renderAssignments();
           return;
         }
         if(!confirm("Remove this assignment?"))return;try{await api("delete_assignment",{assignment:{...item}});await loadGuestWorkspace();showToast("Assignment removed");}catch(error){showToast(error.message);}
