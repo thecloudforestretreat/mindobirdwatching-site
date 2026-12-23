@@ -4,6 +4,12 @@ const webhook = "https://n8n.mindobirdwatching.com/webhook/mbw-crm-reconcile-gui
 const statuses = /^(synced|guide_invitation_review|guide_invited|guide_accepted|guide_declined|guide_tentative)(?:_end_tbd)?$/;
 const reply = (status, body) => Response.json(body, {status,headers:{"Cache-Control":"private, no-store"}});
 
+export async function onRequestGet({request, env}) {
+  const denied = await authorize(request);
+  if (denied) return denied;
+  return reply(200,{ok:Boolean(env.N8N_CRM_ADMIN_TOKEN)});
+}
+
 export async function onRequestPost({request, env}) {
   const denied = await authorize(request);
   if (denied) return denied;
