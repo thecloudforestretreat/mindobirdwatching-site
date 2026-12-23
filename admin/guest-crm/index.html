@@ -3026,6 +3026,9 @@
         state.workspaceError=results.some(result=>result.status==="rejected")?"Some guest details could not be refreshed. Existing assignments are retained; retry Refresh CRM.":"";
         render();
         if(state.workspaceError)showToast(state.workspaceError);
+        if(results[1].status==="fulfilled"&&!document.getElementById("assignmentsSectionBody").hidden){
+          void reconcileGuideStatuses(currentAssignmentRows(record),requestedId);
+        }
       }
       function localDateTimeValue(date){ const d=date?new Date(date):new Date(); if(Number.isNaN(d.getTime())) return ""; const off=d.getTimezoneOffset(); return new Date(d.getTime()-off*60000).toISOString().slice(0,16); }
       function resetCommunicationContext(record){
@@ -3195,6 +3198,49 @@
         return (state.providers||[]).find(row=>providerSortName(row.provider_name)===target)||null;
       }
       const unconfirmedGuideInvites=new Set();
+      const guideStatusChecks=new Map();
+      const guideStatusInFlight=new Map();
+      function canReconcileGuideStatus(row){
+        return Boolean(row.google_calendar_event_id&&assignmentCalendarProvider(row))&&
+          !["completed","cancelled"].includes(normalizeStatus(row.assignment_status))&&
+          /^(synced|guide_invitation_review|guide_invited|guide_accepted|guide_declined|guide_tentative|invite_error)(?:_end_tbd)?$/.test(clean(row.calendar_sync_status));
+      }
+      async function reconcileGuideStatuses(rows, inquiryId, force=false){
+        if(location.origin!=="https://admin.mindobirdwatching.com")return;
+        for(const row of rows){
+          if(state.selectedId!==inquiryId)return;
+          if(!canReconcileGuideStatus(row))continue;
+          const id=row.assignment_id;
+          const key=[id,row.google_calendar_event_id,row.provider_id,row.provider_name].join("|");
+          if(guideStatusInFlight.has(key)){await guideStatusInFlight.get(key);continue;}
+          if(!force&&(guideStatusChecks.get(key)||0)>Date.now())continue;
+          const check=(async()=>{
+            try{
+              const response=await fetch("/api/admin/crm-guide-invite",{method:"POST",headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({assignment_id:id})});
+              const result=await response.json();
+              if(!response.ok||!result.ok||result.assignment_id!==id||result.google_calendar_event_id!==row.google_calendar_event_id)throw new Error("Calendar check unavailable");
+              guideStatusChecks.set(key,Date.now()+(result.status_saved?300000:60000));
+              if(state.selectedId!==inquiryId)return;
+              for(const item of [...state.assignments,...(state.allAssignments||[])]){
+                if(item.assignment_id===id&&item.google_calendar_event_id===row.google_calendar_event_id&&item.provider_name===row.provider_name){
+                  item.calendar_sync_status=result.calendar_sync_status;
+                  item.calendar_sync_error="";
+                }
+              }
+              if(/^guide_(invited|accepted|declined|tentative)/.test(result.calendar_sync_status))unconfirmedGuideInvites.delete(id);
+              renderAssignments();
+            }catch{
+              guideStatusChecks.set(key,Date.now()+60000);
+            }finally{
+              guideStatusInFlight.delete(key);
+            }
+          })();
+          guideStatusInFlight.set(key,check);
+          await check;
+        }
+      }
+
       function assignmentCalendarState(item){
         const sync=clean(item.calendar_sync_status).toLowerCase();
         if(["completed","cancelled"].includes(normalizeStatus(item.assignment_status)))return {label:labelStatus(normalizeStatus(item.assignment_status)),tone:"pending",canInvite:false,invited:false,closed:true};
@@ -3258,7 +3304,7 @@
           button.disabled=true;
           unconfirmedGuideInvites.add(assignmentId);
           try{
-            await api("invite_assignment_provider",{assignment_id:assignmentId,created_by:els.assignmentStaff?.value||"JPG",guest_phone:(clean(els.phoneInput.value)||clean(getSelected()?.phone_number)||clean(getSelected()?.phone_normalized)||clean(getSelected()?.phone_raw)||"")});
+            await api("invite_assignment_provider",{assignment_id:assignmentId,replace_existing_guest:Boolean(calendarState.replaceInvite),created_by:els.assignmentStaff?.value||"JPG",guest_phone:(clean(els.phoneInput.value)||clean(getSelected()?.phone_number)||clean(getSelected()?.phone_normalized)||clean(getSelected()?.phone_raw)||"")});
           }catch(error){
             // The Calendar write can succeed before the CRM response fails.
             // Check the saved status without replaying the invitation.
@@ -3267,6 +3313,8 @@
           await loadGuestWorkspace();
           if(getSelected()?.inquiry_id!==inquiryId)return;
           const saved=state.assignments.find(row=>row.assignment_id===assignmentId);
+          if(saved&&!assignmentCalendarState(saved).invited)await reconcileGuideStatuses([saved],inquiryId,true);
+          if(getSelected()?.inquiry_id!==inquiryId)return;
           const invitation=saved&&assignmentCalendarState(saved);
           if(invitation?.invited){
             unconfirmedGuideInvites.delete(assignmentId);

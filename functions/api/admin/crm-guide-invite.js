@@ -1,0 +1,32 @@
+import {authorize} from "../whatsapp/index.js";
+
+const webhook = "https://n8n.mindobirdwatching.com/webhook/mbw-crm-reconcile-guide-invite";
+const statuses = /^(synced|guide_invitation_review|guide_invited|guide_accepted|guide_declined|guide_tentative)(?:_end_tbd)?$/;
+const reply = (status, body) => Response.json(body, {status,headers:{"Cache-Control":"private, no-store"}});
+
+export async function onRequestPost({request, env}) {
+  const denied = await authorize(request);
+  if (denied) return denied;
+  if (request.headers.get("Origin") !== new URL(request.url).origin) return reply(403,{ok:false});
+  if (!env.N8N_CRM_ADMIN_TOKEN) return reply(503,{ok:false});
+  const body = await request.json().catch(()=>null);
+  const assignmentId = body?.assignment_id;
+  if (typeof assignmentId !== "string" || !/^ASN-[a-z0-9-]{4,70}$/i.test(assignmentId)) return reply(400,{ok:false});
+  try {
+    const response = await fetch(webhook,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-MBW-CRM-Key":env.N8N_CRM_ADMIN_TOKEN},
+      body:JSON.stringify({action:"reconcile_assignment_invite",assignment_id:assignmentId}),
+      redirect:"error",
+      signal:AbortSignal.timeout(12000)
+    });
+    if(!response.ok)return reply(502,{ok:false});
+    const result = await response.json();
+    const row = result?.record;
+    if(!result?.ok||row?.assignment_id!==assignmentId||!statuses.test(row.calendar_sync_status))return reply(502,{ok:false});
+    return reply(200,{ok:true,assignment_id:assignmentId,calendar_sync_status:row.calendar_sync_status,
+      google_calendar_event_id:row.google_calendar_event_id,status_saved:result.status_saved!==false});
+  } catch {
+    return reply(502,{ok:false});
+  }
+}
