@@ -703,7 +703,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/js/crm-product-emojis.js?v=20261211"></script>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
-  <script src="/assets/js/inquiry-attribution.js?v=20261211-contact-qa"></script>
+  <script src="/assets/js/inquiry-attribution.js?v=20261223-whatsapp-pages"></script>
   <script>
     (function(){
       "use strict";
@@ -2515,7 +2515,9 @@
       const cards=[["Contact channel",record.source_type||"Not recorded"],["Captured marketing source",evidence.source||"Unknown"],["Guest-reported source",evidence.guest.source||"Not provided"],["Message page",evidence.guest.page||"Not provided"]];
       if (["site_contact","site_book_tour"].includes(record.source_type)) cards.push(["Form submission page",attributionValue(record,"source_page")||"Not recorded"]);
       const grid=items=>`<div class="attributionGrid">${items.map(([label,value])=>`<div class="attributionItem"><b>${esc(label)}</b><span>${esc(value)}</span></div>`).join("")}</div>`;
-      els.attributionPanelBody.innerHTML=`<p>${esc(evidence.explanation)}</p>${grid(cards)}<details><summary>Captured reference details (${rows.length})</summary>${grid(rows.map(item=>[item.label,item.value]))}</details>`;
+      const messagePages=window.MBWInquiryEvidence.whatsappPages(record);
+      const pageHistory=messagePages.length?`<h4>WhatsApp message pages</h4>${grid(messagePages.map(({primary,page,reference})=>[primary?"Primary reference":"Linked reference",page+" · "+reference]))}`:"";
+      els.attributionPanelBody.innerHTML=`<p>${esc(evidence.explanation)}</p>${grid(cards)}${pageHistory}<details><summary>Captured reference details (${rows.length})</summary>${grid(rows.map(item=>[item.label,item.value]))}</details>`;
       }
 
       function renderInquiryList(records){

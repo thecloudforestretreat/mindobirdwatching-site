@@ -12,6 +12,22 @@ function saveEvidence(notes,source,page,previous){
  const data={source,page,evidence:'guest_reported'};
  return [remaining,'[MBW_SOURCE_EVIDENCE] '+JSON.stringify(data)].filter(Boolean).join('\n');
 }
+function whatsappPages(record){
+ if(![record?.contact_channel,record?.source_type].some(channel=>/whatsapp/i.test(clean(channel))))return [];
+ const primary=clean(record.contact_intent_id);
+ const pages=new Map();
+ function add(reference,value){
+  if(!/^ci_[a-z0-9_-]{4,120}$/i.test(reference)||pages.has(reference))return;
+  const page=websitePage(value);
+  if(page)pages.set(reference,{reference,page,primary:reference===primary});
+ }
+ add(primary,reported(record).page);
+ // Older follow-ups were recorded as explicit WhatsApp page/reference pairs in notes.
+ for(const match of String(record.internal_notes||'').matchAll(/^WhatsApp follow-up[^:\r\n]*:\s*(https:\/\/[^\s]+)[^\r\n]*?,\s*reference\s+(ci_[a-z0-9_-]{4,120})\b/gim)){
+  add(match[2],match[1]);
+ }
+ return [...pages.values()];
+}
 function describe(r){
  r=r||{};const source=[r.last_touch_source,r.utm_source,r.first_touch_source].find(usable)||'',guest=reported(r),id=clean(r.contact_intent_id),messageOnly=/^ci_o_[a-f0-9]{32}$/.test(id);
  const referrer=[r.first_touch_referrer,r.last_touch_referrer].find(usable),campaign=[r.utm_campaign,r.last_touch_campaign,r.gclid,r.fbclid].find(usable);
@@ -115,7 +131,7 @@ function outcomesByPage(records){
  ],false);
  return {landing,contact};
 }
-root.MBWInquiryEvidence={usable,reported,saveEvidence,describe,isQaBooking,outcomesBySource,outcomesByPage,outcomesByAiPlatform};
+root.MBWInquiryEvidence={usable,reported,whatsappPages,saveEvidence,describe,isQaBooking,outcomesBySource,outcomesByPage,outcomesByAiPlatform};
 })(window);
 (function(){
  function buildCampaignLink(page,source,medium,campaign,content){
