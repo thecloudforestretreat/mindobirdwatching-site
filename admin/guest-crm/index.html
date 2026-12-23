@@ -433,7 +433,12 @@
             <div class="duplicateNotice" id="duplicateNotice" hidden></div>
             <section class="guestHistory" id="guestHistory" hidden aria-live="polite"></section>
             <section class="guestHistory" id="conversationAssistant" hidden aria-label="Conversation assistant"></section>
-            <details class="attributionPanel" id="attributionPanel"><summary><span>Marketing Attribution</span><small id="attributionSummary">No attribution available</small></summary><div class="attributionPanelBody" id="attributionPanelBody"></div></details>
+            <details class="attributionPanel" id="attributionPanel"><summary><span>Marketing Attribution</span><small id="attributionSummary">No attribution available</small></summary><div class="attributionPanelBody" id="attributionPanelBody"></div><div class="attributionPanelBody" id="whatsappFollowupFields" hidden>
+              <h4>Link a WhatsApp follow-up</h4>
+              <div class="formGrid"><label class="field">Follow-up Reference ID<input id="whatsappFollowupReference" maxlength="160" autocomplete="off" spellcheck="false" placeholder="ci_…"></label>
+              <label class="field">Page from the follow-up message<input id="whatsappFollowupPage" type="url" placeholder="https://mindobirdwatching.com/…"></label></div>
+              <p>Enter both fields and choose Save Record. The saved primary reference stays in place.</p>
+            </div></details>
             <div class="formGrid"><label class="field">How the guest found us (guest-reported)<input id="guestReportedSourceInput" maxlength="160" placeholder="Ask the guest; leave blank if unknown"><small>Stored separately from captured marketing attribution.</small></label><label class="field">Page supplied in the guest message<input id="inquiryPageInput" type="url" placeholder="https://mindobirdwatching.com/…"><small>Use the page in their message; it is not proof of acquisition source.</small></label></div>
 
             <section class="formSection" aria-labelledby="guestInquiryTitle">
@@ -703,7 +708,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/assets/js/crm-product-emojis.js?v=20261211"></script>
   <script src="/assets/js/crm-preparation.js?v=20261027"></script>
-  <script src="/assets/js/inquiry-attribution.js?v=20261223-whatsapp-pages"></script>
+  <script src="/assets/js/inquiry-attribution.js?v=20261223-link-whatsapp"></script>
   <script>
     (function(){
       "use strict";
@@ -719,7 +724,7 @@
       const STATUS_FOLLOW_UP_MESSAGES = {
         default: "We are just following up to see if you have any questions in reference to our tour options."
       };
-      const fields = ["guestReportedSourceInput","inquiryPageInput","referenceIdInput","apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","repFilter","inlineSearchInput","inlineStatusFilter","inlineRepFilter","sortInput","sortDirectionInput","modeInput","guestIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
+      const fields = ["whatsappFollowupFields","whatsappFollowupReference","whatsappFollowupPage","guestReportedSourceInput","inquiryPageInput","referenceIdInput","apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","repFilter","inlineSearchInput","inlineStatusFilter","inlineRepFilter","sortInput","sortDirectionInput","modeInput","guestIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
       fields.push("marketingBrandInput","billingBrandDisplay");
       document.addEventListener("DOMContentLoaded", init);
       document.addEventListener("DOMContentLoaded", () => {
@@ -1531,12 +1536,12 @@
         const submittedGap=dayDistance(createdDay(a.created_at),createdDay(b.created_at));
         return tourGap!==null&&tourGap<=14&&(submittedGap===null||submittedGap<=14);
       }
-      function findReferenceOwner(record){
+      function findReferenceOwner(record,records=state.records){
         const ids=referenceIds(record&&record.contact_intent_id);
         if(!ids.length)return null;
-        const owner=state.records.find(item=>item.inquiry_id!==record.inquiry_id&&recordReferenceIds(item).some(id=>ids.includes(id)))||null;
+        const owner=records.find(item=>item.inquiry_id!==record.inquiry_id&&recordReferenceIds(item).some(id=>ids.includes(id)))||null;
         if(!owner||!isArchivedStatus(owner)||!clean(owner.superseded_by_inquiry_id))return owner;
-        return state.records.find(item=>item.inquiry_id===owner.superseded_by_inquiry_id)||owner;
+        return records.find(item=>item.inquiry_id===owner.superseded_by_inquiry_id)||owner;
       }
       function canonicalRecordsForStats(records){
         const result=[],byIdentity=new Map();
@@ -1724,7 +1729,7 @@
         }
         return apiWithoutMealSummary(action,data);
       };
-      const recordDirtyFieldIds=["guestReportedSourceInput","inquiryPageInput","referenceIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","marketingBrandInput","quoteSentAtInput","quoteSentChannelInput","quoteNotesInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
+      const recordDirtyFieldIds=["whatsappFollowupReference","whatsappFollowupPage","guestReportedSourceInput","inquiryPageInput","referenceIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","marketingBrandInput","quoteSentAtInput","quoteSentChannelInput","quoteNotesInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
       function tourFormSnapshot(){
         return JSON.stringify({
           fields:recordDirtyFieldIds.map(id=>[id,els[id]?.value||""]),
@@ -1909,7 +1914,7 @@
       document.addEventListener("focusout",event=>{if(event.target.id==="referenceIdInput")resolveReference().catch(()=>{});});
       document.addEventListener("input",event=>{if(event.target.id==="referenceIdInput"){referenceGeneration++;referenceMatch=null;referenceStatus("Reference will be checked before saving.");}});
       document.addEventListener("change",event=>{if(event.target.id==="sourceInput")updateReferenceReminder();});
-      function savedInquiryFromResponse(response,requested){
+      function savedInquiryFromResponse(response,requested,followup){
         const saved=extractRecords(response).find(row=>clean(row.inquiry_id)===clean(requested.inquiry_id));
         if(!saved) throw new Error("Save not verified. Your edits are kept; the CRM did not return the saved inquiry.");
         const fingerprint=row=>serializeTourItems(normalizeTourItems(row));
@@ -1918,6 +1923,10 @@
         const verificationFields=["status","assigned_to","first_name","last_name","email","phone_normalized","country","requested_date_start","requested_date_end","guest_count","tour_type","service_type","product_selected","duration_preference","transportation_needed","pickup_location","priority","availability_status","quote_status","payment_status","followup_date","promo_code","is_archived","record_type","organization_name","contact_role","relationship_stage","partner_type","company_website","pricing_model","rate_sheet_version","rates_sent_at","referring_partner_id"];
         const mismatched=verificationFields.filter(field=>clean(savedRow[field])!==clean(requestedRow[field]));
         if(mismatched.length) throw new Error("Record save not verified. The saved record differs in: "+mismatched.join(", ")+".");
+        if(followup&&(clean(saved.contact_intent_id)!==clean(requested.contact_intent_id)||
+          !window.MBWInquiryEvidence.savedWhatsappPage(saved.internal_notes,followup))){
+          throw new Error("WhatsApp follow-up save not verified. Check the saved inquiry before retrying.");
+        }
         const verified={...requested,...saved};
         delete verified.lifecycle_override;
         return verified;
@@ -1992,11 +2001,11 @@
           throw Object.assign(new Error((error.name==="TimeoutError"?"CRM confirmation timed out; the write was not retried.":error.message)+" Reference: "+claim.id),{guardedSave:true});
         }
       }
-      async function saveInquiryWithReadback(action,payload){
+      async function saveInquiryWithReadback(action,payload,followup){
         let response=null,writeError=null;
         try{
           response=await api(action,{...payload,verified_save:true});
-          return savedInquiryFromResponse(response,payload.record);
+          return savedInquiryFromResponse(response,payload.record,followup);
         }catch(error){if(error.guardedSave||error.message==="inquiry_revision_conflict")throw error;writeError=error;}
 
         // A Google Sheets update can commit successfully while the workflow returns only
@@ -2005,7 +2014,7 @@
         // saved row matches the requested record and service list.
         try{
           const readback=await api("list_inquiries",{filters:{inquiry_id:payload.record.inquiry_id},verification_only:true});
-          return savedInquiryFromResponse(readback,payload.record);
+          return savedInquiryFromResponse(readback,payload.record,followup);
         }catch(readError){
           const detail=writeError&&writeError.message?writeError.message:"the CRM did not return the saved record";
           throw new Error("CRM save outcome is not verified. "+detail);
@@ -2087,7 +2096,19 @@
         if(field===document.activeElement&&field.matches('input[type="number"][step="0.01"]')) field.blur();
       },{capture:true,passive:true});
 
+      function pendingWhatsappFollowup(){
+        return window.MBWInquiryEvidence.whatsappPagePair(referenceId(els.whatsappFollowupReference.value),clean(els.whatsappFollowupPage.value));
+      }
       async function saveRecord(){
+        const followupEntered=clean(els.whatsappFollowupReference.value)||clean(els.whatsappFollowupPage.value);
+        const followup=followupEntered?pendingWhatsappFollowup():null;
+        const primary=primaryReferenceId(getSelected()?.contact_intent_id);
+        if(followupEntered&&(!followup||els.modeInput.value!=="update"||els.sourceInput.value!=="manual_whatsapp"||
+          !primary||referenceId(els.referenceIdInput.value)!==primary||followup.reference===primary)){
+          showToast("Keep the saved primary ID and enter a different WhatsApp reference with its website page.","caution");
+          return false;
+        }
+
         const suppliedPage=clean(els.inquiryPageInput.value);
         if(suppliedPage){try{const u=new URL(suppliedPage);if(u.protocol!=="https:"||!/^(www\.)?mindobirdwatching\.com$/.test(u.hostname))throw new Error();}catch{showToast("Use a valid Mindo Bird Watching HTTPS page URL.","caution");return false;}}
 
@@ -2143,6 +2164,16 @@
             render();
             showToast("Not saved: this Reference ID is already linked to an inquiry. The existing record is now open.");
             return;
+          }
+          if(followup){
+            const result=await api("lookup_reference",{contact_intent_id:followup.reference});
+            if(!result.ok||result.attribution?.contact_intent_id!==followup.reference)throw new Error("The follow-up Reference ID could not be verified.");
+            const existing=await api("list_inquiries",{filters:{}});
+            const inquiries=extractRecords(existing);
+            if(!inquiries.some(row=>row.inquiry_id===payload.record.inquiry_id))throw new Error("Could not check the live inquiry list for this reference.");
+            if(findReferenceOwner({inquiry_id:payload.record.inquiry_id,contact_intent_id:followup.reference},inquiries))throw new Error("This follow-up reference already belongs to another inquiry.");
+            payload.record.internal_notes=window.MBWInquiryEvidence.saveWhatsappPage(payload.record.internal_notes,followup);
+            payload.inquiry_row.internal_notes=payload.record.internal_notes;
           }
           let attribution=null,attributionWarning="";
           try{attribution=await resolveReference();}
@@ -2204,7 +2235,7 @@
               payload.expected_updated_at=current.updated_at??"";
               payload.expected_archived=baseline.archived;
             }
-            const saved=await saveInquiryWithReadback(payload.action,payload);
+            const saved=await saveInquiryWithReadback(payload.action,payload,followup);
             setCrmStatus("crmRecordSaveStatus","Inquiry saved to live CRM.","success");
             upsert(saved);
             const recoveryNotice=document.getElementById("crmSaveRecovery");
@@ -2504,7 +2535,7 @@
       }
       function renderFollowupFieldState(){ if(!els.followupFieldState) return; const record=Object.assign({},getSelected()||{},{followup_date:els.followupInput.value,status:els.recordStatusInput.value}); const item=followupState(record); els.followupFieldState.innerHTML=["none","suppressed"].includes(item.kind)?(item.kind==="suppressed"?'<span class="attributionEmpty">No urgency for closed records</span>':'<span class="attributionEmpty">No follow-up scheduled</span>'):followupBadgeHtml(record,false); }
       function renderFollowupSummary(){ if(!els.statFollowUp) return; const active=state.records.filter(record=>isGuestRecord(record)&&!isArchivedStatus(record)&&!isClosedStatus(record.status)&&!isPastTourRecord(record)); const due=active.filter(record=>followupState(record).kind==="today").length; const overdue=active.filter(record=>followupState(record).kind==="overdue").length; els.statFollowUp.innerHTML=String(due+overdue)+(due||overdue?`<small>${due} due · ${overdue} overdue</small>`:""); }
-      function renderAttribution(){ if(!els.attributionPanelBody) return; const record=getSelected(); if(!record){els.attributionSummary.textContent="Select a record";els.attributionPanelBody.innerHTML='<p class="attributionEmpty">Select a CRM record to review its attribution.</p>';return;} const groups=[
+      function renderAttribution(){ if(!els.attributionPanelBody) return; const record=getSelected(); els.whatsappFollowupFields.hidden=!(els.modeInput.value==="update"&&record?.source_type==="manual_whatsapp"&&primaryReferenceId(record.contact_intent_id)); if(!record){els.attributionSummary.textContent="Select a record";els.attributionPanelBody.innerHTML='<p class="attributionEmpty">Select a CRM record to review its attribution.</p>';return;} const groups=[
         ["Attribution quality",["attribution_quality","attribution_status","attribution_quality_status"]],["Contact intent ID",["contact_intent_id"]],["Visitor ID",["website_visitor_id","visitor_id"]],["Session ID",["website_session_id","session_id"]],
         ["First source",["first_touch_source"]],["First medium",["first_touch_medium"]],["First campaign",["first_touch_campaign"]],["First content",["first_touch_content"]],["First term",["first_touch_term"]],["First landing page",["first_touch_landing_page","first_landing_page"]],["First referrer",["first_touch_referrer","first_referrer"]],["First date",["first_touch_date","first_touch_at"]],
         ["Last source",["last_touch_source"]],["Last medium",["last_touch_medium"]],["Last campaign",["last_touch_campaign"]],["Last content",["last_touch_content"]],["Last term",["last_touch_term"]],["Last landing page",["last_touch_landing_page","last_landing_page"]],["Last referrer",["last_touch_referrer","last_referrer"]],["Last date",["last_touch_date","last_touch_at"]],
@@ -2938,7 +2969,7 @@
       function updateQueueCursor(){ const records=getFiltered(); const idx=records.findIndex(r=>r.inquiry_id===state.selectedId); if(idx>=0) state.queueCursorIndex=idx; }
       function queueLabel(value){const labels={all:"Guest Leads",tradePartners:"Trade Partners",collaborations:"Collaborations",allContacts:"All Contacts",upcoming7:"Upcoming 7",followups:"Follow-ups",urgent:"Urgent",new:"New",contacted:"Contacted",planning:"Planning",qualified:"Qualified",followUp:"Follow Up",activePipeline:"Active Pipeline",quoted:"Quoted",depositPending:"Deposit Pending",depositPaid:"Deposit Paid",paymentPending:"Payment Pending",booked:"Booked",completed:"Completed",cancelled:"Cancelled",didNotBook:"Did Not Book",duplicate:"Duplicate"};return labels[value]||"Current";}
       function getSelected(){ return state.records.find(r=>r.inquiry_id===state.selectedId)||null; }
-      function fillForm(r){ resetCommunicationContext(r); if(!r)return; const evidence=window.MBWInquiryEvidence.reported(r); els.guestReportedSourceInput.value=evidence.source||""; els.inquiryPageInput.value=evidence.page||""; state.newInquiryDraftOpen=false; referenceMatch=null; referenceGeneration++; if(els.referenceIdInput)els.referenceIdInput.value=r.contact_intent_id||""; referenceStatus(r.contact_intent_id?"Saved reference; checked again on save.":"Paste an ID or a guest message containing one Reference / Referencia."); if(!r) return; const status=normalizeStatus(r.status||"new"); const primary=primaryTourItemFromRecord(r); els.modeInput.value="update"; if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=r.inquiry_id||""; els.guestIdInput.value=r.guest_id||""; setSelectValue(els.sourceInput,r.source_type||r.source_tab||"manual_whatsapp"); els.firstNameInput.value=capitalizeInitial(r.first_name||""); els.lastNameInput.value=capitalizeInitial(r.last_name||""); els.fullNameInput.value=[els.firstNameInput.value,els.lastNameInput.value].filter(Boolean).join(" ")||r.full_name||""; els.phoneInput.value=r.phone_number||""; els.emailInput.value=r.email||""; els.countryInput.value=r.country||r.home_country||""; setSelectValue(els.tourInput,normalizeTourCategory(r.tour_type||r.tour_category)); els.guestCountInput.value=r.guest_count||""; els.dateInput.value=toDateValue(r.requested_date||r.requested_date_start); els.recordStatusInput.value=status; updateStatusField(); updateStatusMessageButton(); els.quoteStatusInput.value=r.quote_status||"not_sent"; els.paymentStatusInput.value=normalizePayment(r.payment_status||"unpaid"); els.invoiceNoInput.value=r.invoice_no||""; els.datePaidInput.value=toDateValue(r.date_paid)||""; els.paymentMethodInput.value=r.payment_method||""; setSelectValue(els.serviceTypeInput,r.service_type||deriveServiceType(primary.tour||r.tour_type)); setSelectValue(els.productSelectedInput,productLabelFromCode(r.product_selected||primary.product_selected)); setSelectValue(els.durationInput,normalizeDuration(r.duration_preference||primary.duration)); els.transportInput.value=normalizeTransportation(r.transportation_needed); els.followupInput.value=toDateValue(r.followup_date)||""; els.priorityInput.value=isClosedStatus(status)?"":normalizePriority(r.priority||autoPriority(r.requested_date)); els.availabilityInput.value=r.availability_status||"pending"; els.groupingPreferenceInput.value=r.grouping_preference||"unknown"; els.groupingStatusInput.value=r.grouping_status||"unmatched"; els.pickupLocationInput.value=r.pickup_location||""; els.quotedAmountInput.value=r.quoted_amount||""; els.notesInput.value=r.notes||""; els.internalInput.value=r.internal_notes||""; state.tourItems=additionalTourItemsForForm(r); renderTourItems(); if(els.assignmentTourItem)renderAssignmentTourItems(els.assignmentTourItem.value); renderDuplicateNotice(); updateDuplicateActionButtons(r); toggleReviewActions(r); toggleInvoiceActions(r); }
+      function fillForm(r){ resetCommunicationContext(r); els.whatsappFollowupReference.value=""; els.whatsappFollowupPage.value=""; if(!r)return; const evidence=window.MBWInquiryEvidence.reported(r); els.guestReportedSourceInput.value=evidence.source||""; els.inquiryPageInput.value=evidence.page||""; state.newInquiryDraftOpen=false; referenceMatch=null; referenceGeneration++; if(els.referenceIdInput)els.referenceIdInput.value=r.contact_intent_id||""; referenceStatus(r.contact_intent_id?"Saved reference; checked again on save.":"Paste an ID or a guest message containing one Reference / Referencia."); if(!r) return; const status=normalizeStatus(r.status||"new"); const primary=primaryTourItemFromRecord(r); els.modeInput.value="update"; if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=r.inquiry_id||""; els.guestIdInput.value=r.guest_id||""; setSelectValue(els.sourceInput,r.source_type||r.source_tab||"manual_whatsapp"); els.firstNameInput.value=capitalizeInitial(r.first_name||""); els.lastNameInput.value=capitalizeInitial(r.last_name||""); els.fullNameInput.value=[els.firstNameInput.value,els.lastNameInput.value].filter(Boolean).join(" ")||r.full_name||""; els.phoneInput.value=r.phone_number||""; els.emailInput.value=r.email||""; els.countryInput.value=r.country||r.home_country||""; setSelectValue(els.tourInput,normalizeTourCategory(r.tour_type||r.tour_category)); els.guestCountInput.value=r.guest_count||""; els.dateInput.value=toDateValue(r.requested_date||r.requested_date_start); els.recordStatusInput.value=status; updateStatusField(); updateStatusMessageButton(); els.quoteStatusInput.value=r.quote_status||"not_sent"; els.paymentStatusInput.value=normalizePayment(r.payment_status||"unpaid"); els.invoiceNoInput.value=r.invoice_no||""; els.datePaidInput.value=toDateValue(r.date_paid)||""; els.paymentMethodInput.value=r.payment_method||""; setSelectValue(els.serviceTypeInput,r.service_type||deriveServiceType(primary.tour||r.tour_type)); setSelectValue(els.productSelectedInput,productLabelFromCode(r.product_selected||primary.product_selected)); setSelectValue(els.durationInput,normalizeDuration(r.duration_preference||primary.duration)); els.transportInput.value=normalizeTransportation(r.transportation_needed); els.followupInput.value=toDateValue(r.followup_date)||""; els.priorityInput.value=isClosedStatus(status)?"":normalizePriority(r.priority||autoPriority(r.requested_date)); els.availabilityInput.value=r.availability_status||"pending"; els.groupingPreferenceInput.value=r.grouping_preference||"unknown"; els.groupingStatusInput.value=r.grouping_status||"unmatched"; els.pickupLocationInput.value=r.pickup_location||""; els.quotedAmountInput.value=r.quoted_amount||""; els.notesInput.value=r.notes||""; els.internalInput.value=r.internal_notes||""; state.tourItems=additionalTourItemsForForm(r); renderTourItems(); if(els.assignmentTourItem)renderAssignmentTourItems(els.assignmentTourItem.value); renderDuplicateNotice(); updateDuplicateActionButtons(r); toggleReviewActions(r); toggleInvoiceActions(r); }
       const fillFormWithoutQuoteOptions=fillForm; fillForm=function(record){fillFormWithoutQuoteOptions(record);if(record&&els.referenceIdInput){const primary=primaryReferenceId(record.contact_intent_id);const count=recordReferenceIds(record).length;els.referenceIdInput.value=primary;referenceStatus(primary?("Saved primary reference; "+count+" linked reference"+(count===1?"":"s")+" preserved in the audit trail."):"Paste an ID or a guest message containing one Reference / Referencia.");}els.marketingBrandInput.value=sellingBrandForRecord(record); const amazonReferralLink=document.getElementById("amazonReferralLink"); amazonReferralLink.hidden=els.marketingBrandInput.value!=="experience-the-amazon"||!record?.inquiry_id; if(!amazonReferralLink.hidden)amazonReferralLink.href="/experience-ecuador/referrals/?crm_inquiry_id="+encodeURIComponent(record.inquiry_id);els.billingBrandDisplay.value="Mindo Bird Watching";fillQuoteOptions(record);updateItineraryActions(record);state.toolHandoffSnapshot=toolHandoffSnapshot()};
       const fillFormWithoutPromotion=fillForm;
       fillForm=function(record){
