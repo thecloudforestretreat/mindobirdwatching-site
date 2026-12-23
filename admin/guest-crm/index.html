@@ -3217,9 +3217,10 @@
           if(!force&&(guideStatusChecks.get(key)||0)>Date.now())continue;
           const check=(async()=>{
             try{
-              const response=await fetch("/api/admin/crm-guide-invite",{method:"POST",headers:{"Content-Type":"application/json"},
+              const response=await fetch("/api/admin/crm-guide-invite?v=1",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"Content-Type":"application/json"},
                 body:JSON.stringify({assignment_id:id})});
-              const result=await response.json();
+              const result=await response.json().catch(()=>null);
+              if(!result)throw new Error("unexpected_response_"+response.status+(response.redirected?"_redirected":""));
               if(!response.ok||!result.ok||result.assignment_id!==id||result.google_calendar_event_id!==row.google_calendar_event_id)throw new Error(result.error||"calendar_status_unverified");
               guideStatusChecks.set(key,Date.now()+(result.status_saved?300000:60000));
               guideStatusMessages.set(id,result.status_saved?"Calendar guest list checked":"Calendar checked · CRM status save pending");
