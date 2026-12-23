@@ -21,18 +21,18 @@ export async function onRequestPost({request, env}) {
   try {
     const response = await fetch(webhook,{
       method:"POST",
-      headers:{"Content-Type":"application/json","X-MBW-CRM-Key":env.N8N_CRM_ADMIN_TOKEN},
-      body:JSON.stringify({action:"reconcile_assignment_invite",assignment_id:assignmentId}),
+      headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","X-MBW-CRM-Key":env.N8N_CRM_ADMIN_TOKEN.trim()},
+      body:new URLSearchParams({payload:JSON.stringify({action:"reconcile_assignment_invite",assignment_id:assignmentId})}).toString(),
       redirect:"error",
       signal:AbortSignal.timeout(12000)
     });
-    if(!response.ok)return reply(502,{ok:false,error:"calendar_gateway_"+response.status});
+    if(!response.ok)return reply(200,{ok:false,error:"calendar_gateway_"+response.status});
     const result = await response.json().catch(()=>null);
     const row = result?.record;
-    if(!result?.ok||row?.assignment_id!==assignmentId||!statuses.test(row.calendar_sync_status))return reply(502,{ok:false,error:"calendar_status_unverified"});
+    if(!result?.ok||row?.assignment_id!==assignmentId||!statuses.test(row.calendar_sync_status))return reply(200,{ok:false,error:"calendar_status_unverified"});
     return reply(200,{ok:true,assignment_id:assignmentId,calendar_sync_status:row.calendar_sync_status,
       google_calendar_event_id:row.google_calendar_event_id,status_saved:result.status_saved!==false});
   } catch {
-    return reply(502,{ok:false,error:"calendar_gateway_unavailable"});
+    return reply(200,{ok:false,error:"calendar_gateway_unavailable"});
   }
 }
