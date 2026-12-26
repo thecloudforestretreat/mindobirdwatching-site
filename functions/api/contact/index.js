@@ -107,7 +107,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const message = formData.getAll("message_questions").join(" ");
     const jackpotLink = /https?:\/\/(?:www\.)?itsjackpottime\.com(?:[/?#\s]|$)/i.test(message);
     const gambling = /\b(?:gambling|casino|jackpots?|winnings|winning opportunities|spin away|apuestas|giros gratis|ganancias reales)\b/i;
-    const promotion = /\b(?:claim|bonus(?:es)?|rewards?|unleash epic multipliers|start playing|reclama|bonos?|premios?|empieza a jugar)\b/i;
+    const promotion = /\b(?:claim|bonus(?:es)?|rewards?|(?:unleash|unlock) (?:epic|massive) multipliers|unlock huge winning opportunities|start playing|reclama|bonos?|premios?|empieza a jugar)\b/i;
     if (jackpotLink || (/https?:\/\//i.test(message) && gambling.test(message) && promotion.test(message))) {
       decision.spam_filter = "gambling_promotion";
       return iframeReply("ok", "");
