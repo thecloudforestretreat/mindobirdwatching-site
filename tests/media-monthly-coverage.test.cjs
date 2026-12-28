@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const plan=require('../admin/assets/js/media-weekly-plan.js'),loaded={reels:true,carousels:true};
 function slots(month,kind,status='upcoming'){const count=new Date(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate();return Array.from({length:count},(_,i)=>month+'-'+String(i+1).padStart(2,'0')).filter(d=>plan.assess(d,[],loaded).kind===kind).map(date=>({date,type:kind==='reel'?'reel':'carousel',guestReview:kind==='review',status,title:kind+' '+date,id:date}));}
 const group=(month,items,kind,today='2026-12-01',data=loaded)=>plan.monthly(month,items,data,today).groups.find(g=>g.kind===kind);
-test('targets use actual weekday dates, including leap years and month boundaries',()=>{assert.deepEqual(plan.monthly('2026-12',[],loaded,'2026-12-01').groups.map(g=>g.target),[13,8,10]);assert.deepEqual(plan.monthly('2027-02',[],loaded,'2027-02-01').groups.map(g=>g.target),[12,8,8]);assert.equal(plan.monthly('2028-02',[],loaded,'2028-02-01').groups.reduce((n,g)=>n+g.target,0),29);assert.throws(()=>plan.monthly('2026-13',[],loaded,'2026-12-01'));});
+test('targets use actual weekday dates, including leap years and month boundaries',()=>{assert.deepEqual(plan.monthly('2026-12',[],loaded,'2026-12-01').groups.map(g=>g.target),[13,8,10]);assert.deepEqual(plan.monthly('2027-02',[],loaded,'2027-02-01').groups.map(g=>g.target),[14,8,8]);assert.equal(plan.monthly('2028-02',[],loaded,'2028-02-01').groups.reduce((n,g)=>n+g.target,0),29);assert.throws(()=>plan.monthly('2026-13',[],loaded,'2026-12-01'));});
 test('published plus approved scheduled slots cover the month exactly once',()=>{let rows=slots('2026-12','reel');rows[0].status='published';rows.push({...rows[0],id:'duplicate'});const g=group('2026-12',rows,'reel');assert.equal(g.target,13);assert.equal(g.covered,13);assert.equal(g.loaded,14);assert.equal(g.published,2);assert.equal(g.scheduled,12);assert.equal(g.extras,1);assert.equal(g.needed,0);assert.equal(g.status,'full');});
 test('guest reviews, merchandise extras and duplicate dates do not fill other required slots',()=>{const guest={date:'2026-12-01',type:'carousel',guestReview:true,status:'upcoming'},merch={date:'2026-12-01',type:'carousel',status:'published'};assert.equal(group('2026-12',[guest,merch],'review').covered,1);const c=group('2026-12',[guest,merch],'carousel');assert.equal(c.covered,0);assert.equal(c.extras,1);});
 test('drafts stay needed, are counted separately, and failed readiness never inflates coverage',()=>{let rows=slots('2026-12','review');rows[0].status='review';rows[1].coverageReady=false;const g=group('2026-12',rows,'review');assert.equal(g.covered,8);assert.equal(g.needed,2);assert.equal(g.awaitingApproval,1);assert.equal(g.gaps[0].status,'approval');assert.equal(g.gaps[1].status,'attention');});
@@ -26,4 +26,18 @@ test('inventory includes off-weekday posts while gaps and colors only use upcomi
 test('past months are historical and monthly inventory includes drafts and failed posts',()=>{
  const rows=[{date:'2026-11-01',type:'reel',status:'review'},{date:'2026-11-02',type:'reel',status:'failed'}];
  const g=group('2026-11',rows,'reel','2026-12-15');assert.equal(g.loaded,2);assert.equal(g.awaitingApproval,1);assert.equal(g.needsAttention,1);assert.equal(g.needed,0);assert.equal(g.statusLabel,'Month complete');
+});
+
+test('the Monday pilot adds reel coverage only at 1 PM alongside regular carousel coverage',()=>{
+ const date='2027-01-04';
+ const reel={date,type:'reel',time:'1:00 PM',status:'upcoming'};
+ const carousel={date,type:'carousel',time:'4:10 PM',status:'upcoming'};
+ const rows=[reel,carousel,{...reel,date:'2027-01-18',time:'2:00 PM'}];
+ const report=plan.monthly('2027-01',rows,loaded,'2027-01-01');
+ assert.equal(report.groups[0].target,16);
+ assert.equal(report.groups[0].covered,1);
+ assert.equal(report.groups[0].extras,1);
+ assert.equal(report.groups[1].covered,1);
+ assert.equal(plan.assess(date,rows,loaded).offPlan,0);
+ assert.equal(plan.assess('2027-01-11',[{...reel,date:'2027-01-11'}],loaded).offPlan,1);
 });

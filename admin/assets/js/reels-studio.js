@@ -338,6 +338,8 @@
     return window.MBWMediaTimingExperiments?.assignedTime("reel", date) || "";
   }
   function reelDefaultTime(date){
+    var cadenceTime=window.MBWMediaTimingExperiments?.cadenceTime(date);
+    if(cadenceTime)return cadenceTime;
     var hasCarousel = carouselScheduleRows.some(function(row){
       return isoDate(row.scheduled_date)===date && !["published","rejected"].includes(clean(row.status).toLowerCase());
     });
@@ -346,6 +348,10 @@
   function useTimingRecommendation(data) {
     var date=$("batchStartDate").value||defaultStartDate(),time=reelDefaultTime(date),testTime=reelExperimentTime(date);
     if(!$("batchTime").dataset.userEdited){$("batchTime").value=time;refreshBatchDates();}
+    if(window.MBWMediaTimingExperiments?.cadenceTime(date)){
+      setTimingGuidance("1:00 PM ET · Monday reel cadence test on Instagram, Facebook and YouTube.","baseline");
+      return;
+    }
     if(testTime && testTime===time){
       setTimingGuidance((time==="12:00"?"Noon":"2:00 PM")+" ET · Instagram and YouTube reel timing test.","baseline");
       return;
@@ -354,6 +360,10 @@
   }
   async function loadCarouselSchedule(){try{var response=await fetch('/api/admin/carousels?limit=150',{cache:'no-store'}),data=await response.json();if(response.ok)carouselScheduleRows=data.carousels||data.data||[];}catch(_){}useTimingRecommendation(state.timing);}
   async function applyTimingGuidance() {
+    if(window.MBWMediaTimingExperiments?.cadenceTime($("batchStartDate").value)){
+      useTimingRecommendation(state.timing);
+      return;
+    }
     if (demoMode) { setTimingGuidance("2:00 PM ET provisional default · Analytics recommendations are unavailable in preview mode.", "baseline"); return; }
     if (state.timing) { useTimingRecommendation(state.timing); return; }
     setTimingGuidance("Checking comparable first-seven-day performance…", "checking");
@@ -751,8 +761,18 @@
       $("backToMedia").href = returnPath;
       $("backToMedia").textContent = returnPath.includes("view=queue") ? "← Back to queue" : returnPath.includes("view=analytics") ? "← Back to analytics" : "← Back to calendar";
     }
-    if (routeParams.get("new") === "1") window.setTimeout(openComposer, 0);
     setDefaultBatchSchedule(true);
+    if (routeParams.get("new") === "1") {
+      var testDate=isoDate(routeParams.get("date"));
+      var testTime=window.MBWMediaTimingExperiments?.cadenceTime(testDate);
+      if (testTime && !scheduleIsPast(testDate,testTime)) {
+        $("batchStartDate").value=testDate;
+        $("batchTime").value=testTime;
+        $("batchMode").value="review";
+        document.querySelector('input[name="platform"][value="tiktok"]').checked=false;
+      }
+      window.setTimeout(openComposer,0);
+    }
     bindEvents(); addBatchRow(); loadRows(); loadHealth();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

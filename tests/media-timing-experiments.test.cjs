@@ -43,3 +43,54 @@ test("results use the actual Eastern publication window and measured 24-hour and
   });
   assert.equal(timing.summarize([reel,{...reel,content_id:"other"}])[0].platforms[0].arms[0].published,0);
 });
+
+test("Monday cadence adds four 1 PM slots across eight Monday-to-Sunday weeks", () => {
+  const weeks = timing.cadenceWeeks();
+  assert.deepEqual(weeks.map(week => week.date), [
+    "2027-01-04","2027-01-11","2027-01-18","2027-01-25",
+    "2027-02-01","2027-02-08","2027-02-15","2027-02-22"
+  ]);
+  assert.deepEqual(weeks.map(week => week.dates.length), [4,3,4,3,4,3,4,3]);
+  assert.deepEqual(weeks.filter(week => timing.cadenceTime(week.date)).map(week => week.date),
+    ["2027-01-04","2027-01-18","2027-02-01","2027-02-15"]);
+  assert.deepEqual(weeks[0].dates, ["2027-01-04","2027-01-06","2027-01-09","2027-01-10"]);
+  assert.equal(timing.cadenceTime("2027-02-28"), "");
+  assert.equal(timing.cadenceTime("2027-03-01"), "");
+});
+
+test("cadence reads real 24-hour and seven-day captures separately on every destination", () => {
+  const [four,three] = timing.cadenceWeeks();
+  const rows = ["Instagram","Facebook","YouTube"].flatMap(platform =>
+    [four,three].flatMap(week => week.dates.map(date => ({
+      type:"reel", platform, content_id:date, timing_eligible:true,
+      published_at:date+"T18:04:00Z", scheduled_date:date,
+      normalized_24h_total:date===four.date?0:100, normalized_7d_total:200, measurement_age_days:8
+    }))));
+  const result = timing.cadenceResults(rows);
+  for (const platform of result) {
+    const [test,baseline] = platform.arms;
+    assert.deepEqual(test.day.weekly, {count:1,median:300});
+    assert.deepEqual(test.week.weekly, {count:1,median:800});
+    assert.deepEqual(baseline.week.weekly, {count:1,median:600});
+    assert.equal(test.day.core.median,100);
+    assert.equal(test.day.core.count,3);
+    assert.equal(platform.mondays[0].day,0);
+    assert.equal(platform.mondays[0].week,200);
+    assert.equal(platform.mondays[1].week,null);
+  }
+  const changed = rows.map(row => {
+    if (row.platform==="Facebook" && row.content_id===four.date)
+      return {...row,published_at:four.date+"T22:00:00Z"};
+    if (row.platform==="Instagram" && row.content_id===three.dates[2])
+      return {...row,normalized_7d_total:null,reach:99999};
+    return row;
+  });
+  changed.push({...rows.find(row => row.platform==="YouTube"), content_id:"unexpected", scheduled_date:"2027-01-07", published_at:"2027-01-07T18:00:00Z"});
+  const [instagram,facebook,youtube] = timing.cadenceResults(changed);
+  assert.equal(instagram.arms[1].day.weekly.count,1);
+  assert.equal(instagram.arms[1].week.weekly.count,0);
+  assert.equal(facebook.arms[0].week.weekly.count,0);
+  assert.equal(facebook.mondays[0].day,null);
+  assert.equal(youtube.arms[0].day.weekly.count,0);
+  assert.equal(youtube.mondays[0].day,0);
+});
