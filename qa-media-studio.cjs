@@ -12,9 +12,9 @@ assert(script.includes("www.youtube-nocookie.com/embed/"), "Broken Cloudinary pr
 assert(script.includes('matches(".detailPreview video")'), "Video load failures must trigger the preview fallback");
 assert(script.includes("The original preview file is no longer available."), "Records without any fallback must explain the missing preview");
 assert(page.includes("media-studio-v36.css"), "Media Studio CSS cache key must be current");
-assert(page.includes("media-analytics.js?v=8"), "Media analytics cache key must be current");
+assert(page.includes("media-analytics.js?v=9"), "Media analytics cache key must be current");
 assert(page.includes("media-assurance.js?v=timing-20261211"), "Shared publishing assurance cache key must be current");
-assert(page.includes("media-studio-v49.js?v=monday-reel-cadence-1"), "Media Studio JS cache key must be current");
+assert(page.includes("media-studio-v49.js?v=post-performance-1"), "Media Studio JS cache key must be current");
 assert(page.includes('aria-hidden="true">⭐️</b> Guest Review') && script.includes('item.guestReview?"⭐️"') && script.includes("⭐️ Guest Review"), "Guest Review markers must request color emoji presentation");
 assert(script.includes("function publishingAssurance(row,type)"), "Reels and carousels must use one assurance evaluator");
 assert(script.includes("assurance.partial&&!assurance.deferred||assurance.ambiguous||assurance.verification_overdue"), "Partial cross-post results must need attention");
@@ -27,7 +27,7 @@ assert(styles.includes(".assuranceHistory"), "Publication history must be styled
 assert(script.includes("data.observed_patterns||[]"), "Observed guidance must come from the evidence-gated workflow payload");
 assert(!script.match(/function renderObservedPatterns\([^)]*\)\{[^\n]*analyticsEngine\(\)\.observedPatterns/), "Observed guidance must not be recomputed from lifetime totals in the browser");
 assert(script.includes("reason?'Action required':'Connection required'"), "Platform cards must show a platform-specific action when the report supplies a reason");
-assert(script.includes("reporting_status===\"unavailable\"?'Status unavailable'") && page.includes('id="retryAnalytics"'), "Unavailable reporting must offer a retry without implying disconnected platforms");
+assert(script.includes('var unavailable=state.analytics?.reporting_status==="unavailable"') && script.includes("unavailable?'Status unavailable'") && page.includes('id="retryAnalytics"'), "Unavailable reporting must offer a retry without implying disconnected platforms");
 assert(script.includes("function fetchInsights(period)")&&script.includes("50000"), "Analytics requests must allow the reporting workflow to finish");
 assert(styles.includes(".youtubeFallback"), "YouTube fallback player must be styled");
 assert(script.includes('function editorLabel(item){return item.type==="reel"?"Edit Reel":"Edit Carousel"}'), "Editor links must identify the correct media type");
@@ -50,7 +50,7 @@ assert(script.includes('renderPlatformComparison("Response versus visibility","C
 assert(script.includes('function renderCrossPlatformTags(posts,metric)'), "Topics and species must use one cross-platform comparison matrix");
 assert(script.includes('renderCrossPlatformTags(current,metric)'), "The default analytics view must render the comparison matrix");
 assert(script.includes("instagramUnresolved"), "Data health must name unresolved Instagram records");
-assert(script.includes('textSummaryCard("Visibility context","4 native metrics","Reach and views stay on their own platform scales.")'), "Mixed visibility summary must explain native metrics without combining them");
+assert(page.includes("Each platform has its own scale.") && script.includes('all?posts+response:'), "The all-platform overview must show native visibility separately instead of emitting a combined visibility total");
 assert(styles.includes('.platformComparisonGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))'), "Platform comparisons must use a responsive three-column layout");
 assert(script.includes('key==="facebook"?"Media views"'), "Facebook visibility must be labeled as media views");
 assert(script.includes('visibility coverage'), "Analytics data health must report visibility coverage");

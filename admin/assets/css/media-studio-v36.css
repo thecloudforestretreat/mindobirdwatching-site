@@ -749,3 +749,263 @@
 #cadenceExperimentResults{margin-top:12px}
 #cadenceExperimentResults summary{cursor:pointer}
 @media(max-width:700px){.cadenceSlot{min-height:44px}.mobileDayAgenda .cadenceSlot{margin-bottom:8px}}
+
+/* Upcoming schedule */
+#calendarView .agendaPanel {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.agendaPanel > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.agendaPanel > header span {
+  color: var(--media-muted);
+  font-size: 12px;
+}
+.agendaEntry {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 110px 110px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border: 1px solid var(--media-line);
+  border-inline-start: 4px solid var(--media-green);
+  border-radius: 10px;
+  background: #fff;
+}
+.agendaEntry[data-type="reel"] { border-inline-start-color: var(--media-purple); }
+.agendaEntry[data-guest-review="true"] { border-inline-start-color: #31877f; }
+.agendaEntryPreview {
+  display: grid;
+  grid-template-columns: 76px minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agendaEntryPreview:hover { background: #f6f9f3; }
+.agendaEntryPreview:focus-visible,.agendaEntry .agendaEdit:focus-visible,.postTrendPlot:focus-visible {
+  outline: 2px solid var(--media-green);
+  outline-offset: 2px;
+}
+.agendaEntryWhen, .agendaEntryInfo {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.agendaEntryWhen { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agendaEntryWhen strong { color: var(--media-green); }
+.agendaEntryWhen span, .agendaEntryInfo span { color: var(--media-muted); }
+.agendaEntryInfo strong { font-size: 13px; overflow-wrap: anywhere; }
+.agendaEntryInfo strong,.agendaEntryInfo span { white-space: normal; overflow-wrap: anywhere; }
+.agendaEntry .statusPill { justify-self: start; }
+.agendaEntry .agendaEdit {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-inline-start: 1px solid var(--media-line);
+  border-radius: 0 9px 9px 0;
+  background: #f4f8f0;
+  color: var(--media-green);
+  font-size: 11px;
+}
+.agendaEntry .agendaEdit:hover, .agendaEntry .agendaEdit:focus-visible { background: var(--media-green); color: #fff; }
+
+/* Performance overview and post-age trend */
+.analyticsSummary.isOverview {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.analyticsLevel .analyticsSummary article { font-variant-numeric: tabular-nums; }
+.postTrendSection {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--media-line);
+  border-radius: 13px;
+  background: #fff;
+}
+.postTrendSection > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.postTrendSection > header h3 {
+  margin: 0;
+  color: var(--media-green);
+  font: 700 22px/1.15 Georgia, serif;
+}
+.postTrendSection > header p {
+  margin: 6px 0 0;
+  color: var(--media-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.postTrendLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0;
+  color: var(--media-muted);
+  font-size: 11px;
+}
+.postTrendLegend span { display: inline-flex; align-items: center; gap: 6px; }
+.postTrendLegend i { width: 19px; border-top: 2px solid #126c61; }
+.postTrendLegend i[data-window="week"] { border-top: 2px dashed #6950a0; }
+.postTrendCharts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.postTrendCharts[data-layout="single"] { grid-template-columns: minmax(0,1fr); }
+.postTrendCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--media-line);
+  border-radius: 11px;
+  background: #fbfcf9;
+}
+.postTrendCard > header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.postTrendCard > header > span { color: var(--media-muted); font-size: 11px; }
+.postTrendPlot { border-radius: 5px; cursor: crosshair; }
+.postTrendPlot canvas { display: block; width: 100%; height: 154px; }
+.postTrendCharts[data-layout="single"] canvas { height: 216px; }
+.postTrendReadout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--media-line);
+  font-variant-numeric: tabular-nums;
+}
+.postTrendDate { grid-column: 1/-1; margin: 0; color: var(--media-ink); font-size: 12px; font-weight: 800; }
+.postTrendReadout dl { grid-column: 1/-1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
+.postTrendReadout dt, .postTrendReadout small { color: var(--media-muted); font-size: 11px; }
+.postTrendReadout dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; margin: 3px 0 0; }
+.postTrendReadout strong { color: #126c61; font-size: 17px; }
+.postTrendReadout [data-window="week"] strong { color: #604892; }
+.postTrendPosts {
+  grid-column: 1/-1;
+  justify-self: start;
+  min-height: 36px;
+  padding: 3px 8px;
+  border: 1px solid var(--media-line);
+  border-radius: 7px;
+  background: white;
+  color: var(--media-green);
+  font: 700 11px Arial,sans-serif;
+  cursor: pointer;
+}
+.postTrendPosts:disabled { color: var(--media-muted); cursor: default; }
+.postTrendPosts:not(:disabled):hover { border-color: var(--media-green); }
+.postTrendEmpty { grid-column: 1/-1; margin: 8px 0; color: var(--media-muted); font-size: 12px; line-height: 1.5; }
+
+/* Platform scorecards */
+.platformAnalytics { align-items: stretch; }
+.scorecardResults {
+  display: grid;
+  grid-template-columns: minmax(86px,.65fr) minmax(0,1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.scorecardPrimary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #eff5eb;
+}
+.scorecardPrimary span, .scorecardMetrics dt { color: var(--media-muted); font-size: 11px; line-height: 1.3; }
+.scorecardPrimary strong { margin-top: 3px; color: var(--media-green); font-size: 23px; line-height: 1.1; }
+.scorecardMetrics { display: grid; gap: 5px; align-content: center; margin: 0; }
+.scorecardMetrics > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.scorecardMetrics dd { margin: 0; font-size: 13px; font-weight: 750; }
+.scorecardPrimary strong, .scorecardMetrics dd { font-variant-numeric: tabular-nums; }
+.scorecardCoverage, .scorecardEmpty { margin: 9px 0 0; color: var(--media-muted); font-size: 11px; line-height: 1.4; }
+.scorecardAccount { margin-top: 9px; }
+.scorecardAccount > summary, .timingMondayDetail > summary, .lifetimeByDate > summary {
+  padding: 8px 0;
+  color: var(--media-green);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.lifetimeByDate > summary { padding: 10px 12px; }
+.lifetimeByDate { border: 1px solid var(--media-line); border-radius: 10px; background: #fff; }
+
+/* Same-age comparison and experiments */
+.analyticsMatrix { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.analyticsMatrix th, .analyticsMatrix td { padding: 9px 10px; text-align: left; vertical-align: middle; }
+.analyticsMatrix thead th {
+  color: var(--media-muted);
+  font-size: 11px;
+  font-weight: 800;
+  background: #eef4ea;
+}
+.analyticsMatrix tbody th, .analyticsMatrix tbody td { border-bottom: 1px solid #e2e8df; }
+.analyticsMatrix tbody th { color: var(--media-ink); font-size: 12px; line-height: 1.3; }
+.analyticsMatrix tbody th[scope="rowgroup"] { vertical-align: top; }
+.analyticsMatrix tbody th small, .analyticsMatrix td small { display: block; margin-top: 3px; color: var(--media-muted); font-size: 10px; font-weight: 500; line-height: 1.35; }
+.analyticsMatrix td strong { color: var(--media-green); font-size: 16px; }
+.analyticsMatrix td, .analyticsMatrix th { overflow-wrap: anywhere; }
+.matrixUnavailable { color: var(--media-muted); font-size: 11px; }
+.decisionPanel + .decisionPanel { margin-top: 12px; }
+.timingExperiment { margin-top: 8px; border: 1px solid var(--media-line); border-radius: 9px; background: #fff; }
+.timingExperiment > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  color: var(--media-green);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.timingExperiment > summary::-webkit-details-marker { display: none; }
+.timingExperiment > summary::before { content: "▸"; flex: 0 0 9px; }
+.timingExperiment[open] > summary::before { content: "▾"; }
+.timingExperiment > summary span { margin-left: auto; color: var(--media-muted); font-size: 11px; }
+.timingExperimentBody { padding: 0 12px 12px; }
+.timingMethod, .timingPlan { margin: 0 0 10px; color: var(--media-muted); font-size: 11px; line-height: 1.4; }
+.timingPlan ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 0; padding: 0; list-style: none; }
+.timingPlan li { display: grid; gap: 2px; padding: 4px 7px; border-radius: 5px; background: #f1f5ee; }
+.timingPlan time { color: var(--media-green); font-weight: 800; }
+.timingPlan small { font-size: 10px; }
+.timingMondayDetail { margin-top: 8px; }
+
+@media (max-width: 980px) {
+  .postTrendCharts { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 650px) {
+  .agendaEntry { grid-template-columns: minmax(0,1fr) 108px; gap: 0; }
+  .agendaEntryPreview { grid-column: 1/-1; padding: 9px 10px; border-radius: 6px 6px 0 0; }
+  .agendaEntry .statusPill { margin: 5px 10px; }
+  .agendaEntry .agendaEdit { border-top: 1px solid var(--media-line); justify-content: center !important; }
+  .postTrendSection { padding: 11px; }
+  .postTrendSection > header h3 { font-size: 18px; }
+  .postTrendSection > header { gap: 7px; }
+  .postTrendSection .periodSelect { flex: 0 0 auto; }
+  .postTrendSection .periodSelect select { min-width: 0; }
+  .analyticsMatrix th,.analyticsMatrix td { padding: 7px 4px; }
+  .analyticsMatrix tbody th,.analyticsMatrix td strong { font-size: 12px; }
+  .analyticsMatrix tbody th small,.analyticsMatrix td small,.analyticsMatrix thead th { font-size: 10px; }
+  .timingExperimentBody { padding: 0 7px 8px; }
+}

@@ -11,6 +11,40 @@ const posts=[
   {content_id:"c",platform:"YouTube",type:"carousel",published_date:"2026-10-21",publish_day:"Wednesday",publish_hour:16,result:200,engagements:20,denominator:200,engagement_rate:10,tags:[{key:"activity:night-walk",label:"Night walk",category:"activity"}]},
 ];
 
+test("post trends bucket by publish date and leave missing same-age captures blank",()=>{
+  const measured = (id, platform, date, day, week, age=12) => ({
+    content_id:id, platform, published_date:date, type:"reel", timing_eligible:true,
+    normalized_24h_total:day, normalized_7d_total:week, measurement_age_days:age, result:9999
+  });
+  const rows=[
+    measured("a","Instagram","2027-01-03",0,40),
+    measured("b","Instagram","2027-01-03",20,null),
+    measured("c","Instagram","2027-01-05",8,100,3),
+    measured("a","Facebook","2027-01-03",300,400),
+    measured("a","Instagram","2027-01-03",800,900),
+    measured("d","Instagram","2027-01-06",null,null),
+    measured("e","Reddit","2027-01-06",12,19),
+  ];
+  const [instagram,facebook,youtube] = analytics.visibilityTrends(rows,"2027-01-03","2027-01-09","week");
+  assert.deepEqual(instagram.points.map(point=>[point.start,point.end]),[
+    ["2027-01-03","2027-01-03"],["2027-01-04","2027-01-09"]
+  ]);
+  assert.equal(instagram.points[0].day.median,10);
+  assert.equal(instagram.points[0].week.median,40);
+  assert.equal(instagram.points[0].week.measured,1);
+  assert.equal(instagram.points[0].week.eligible,2);
+  assert.equal(instagram.points[1].week.median,null);
+  assert.equal(instagram.points[1].week.eligible,1);
+  assert.equal(facebook.points[0].day.median,300);
+  assert.equal(youtube.points[0].week.median,null);
+  const daily=analytics.visibilityTrends(rows,"2027-01-03","2027-01-09","day")[0].points;
+  assert.equal(daily.length,7);
+  assert.equal(daily[1].day.median,null);
+  assert.equal(daily[2].day.median,8);
+  assert.equal(daily[3].day.eligible,1);
+  assert.equal(daily[3].day.measured,0);
+});
+
 test("date groups retain contributing posts and aggregate rates",()=>{
   const rows=analytics.dateGroups(posts,"engagement_rate");
   assert.equal(rows[0].posts.length,2);
