@@ -243,3 +243,35 @@ test("submissions stop before forwarding when the audit store is unavailable", a
   assert.equal((await reply.json()).recap_id,reference);
   assert.equal(fetch.mock.callCount(),0);
 });
+
+test("a failed submission sends the existing staff relay only an audit reference and failure code", async t => {
+  const {db} = testDatabase(t);
+  const calls = [], background = [];
+  const relay = "https://n8n.mindobirdwatching.com/webhook/mbw-attribution-alert-17994a37-b9d4-4b5b-9170-ec5a615c67eb";
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).includes("siteverify")) return Response.json({success:true});
+    if (String(url) === relay) {
+      calls.push({headers:options.headers, body:JSON.parse(options.body)});
+      return Response.json({ok:true});
+    }
+    return Response.json({ok:false,conflict:true},{status:409});
+  });
+  const response = await onRequestPost({
+    env:{MBW_ATTRIBUTION_DB:db, TURNSTILE_SECRET_KEY:"test-only",
+      MBW_ATTRIBUTION_ALERT_WEBHOOK_URL:relay, MBW_ATTRIBUTION_ALERT_WEBHOOK_SECRET:"test-only"},
+    waitUntil:promise=>background.push(promise),
+    request:new Request("https://mindobirdwatching.com/api/guide-tour-recap",{
+      method:"POST",body:JSON.stringify({...draft,recap_id:reference,route_name:"Test",turnstile_token:"test-only"}),
+    }),
+  });
+  await Promise.all(background);
+  assert.equal(response.status,409);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].headers["x-mbw-alert-secret"],"test-only");
+  assert.deepEqual(Object.keys(calls[0].body).sort(),
+    ["attempt_id","error_code","http_status","recap_id","received_at","tour_date","type"]);
+  assert.equal(calls[0].body.error_code,"reference_conflict");
+  assert.equal(calls[0].body.recap_id,reference);
+  assert.equal(calls[0].body.tour_date,tourDate);
+  assert.equal(calls[0].body.attempt_id,response.headers.get("x-mbw-guide-attempt-id"));
+});
