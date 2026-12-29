@@ -13,7 +13,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
-  <link rel="stylesheet" href="/assets/css/media-studio-v36.css?v=monday-reel-cadence-1" />
+  <link rel="stylesheet" href="/assets/css/media-studio-v36.css?v=post-performance-1" />
 </head>
 <body data-admin-layout="media" data-admin-page="media">
   <div data-admin-nav data-admin-page="media"></div>
@@ -141,7 +141,10 @@
         <p class="srOnly" id="calendarDragHelp">Drag a scheduled item to another future date to reschedule it. You will be asked to confirm before it is saved.</p>
         <div class="mediaCalendar" id="mediaCalendar" aria-label="Scheduled media calendar"></div>
         <section class="mobileDayAgenda" id="mobileDayAgenda" aria-label="Selected day schedule"></section>
-        <div class="agendaPanel"><div><p class="eyebrow">Next posts</p><h3>Upcoming schedule</h3></div><div id="agendaList"></div></div>
+        <section class="agendaPanel" aria-labelledby="upcomingScheduleTitle">
+          <header><h3 id="upcomingScheduleTitle">Upcoming schedule</h3><span>Eastern time</span></header>
+          <div id="agendaList"></div>
+        </section>
       </section>
 
       <section class="studioView" id="queueView" data-panel="queue" hidden>
@@ -165,15 +168,14 @@
 
       <section class="studioView" id="analyticsView" data-panel="analytics" hidden>
         <div class="analyticsHeader">
-          <div><p class="eyebrow">Performance</p><h2>Social analytics</h2><p>Compare published content after the platform connections are authorized. Publishing credentials remain separate from read-only analytics access.</p></div>
+          <div><h2>Social analytics</h2></div>
           <label class="periodSelect">Reporting period<span class="periodRange" id="analyticsPeriodRange">Current 28 days</span><select id="analyticsPeriod"><option value="7d">Last 7 days</option><option value="28d" selected>Last 28 days</option><option value="90d">Last 90 days</option></select></label>
         </div>
         <div class="analyticsStatus"><div class="analyticsNotice" id="analyticsNotice" role="status">Checking analytics connections…</div><button class="button buttonPrimary" id="retryAnalytics" type="button" hidden>Retry analytics</button></div>
 
         <section class="analyticsLevel analyticsLevelExecutive" aria-labelledby="analyticsLevel1">
           <header class="analyticsLevelHeader">
-            <span class="analyticsLevelNumber">Level 1</span>
-            <div><h3 id="analyticsLevel1">Executive overview</h3><p>The outcome snapshot: publishing volume, visibility context, response and momentum.</p></div>
+            <div><h3 id="analyticsLevel1">Performance overview</h3></div>
           </header>
           <div class="analyticsControls" aria-label="Analytics filters">
             <label>Platform<select id="analyticsPlatform"><option value="all">All platforms</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option><option value="reddit">Reddit</option></select></label>
@@ -182,31 +184,37 @@
             <button class="button buttonGhost analyticsExport" id="exportAnalytics" type="button">Export filtered CSV</button>
           </div>
           <div class="analyticsSummary" id="analyticsSummary"></div>
+          <section class="postTrendSection" id="postTrendSection" aria-labelledby="postTrendTitle">
+            <header>
+              <div><h3 id="postTrendTitle">Post performance over time</h3><p>Median reach or views per post, grouped by publish date in Eastern time. Each platform has its own scale.</p></div>
+              <label class="periodSelect">Group by<select id="postTrendInterval"><option value="week" selected>Week</option><option value="day">Day</option></select></label>
+            </header>
+            <div class="postTrendLegend"><span><i data-window="day"></i>First 24 hours</span><span><i data-window="week"></i>First 7 days</span><span>Gaps indicate no saved measurement.</span></div>
+            <div id="postTrendCharts" class="postTrendCharts"></div>
+          </section>
         </section>
 
         <section class="analyticsLevel" aria-labelledby="analyticsLevel2">
           <header class="analyticsLevelHeader">
-            <span class="analyticsLevelNumber">Level 2</span>
-            <div><h3 id="analyticsLevel2">Platform scorecards</h3><p>Network health and native metrics, kept separate so unlike visibility measures are never combined.</p></div>
+            <div><h3 id="analyticsLevel2">Platform scorecards</h3><p>Lifetime results for posts in the reporting period.</p></div>
           </header>
           <div class="platformAnalytics" id="platformAnalytics"></div>
         </section>
 
         <details class="analyticsLevel analyticsLevelDetail" open>
           <summary class="analyticsLevelHeader">
-            <span class="analyticsLevelNumber">Level 3</span>
             <span class="analyticsLevelSummary"><strong>Content intelligence</strong><small>Open performance drivers, response quality and the posts creating the results.</small></span>
             <span class="analyticsLevelToggle" aria-hidden="true">Show / hide</span>
           </summary>
           <section class="decisionPanel" id="sameAgeComparison" aria-labelledby="sameAgeTitle">
             <header>
-              <div><h3 id="sameAgeTitle">Reels and carousels at the same age</h3><p>Median visibility per post, using saved measurements near the selected milestone. Counts show how many eligible posts have a measurement.</p></div>
+              <div><h3 id="sameAgeTitle">Reels and carousels at the same age</h3><p>Median per post, with the number measured out of eligible posts.</p></div>
               <label class="periodSelect">Post age<select id="analyticsPostAge"><option value="24h">Around 24 hours</option><option value="7d" selected>Around 7 days</option></select></label>
             </header>
             <div id="sameAgeResults" aria-live="polite"></div>
           </section>
           <section class="decisionPanel" aria-labelledby="timingExperimentsTitle">
-            <header><div><h3 id="timingExperimentsTitle">Posting time tests</h3><p>Median results near 24 hours and seven days. Use Last 90 days to see the full test as observations arrive.</p></div></header>
+            <header><div><h3 id="timingExperimentsTitle">Posting time tests</h3><p>Use Last 90 days to see the full test as measurements arrive.</p></div></header>
             <div id="timingExperimentResults" aria-live="polite"></div>
             <div id="cadenceExperimentResults" aria-live="polite"></div>
           </section>
@@ -215,7 +223,6 @@
 
         <details class="analyticsLevel analyticsLevelDetail">
           <summary class="analyticsLevelHeader">
-            <span class="analyticsLevelNumber">Level 4</span>
             <span class="analyticsLevelSummary"><strong>Operational evidence</strong><small>Drill into publishing timing, retention, observed patterns, tags and data quality.</small></span>
             <span class="analyticsLevelToggle" aria-hidden="true">Show / hide</span>
           </summary>
@@ -249,10 +256,11 @@
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/media-watermark.js?v=3"></script>
   <script defer src="/assets/js/media-zip.js?v=1"></script>
-  <script defer src="/assets/js/media-analytics.js?v=8"></script>
+  <script defer src="/assets/js/media-analytics.js?v=9"></script>
+  <script defer src="/assets/js/media-trend.js?v=1"></script>
   <script defer src="/assets/js/media-assurance.js?v=timing-20261211"></script>
   <script defer src="/assets/js/media-timing-experiments.js?v=monday-reel-cadence-1"></script>
   <script defer src="/assets/js/media-weekly-plan.js?v=monday-reel-cadence-1"></script>
-  <script defer src="/assets/js/media-studio-v49.js?v=monday-reel-cadence-1"></script>
+  <script defer src="/assets/js/media-studio-v49.js?v=post-performance-1"></script>
 </body>
 </html>

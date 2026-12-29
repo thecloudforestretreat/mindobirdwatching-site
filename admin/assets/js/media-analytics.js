@@ -20,8 +20,59 @@
   function duplicateCount(posts){var seen={},duplicates=0;(posts||[]).forEach(function(post){var key=[clean(post.platform).toLowerCase(),clean(post.content_id||post.id),clean(post.published_date)].join("|");if(!key)return;if(seen[key])duplicates++;seen[key]=true});return duplicates}
   function summary(posts,platform){var rows=posts||[],visible=rows.filter(function(post){return visibility(post)>0}),platforms=new Set(rows.map(function(post){return clean(post.platform).toLowerCase()}).filter(Boolean)),comparable=clean(platform).toLowerCase()!=="all"&&platforms.size<=1,ids=new Set(rows.map(function(post){return clean(post.content_id||post.id||[post.title,post.published_date].join("|"))})),denominator=visible.reduce(function(total,post){return total+visibility(post)},0),visibleEngagements=visible.reduce(function(total,post){return total+number(post.engagements)},0);return{posts:ids.size,records:rows.length,visible_records:visible.length,visibility_coverage:rows.length?Math.round(visible.length/rows.length*100):null,result_total:visible.reduce(function(total,post){return total+metric(post,"result")},0),engagements:rows.reduce(function(total,post){return total+number(post.engagements)},0),engagement_rate:denominator?visibleEngagements/denominator*100:null,comparable:comparable,visibility_label:visibilityLabel(platform)}}
   function health(data,posts){var supplied=data&&data.data_health||{},platforms=supplied.platforms||{},platformRows=["instagram","facebook","youtube","reddit"].map(function(key){var row=platforms[key]||{},expected=Number(row.expected),matched=Number(row.matched),known=Number.isFinite(expected)&&expected>0,rate=known?Math.round(Math.max(0,Math.min(1,matched/expected))*100):null;return{key:key,expected:Number.isFinite(expected)?expected:0,matched:Number.isFinite(matched)?matched:0,unmatched:Number(row.unmatched)||0,matched_with_visibility:Number(row.matched_with_visibility)||0,visibility_missing:Number(row.visibility_missing)||0,visibility_coverage_percent:Number.isFinite(Number(row.visibility_coverage_percent))?Number(row.visibility_coverage_percent):null,connection_reason:clean(row.connection_reason),rate:rate,status:known?(rate>=95?"ready":rate>=75?"warning":"error"):"unknown",match_methods:row.match_methods&&typeof row.match_methods==="object"?row.match_methods:{},unmatched_reasons:row.unmatched_reasons&&typeof row.unmatched_reasons==="object"?row.unmatched_reasons:{},unresolved:Array.isArray(row.unresolved)?row.unresolved:[]}}),tagged=(posts||[]).filter(function(post){return tagObjects(post).length>0}).length,total=(posts||[]).length;return{stale:supplied.stale===true,note:clean(supplied.note),measurement:supplied.measurement&&typeof supplied.measurement==="object"?supplied.measurement:{},last_successful_sync_at:clean(supplied.last_successful_sync_at||data&&data.last_successful_sync_at),last_sync_attempt_at:clean(supplied.last_sync_attempt_at||data&&data.updated_at),platforms:platformRows,tag_coverage:total?Math.round(tagged/total*100):null,tagged:tagged,total:total,duplicates:duplicateCount(posts),updated_at:clean(supplied.last_successful_sync_at||data&&data.last_successful_sync_at||data&&data.updated_at),sources:Array.isArray(data&&data.sources)?data.sources:[]}}
+  var visibilityWindows=[
+    {key:"day", label:"24 hours", minimumAge:1, field:"normalized_24h_total"},
+    {key:"week", label:"7 days", minimumAge:7, field:"normalized_7d_total"}
+  ];
+  function measuredVisibility(post,window) {
+    var value=post[window.field];
+    return Number.isFinite(value)&&value>=0?value:null;
+  }
+  function calendarDay(value) {
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value||""))return null;
+    var day=Date.parse(value+"T00:00:00Z");
+    return Number.isFinite(day)&&new Date(day).toISOString().slice(0,10)===value?day:null;
+  }
+  function visibilityTrends(posts,start,end,interval) {
+    var dayMs=86400000, first=calendarDay(start), last=calendarDay(end);
+    if(first===null||last===null||last<first)return [];
+    var weekly=interval==="week", step=(weekly?7:1)*dayMs;
+    var origin=weekly?first-((new Date(first).getUTCDay()+6)%7)*dayMs:first;
+    var buckets=new Map();
+    var seen=new Set();
+    (posts||[]).forEach(function(post){
+      var date=calendarDay(post.published_date), platform=clean(post.platform).toLowerCase();
+      var id=clean(post.content_id||post.id);
+      if(date===null||date<first||date>last||post.timing_eligible!==true||!id||
+        !["instagram","facebook","youtube"].includes(platform)||!["reel","carousel"].includes(post.type)||
+        (platform==="youtube"&&post.type!=="reel"))return;
+      var identity=platform+"|"+id;
+      if(seen.has(identity))return;
+      seen.add(identity);
+      var index=Math.floor((date-origin)/step), key=platform+"|"+index;
+      if(!buckets.has(key))buckets.set(key,[]);
+      buckets.get(key).push(post);
+    });
+    return ["instagram","facebook","youtube"].map(function(platform){
+      var points=Array.from({length:1+Math.floor((last-origin)/step)},function(_,index){
+        var boundary=origin+index*step, rows=buckets.get(platform+"|"+index)||[];
+        var point={
+          start:new Date(Math.max(first,boundary)).toISOString().slice(0,10),
+          end:new Date(Math.min(last,boundary+step-dayMs)).toISOString().slice(0,10)
+        };
+        visibilityWindows.forEach(function(window){
+          var eligible=rows.filter(function(post){return Number.isFinite(post.measurement_age_days)&&post.measurement_age_days>=window.minimumAge;});
+          var measured=eligible.filter(function(post){return measuredVisibility(post,window)!==null;});
+          point[window.key]={eligible:eligible.length,measured:measured.length,
+            median:measured.length?median(measured.map(function(post){return measuredVisibility(post,window);})):null,posts:measured};
+        });
+        return point;
+      });
+      return {key:platform,metric:visibilityLabel(platform),points:points};
+    });
+  }
   function sameAgeFormats(posts,window,selectedPlatform) {
-    var day=window==="24h"?1:7, field=day===1?"normalized_24h_total":"normalized_7d_total";
+    var measurement=visibilityWindows[window==="24h"?0:1], day=measurement.minimumAge;
     return ["Instagram","Facebook","YouTube"].filter(function(platform){
       return !selectedPlatform||selectedPlatform==="all"||selectedPlatform===platform.toLowerCase();
     }).map(function(platform){
@@ -36,10 +87,10 @@
       var types=platform==="YouTube"?["reel"]:["reel","carousel"];
       return {platform:platform,metric:visibilityLabel(platform),formats:types.map(function(type){
         var eligible=rows.filter(function(post){return post.type===type});
-        var values=eligible.map(function(post){return post[field]}).filter(function(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0});
+        var values=eligible.map(function(post){return measuredVisibility(post,measurement)}).filter(function(value){return value!==null});
         return {type:type,eligible:eligible.length,measured:values.length,median:values.length?median(values):null};
       })};
     });
   }
-  return{sameAgeFormats:sameAgeFormats,metric:metric,visibility:visibility,visibilityLabel:visibilityLabel,summary:summary,median:median,confidence:confidence,dateGroups:dateGroups,heatmapGroups:heatmapGroups,responseMap:responseMap,tagObjects:tagObjects,tagPerformance:tagPerformance,observedPatterns:observedPatterns,health:health};
+  return{sameAgeFormats:sameAgeFormats,visibilityTrends:visibilityTrends,visibilityWindows:visibilityWindows,metric:metric,visibility:visibility,visibilityLabel:visibilityLabel,summary:summary,median:median,confidence:confidence,dateGroups:dateGroups,heatmapGroups:heatmapGroups,responseMap:responseMap,tagObjects:tagObjects,tagPerformance:tagPerformance,observedPatterns:observedPatterns,health:health};
 });

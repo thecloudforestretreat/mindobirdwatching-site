@@ -151,7 +151,18 @@
   function renderWeeklyCoverage(dates){var host=$("weeklyCoverage");if(!host)return;var plans=dates.filter(function(date){return date>=todayKey();}).map(weeklyPlanFor).filter(Boolean),gaps=plans.filter(function(p){return p.missing;}),offPlan=plans.reduce(function(n,p){return n+p.offPlan+p.extra;},0),known=plans.every(function(p){return p.known;});host.innerHTML='<p><strong>Weekly feed plan:</strong> Sun / Wed / Sat reels · Mon / Fri carousels · Tue / Thu guest reviews.</p>'+(!known?'<p role="status">Both queues must refresh successfully before missing slots can be confirmed.</p>':!plans.length?'<p>No upcoming dates in this view.</p>':'<p><strong>'+gaps.length+' missing feed slot'+(gaps.length===1?'':'s')+'</strong> in this view'+(offPlan?' · '+offPlan+' off-plan or extra feed post'+(offPlan===1?'':'s'):'')+'.</p>'+(gaps.length?'<div class="weeklyGapList">'+gaps.map(function(p){return '<button type="button" data-calendar-select="'+p.date+'">'+esc(dateLabel(p.date,{month:'short',day:'numeric'}))+' · '+esc(p.label)+' needed</button>';}).join('')+'</div>':''));}
   function renderCalendar(){var focus=new Date(state.month),start,total,today=todayKey();if(state.calendarRange==="week"&&focus.getDate()===1&&monthKey(focus)===today.slice(0,7)){focus=dateFromKey(today);state.month=new Date(focus)}var outsideMonth=focus.getMonth();if(state.calendarRange==="week"){start=new Date(focus);start.setDate(start.getDate()-start.getDay());total=7;$("calendarTitle").textContent=weekTitle(start)}else{focus=new Date(focus.getFullYear(),focus.getMonth(),1);start=new Date(focus);start.setDate(1-start.getDay());total=42;$("calendarTitle").textContent=formatMonth(focus)}var horizon=dateFromKey(today);horizon.setDate(horizon.getDate()+14);var horizonKey=dayKey(horizon),cells=[],coverageDates=[];for(var i=0;i<total;i++){var d=new Date(start);d.setDate(start.getDate()+i);var key=dayKey(d),all=state.items.filter(function(x){return x.date===key}).sort(function(a,b){return timeSort(a.time).localeCompare(timeSort(b.time))}),events=all.filter(calendarMatches),active=all.filter(function(x){return x.status!=="published"}),collision=active.length>1,gap=key>=today&&key<=horizonKey&&!all.length,drop=key>=today,plan=drop?weeklyPlanFor(key):null;if(state.calendarRange==="week"||d.getMonth()===outsideMonth)coverageDates.push(key);cells.push('<article class="calendarDay'+(state.calendarRange==="month"&&d.getMonth()!==outsideMonth?" isOutside":"")+(key===today?" isToday":"")+(key===state.calendarSelectedDate?" isSelected":"")+(collision?" hasCollision":"")+'"'+(drop?' data-calendar-date="'+key+'"':'')+'><button class="calendarDayHead calendarDayPicker" type="button" data-calendar-select="'+key+'" aria-label="'+esc(dateLabel(key)+", "+events.length+" matching post"+(events.length===1?"":"s"))+'"><span class="dayNumber">'+d.getDate()+'</span>'+(events.length>3?'<span class="calendarDayCount">+'+(events.length-3)+'</span>':collision?'<span class="calendarDaySignal">'+active.length+' posts</span>':plan&&plan.missing?'<span class="calendarGap">Missing</span>':'')+'</button><div class="calendarEvents">'+events.map(eventHtml).join("")+(plan&&(plan.missing||plan.offPlan)?weeklyPlanHtml(plan):'')+mondayReelTestHtml(key,true)+'</div></article>')}$("mediaCalendar").dataset.mode=state.calendarRange;$("mediaCalendar").innerHTML=cells.join("");renderWeeklyCoverage(coverageDates);renderCadencePlan();renderMonthlyCoverage();renderMobileDayAgenda()}
   function renderMobileDayAgenda(){var host=$("mobileDayAgenda");if(!host)return;var key=state.calendarSelectedDate||todayKey(),items=state.items.filter(function(item){return item.date===key&&calendarMatches(item)}).sort(sortUpcoming),label=dateLabel(key,{weekday:"long",month:"long",day:"numeric",year:"numeric"});host.innerHTML='<div class="mobileDayAgendaHeader"><div><p class="eyebrow">Selected day</p><h3>'+esc(label)+'</h3></div><span>'+items.length+' post'+(items.length===1?"":"s")+'</span></div>'+weeklyPlanHtml(key>=todayKey()?weeklyPlanFor(key):null)+mondayReelTestHtml(key,false)+(items.length?'<div class="agendaList">'+items.map(agendaHtml).join("")+'</div>':'<div class="emptyState">No media matches the selected filters for this day.</div>')}
-  function agendaHtml(item){var agendaDate=dateLabel(item.date,{month:"short",day:"numeric"}).split(" ");return '<article class="agendaItem" data-type="'+item.type+'"'+(item.guestReview?' data-guest-review="true"':'')+'><button class="agendaPreview" type="button" data-open-media="'+esc(item.type+":"+item.id)+'"><span class="agendaDate"><small>'+esc(agendaDate[0]||"")+'</small><strong>'+esc(agendaDate.slice(1).join(" ")||"")+'</strong><span>'+esc(item.time)+'</span><em>ET</em></span><i class="typeBar"></i><span class="agendaCopy"><strong>'+esc(calendarItemTitle(item))+'</strong><span>'+(item.guestReview?'⭐️ Guest Review':item.type==="reel"?'🎥 Reel':'📸 Carousel')+' · '+esc(item.platforms.join(" + ")||"No destination recorded")+'</span></span><span class="statusPill" data-status="'+item.status+'">'+esc(item.statusLabel)+'</span></button><a class="agendaEdit" href="'+esc(editorUrl(item))+'">'+esc(editorLabel(item))+'</a></article>'}
+
+  function agendaHtml(item) {
+    var date=item.date?dateLabel(item.date,{month:"short",day:"numeric"}):"Date not set";
+    var kind=item.guestReview?"⭐️ Guest Review":item.type==="reel"?"🎥 Reel":"📸 Carousel";
+    var title=calendarItemTitle(item);
+    return '<article class="agendaEntry" data-type="'+esc(item.type)+'"'+(item.guestReview?' data-guest-review="true"':'')+'>'+
+      '<button class="agendaEntryPreview" type="button" data-open-media="'+esc(item.type+":"+item.id)+'">'+
+        '<span class="agendaEntryWhen"><strong>'+esc(date)+'</strong><span>'+esc(item.time||"Time not set")+'</span></span>'+
+        '<span class="agendaEntryInfo"><strong>'+esc(title)+'</strong><span>'+esc(kind+" · "+(item.platforms.join(" · ")||"No destination recorded"))+'</span></span></button>'+
+      '<span class="statusPill" data-status="'+esc(item.status)+'">'+esc(item.statusLabel)+'</span>'+
+      '<a class="agendaEdit" aria-label="'+esc(editorLabel(item)+": "+title)+'" href="'+esc(editorUrl(item))+'">'+esc(editorLabel(item))+'</a></article>';
+  }
   function sortUpcoming(a,b){return(a.date+timeSort(a.time)).localeCompare(b.date+timeSort(b.time))}
   function renderAgenda(){var today=todayKey(),items=state.items.filter(function(x){return x.date>=today&&x.status!=="published"}).sort(sortUpcoming).slice(0,8);$("agendaList").innerHTML=items.length?'<div class="agendaList">'+items.map(agendaHtml).join("")+'</div>':'<div class="emptyState">No upcoming media is scheduled.</div>'}
   function dateBlock(item){if(!item.date)return'<div class="queueDate isUnset"><span>Date</span><strong>—</strong><small>Not set</small></div>';var d=dateFromKey(item.date);return'<div class="queueDate"><span>'+esc(new Intl.DateTimeFormat("en-US",{month:"short",timeZone:"America/New_York"}).format(d))+'</span><strong>'+d.getDate()+'</strong><small><span class="queueYear">'+d.getFullYear()+'</span><span class="queueTime">'+esc(item.time||"No time")+' ET</span></small></div>'}
@@ -163,7 +174,42 @@
   function renderPublishingAssurance(entries){var panel=$("publishingAssurance");if(!panel)return;var preflight=entries.filter(function(entry){return entry.result.preflight_window}),preflightBlocked=preflight.filter(function(entry){return !entry.result.ready}),verification=entries.filter(function(entry){return entry.result.verification_overdue||entry.result.partial&&!entry.result.deferred||entry.result.ambiguous}),verified=entries.filter(function(entry){return entry.result.verified});panel.innerHTML='<article data-tone="'+(preflightBlocked.length?'error':'ready')+'"><span>Pre-publication · next 60 minutes</span><strong>'+(preflightBlocked.length?preflightBlocked.length+' post'+(preflightBlocked.length===1?' is':'s are')+' not ready':preflight.length?preflight.length+' upcoming post'+(preflight.length===1?' passed':'s passed')+' preflight':'No post is due within 60 minutes')+'</strong><small>Checks schedule, media, selected destinations, copy and approval for both reels and carousels.</small></article><article data-tone="'+(verification.length?'error':'ready')+'"><span>Post-publication verification</span><strong>'+(verification.length?verification.length+' post'+(verification.length===1?' needs':'s need')+' attention':verified.length+' post'+(verified.length===1?' has':'s have')+' complete platform receipts')+'</strong><small>Every selected destination must have a saved platform post ID or publication date.</small></article><article data-tone="ready"><span>Workflow cadence</span><strong>Publishing work is staggered</strong><small>Reels run at :00, carousels at :10, and analytics refreshes hourly at :35 ET.</small></article>'}
   function numberValue(value){var n=Number(value);return Number.isFinite(n)?n.toLocaleString():clean(value)||"—"}
   function metricName(key){return clean(key).replace(/_/g," ").replace(/\b\w/g,function(c){return c.toUpperCase()})}
-  function metricCard(name,data,extra){data=data||{};var connected=data.connected===true,metrics=data.metrics||{},keys=Object.keys(metrics).slice(0,6),match=Number(data.coverage_percent),visibility=Number(data.visibility_coverage_percent),reason=clean(data.connection_reason),stateLabel=state.analytics?.reporting_status==="unavailable"?'Status unavailable':state.analytics?.configured===false?'Setup required':reason?'Action required':'Connection required',tone='error',key=clean(name).toLowerCase();if(connected){tone='ready';stateLabel='Connected';if(Number.isFinite(match)&&match<100){stateLabel='Connected · '+match+'% matched';tone=match>=75?'warning':'error'}if(name==='Facebook'&&Number.isFinite(visibility)&&visibility<100){stateLabel='Connected · '+visibility+'% visibility';tone=visibility>=75?'warning':'error'}if(clean(data.data_status)==='no_data'){stateLabel='Connected · no matched data';tone='error'}}return '<article class="analyticsCard platformScorecard" data-platform="'+esc(key)+'"><header>'+platformIdentity(key,name)+'<span class="connectionState" data-connected="'+connected+'" data-status="'+tone+'">'+stateLabel+'</span></header><div class="metricsGrid">'+(keys.length?keys.map(function(metric){return'<div class="metric"><strong>'+esc(numberValue(metrics[metric]))+'</strong><span>'+esc(metricName(metric))+'</span></div>'}).join(''):'<div class="metric"><strong>—</strong><span>'+(state.analytics?.reporting_status==="unavailable"?"Reporting data unavailable":"No organic analytics data yet")+'</span></div>')+'</div>'+(reason?'<p class="panelHint">'+esc(reason)+'</p>':'')+(extra||'')+'</article>'}
+
+  function metricCard(name,data,extra) {
+    data=data||{};
+    var connected=data.connected===true, metrics=data.metrics||{}, key=clean(name).toLowerCase();
+    var match=data.coverage_percent, visibility=data.visibility_coverage_percent, reason=clean(data.connection_reason);
+    var unavailable=state.analytics?.reporting_status==="unavailable";
+    var stateLabel=unavailable?'Status unavailable':state.analytics?.configured===false?'Setup required':reason?'Action required':'Connection required';
+    var tone="error", noData=clean(data.data_status)==="no_data";
+    if(connected){
+      tone="ready";
+      stateLabel="Connected";
+      if(Number.isFinite(match)&&match<100){stateLabel="Connected · "+match+"% matched";tone=match>=75?"warning":"error";}
+      if(name==="Facebook"&&Number.isFinite(visibility)&&visibility<100){stateLabel="Connected · "+visibility+"% visibility";tone=visibility>=75?"warning":"error";}
+      if(noData){stateLabel="Connected";tone="warning";}
+    }
+    var main={instagram:"reach",facebook:"media_views",youtube:"views",reddit:"views"}[key];
+    var metricKeys={instagram:["views","engagements"],facebook:["engagements","unique_viewers"],
+      youtube:["watch_time_minutes","engagements"],reddit:["score","comments","shares"]}[key]||[];
+    var hasValue=function(metric){return Number.isFinite(metrics[metric])&&metrics[metric]>=0;};
+    var viewersKnown=metrics.unique_viewers>0||data.unique_viewers_available===true;
+    var metricsHtml=metricKeys.filter(function(metric){return hasValue(metric)&&(metric!=="unique_viewers"||viewersKnown);}).map(function(metric){
+      return '<div><dt>'+esc(metricName(metric))+'</dt><dd>'+esc(numberValue(metrics[metric]))+'</dd></div>';
+    }).join("");
+    var coverage=key==="youtube"?metrics.matched_videos:metrics.matched_posts;
+    var coverageText=Number.isFinite(coverage)?numberValue(coverage)+(key==="youtube"?" videos matched":" posts matched"):"";
+    if(key==="facebook"&&Number.isFinite(metrics.visibility_matched)&&metrics.visibility_matched!==coverage)coverageText+=" · "+numberValue(metrics.visibility_matched)+" with media views";
+    var measurement=key==="facebook"&&!viewersKnown?"Unique viewers not reported.":"";
+    var results=noData||!hasValue(main)?'<p class="scorecardEmpty">'+(unavailable?"Reporting data unavailable":connected?"No matched posts in this period.":"Waiting for analytics data.")+'</p>':
+      '<div class="scorecardResults"><div class="scorecardPrimary"><span>'+esc(metricName(main))+'</span><strong>'+esc(numberValue(metrics[main]))+'</strong></div>'+
+      (metricsHtml?'<dl class="scorecardMetrics">'+metricsHtml+'</dl>':'')+'</div>'+
+      ((coverageText||measurement)?'<p class="scorecardCoverage">'+esc([coverageText,measurement].filter(Boolean).join(" · "))+'</p>':'');
+    return '<article class="analyticsCard platformScorecard" data-platform="'+esc(key)+'"><header>'+platformIdentity(key,name)+
+      '<span class="connectionState" data-connected="'+connected+'" data-status="'+tone+'">'+esc(stateLabel)+'</span></header>'+
+      results+(reason?'<p class="panelHint">'+esc(reason)+'</p>':'')+
+      (extra?'<details class="scorecardAccount"><summary>Account snapshot</summary>'+extra+'</details>':'')+'</article>';
+  }
   function percent(value){return(Number(value)||0).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1})+"%"}
   function analyticsPosts(cohort){var data=state.analytics||{},filters=state.analyticsFilters;return(data.post_results||[]).filter(function(p){return clean(p.cohort||"current")===cohort&&(filters.platform==="all"||clean(p.platform).toLowerCase()===filters.platform)&&(filters.contentType==="all"||clean(p.type).toLowerCase()===filters.contentType)})}
   function uniquePosts(posts){return new Set(posts.map(function(p){return clean(p.content_id||p.id||[p.title,p.published_date].join("|"))})).size}
@@ -172,9 +218,76 @@
   function postMetricValue(value,metric){return metric==="engagement_rate"?percent(value):numberValue(Math.round(Number(value)||0))}
   function postTotals(posts){var totals=posts.reduce(function(a,p){a.results+=Number(p.result)||0;a.engagements+=Number(p.engagements)||0;a.denominator+=Number(p.denominator)||Number(p.reach)||Number(p.views)||0;return a},{results:0,engagements:0,denominator:0});totals.posts=uniquePosts(posts);totals.engagement_rate=totals.denominator?totals.engagements/totals.denominator*100:0;return totals}
   function delta(current,previous){if(!previous)return current?{text:"New",tone:"up"}:{text:"—",tone:"neutral"};var value=(current-previous)/previous*100;return{text:(value>0?"+":"")+value.toFixed(1)+"%",tone:value>0?"up":value<0?"down":"neutral"}}
-  function summaryCard(label,current,previous,format,note){if(current==null)return'<article data-state="unavailable"><span>'+esc(label)+'</span><strong>Choose platform</strong><small>'+esc(note||"Platform measures cannot be combined.")+'</small></article>';var d=delta(current,previous);return'<article><span>'+esc(label)+'</span><strong>'+esc(format(current))+'</strong><small data-tone="'+d.tone+'">'+esc(note||d.text+' vs previous cohort')+'</small></article>'}
-  function textSummaryCard(label,value,note){return'<article><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(note)+'</small></article>'}
-  function renderFilteredSummary(current,previous){var platform=state.analyticsFilters.platform,a=analyticsEngine().summary(current,platform),b=analyticsEngine().summary(previous,platform),coverage=a.records?a.visible_records+' of '+a.records+' records have '+a.visibility_label.toLowerCase():"No matched records";if(platform==="all"&&state.analyticsFilters.metric==="result"){$("analyticsSummary").innerHTML=summaryCard("Published media",a.posts,b.posts,numberValue)+textSummaryCard("Visibility context","4 native metrics","Reach and views stay on their own platform scales.")+summaryCard("Engagements",a.engagements,b.engagements,numberValue)+textSummaryCard("Engagement rate","Select a platform","Rates use each network’s own visibility metric.");return}$("analyticsSummary").innerHTML=summaryCard("Published media",a.posts,b.posts,numberValue)+summaryCard(a.visibility_label,a.comparable?a.result_total:null,a.comparable?b.result_total:null,numberValue,a.comparable?coverage:"Instagram reach, Facebook media views, YouTube views and Reddit views stay separate.")+summaryCard("Engagements",a.engagements,b.engagements,numberValue)+summaryCard("Engagement rate",a.comparable?a.engagement_rate:null,a.comparable?b.engagement_rate:null,percent,a.comparable?(a.engagement_rate==null?"Unavailable until visibility data is returned":coverage):"Select one platform for a valid rate.")}
+
+  function summaryCard(label,current,previous,format,note) {
+    if(current==null)return '<article data-state="unavailable"><span>'+esc(label)+'</span><strong>—</strong><small>'+esc(note||"Unavailable")+'</small></article>';
+    var change=delta(current,previous);
+    return '<article><span>'+esc(label)+'</span><strong>'+esc(format(current))+'</strong><small data-tone="'+change.tone+'">'+
+      esc(note||(change.text==="—"?"Previous period unavailable":change.text+" vs previous period"))+'</small></article>';
+  }
+  function renderFilteredSummary(current,previous) {
+    var platform=state.analyticsFilters.platform, a=analyticsEngine().summary(current,platform), b=analyticsEngine().summary(previous,platform);
+    var host=$("analyticsSummary"), all=platform==="all";
+    host.classList.toggle("isOverview",all);
+    var posts=summaryCard("Published media",a.posts,b.posts,numberValue);
+    var response=summaryCard("Engagements",a.engagements,b.engagements,numberValue);
+    var coverage=a.records?a.visible_records+" of "+a.records+" records measured":"No matched posts";
+    host.innerHTML=all?posts+response:
+      posts+summaryCard(a.visibility_label,a.visible_records?a.result_total:null,b.result_total,numberValue,coverage)+response+
+      summaryCard("Engagement rate",a.engagement_rate,b.engagement_rate,percent,a.engagement_rate===null?"Requires visibility data":coverage);
+  }
+
+  function renderPostTrend() {
+    var chart=$("postTrendSection"), host=$("postTrendCharts"), view=window.MBWMediaTrend;
+    if(!view)return;
+    var report=state.analytics;
+    chart.hidden=!report||report.reporting_status==="unavailable"||report.configured===false;
+    if(chart.hidden){view.mount(host,[],function(){});host.replaceChildren();return;}
+    var range=analyticsPeriodRange(), platform=state.analyticsFilters.platform;
+    var include=platform==="all"?["instagram","facebook","youtube"]:[platform];
+    var interval=$("postTrendInterval").value;
+    var series=analyticsEngine().visibilityTrends(analyticsPosts("current"),range.start,range.end,interval)
+      .filter(function(row){return include.includes(row.key);});
+    host.dataset.layout=series.length===1?"single":"multi";
+    var platforms=comparisonPlatforms();
+    host.innerHTML=series.length?series.map(function(row){
+      var network=platforms.find(function(p){return p.key===row.key;});
+      var available=row.points.some(function(point){return point.day.measured||point.week.measured;});
+      return '<article class="postTrendCard" data-trend-platform="'+row.key+'"><header>'+
+        platformIdentity(row.key,network.label)+'<span>'+esc(row.metric)+'</span></header>'+
+        (available?'<div class="postTrendPlot" role="group" tabindex="0" aria-label="'+esc(network.label+" "+row.metric+" trend. Use left and right arrow keys to browse dates.")+'">'+
+        '<canvas aria-hidden="true"></canvas></div>'+
+        '<div class="postTrendReadout" aria-live="polite"><p class="postTrendDate"></p><dl>'+
+          '<div data-window="day"><dt>24 hours</dt><dd><strong></strong><small></small></dd></div>'+
+          '<div data-window="week"><dt>7 days</dt><dd><strong></strong><small></small></dd></div></dl>'+
+        '<button type="button" class="postTrendPosts">View measured posts</button></div>':
+        '<p class="postTrendEmpty">No 24-hour or 7-day measurements for this selection.</p>')+'</article>';
+    }).join(""):'<p class="postTrendEmpty">Reddit supplies lifetime results. See its platform scorecard and post rankings below.</p>';
+    view.mount(host,series,renderPostTrendEvidence);
+  }
+
+  function renderPostTrendEvidence(point,range) {
+    var box=$("analyticsDrilldown"), rows=new Map();
+    analyticsEngine().visibilityWindows.forEach(function(window){
+      point[window.key].posts.forEach(function(post){
+        var id=post.content_id||post.id, row=rows.get(id)||{post:post};
+        row[window.key]=post[window.field];
+        rows.set(id,row);
+      });
+    });
+    var display=function(value){return Number.isFinite(value)?numberValue(value):"—";};
+    box.hidden=false;
+    box.innerHTML='<header><div><h3>'+esc(range)+' · '+esc(rows.values().next().value?.post.platform||"Posts")+'</h3>'+
+      '<p>Measured posts in this period</p></div><button type="button" class="iconButton" data-close-analytics aria-label="Close evidence">×</button></header>'+
+      '<div>'+Array.from(rows.values()).map(function(row){
+        var post=row.post;
+        var href=clean(post.href), tag=href?"a":"article", link=href?' href="'+esc(href)+'" target="_blank" rel="noreferrer"':'';
+        return '<'+tag+link+' class="analyticsEvidenceRow"><div><strong>'+esc(post.title||"Published media")+'</strong>'+
+          '<span>'+esc(topPostDate(post.published_date))+'</span></div><b>24h '+esc(display(row.day))+
+          ' · 7d '+esc(display(row.week))+(href?'<small>Open post ↗</small>':'')+'</b></'+tag+'>';
+      }).join("")+'</div>';
+    box.querySelector("[data-close-analytics]").focus();
+  }
   function analyticsEngine(){return window.MBWMediaAnalytics}
   function drilldownId(prefix,posts){var id=prefix+"-"+Object.keys(state.analyticsDrilldowns).length;state.analyticsDrilldowns[id]=posts||[];return id}
   function renderTrend(posts,previous,metric){if(!posts.length)return'<section class="analyticsEmpty"><h3>Performance by publish date</h3><p>No matched posts are available for these filters.</p></section>';var engine=analyticsEngine(),visible=engine.dateGroups(posts,metric).slice(-28),prior=engine.dateGroups(previous,metric),values=visible.map(function(x){return x.value}),max=Math.max.apply(null,values.concat(prior.map(function(x){return x.value}),[1])),axisTop=metric==="engagement_rate"?Math.ceil(max/5)*5:Math.ceil(max/100)*100,mid=axisTop/2,priorBenchmark=engine.median(prior.map(function(x){return x.value})),currentMedian=engine.median(values),best=visible.slice().sort(function(a,b){return b.value-a.value})[0],dateEvery=Math.max(1,Math.ceil(visible.length/7)),mixed=metric==="result"&&state.analyticsFilters.platform==="all";return'<section class="trendPanel"><header><div><p class="eyebrow">Filtered results</p><h3>Performance by publish date</h3></div><span class="decisionBadge">'+esc(postMetricLabel(metric))+'</span></header><p class="panelHint">'+(mixed?'Views and reach are different platform measures. Filter by platform for a direct comparison.':'Grouped by the date each post was published.')+'</p><div class="trendLegend"><span><i></i>Current period</span><span><i class="isBenchmark"></i>Previous-period median</span></div><div class="trendChart"><div class="trendAxis"><span>'+esc(postMetricValue(axisTop,metric))+'</span><span>'+esc(postMetricValue(mid,metric))+'</span><span>'+esc(postMetricValue(0,metric))+'</span></div><div class="trendPlot"><div class="trendGrid"></div>'+(priorBenchmark?'<i class="trendBenchmark" style="--benchmark:'+Math.max(0,Math.min(100,priorBenchmark/axisTop*100))+'%" title="Previous-period median: '+esc(postMetricValue(priorBenchmark,metric))+'"></i>':'')+'<div class="trendBars">'+visible.map(function(x){var id=drilldownId("date",x.posts);return'<button type="button" class="analyticsDrilldownTrigger" data-analytics-drilldown="'+id+'" style="--bar:'+Math.max(3,Math.round(x.value/axisTop*100))+'%" aria-label="'+esc(topPostDate(x.date)+': '+postMetricValue(x.value,metric)+', '+x.posts.length+' matched result'+(x.posts.length===1?'':'s'))+'"><i></i></button>'}).join('')+'</div><div class="trendDates">'+visible.map(function(x,index){return'<span>'+(index%dateEvery===0||index===visible.length-1?esc(x.date.slice(5).replace('-','/')):'')+'</span>'}).join('')+'</div></div></div><div class="trendSummary"><article><span>Best publish date</span><strong>'+esc(topPostDate(best.date))+'</strong><small>'+esc(postMetricValue(best.value,metric))+'</small></article><article><span>Typical publish date</span><strong>'+esc(postMetricValue(currentMedian,metric))+'</strong><small>Median · '+visible.length+' active date'+(visible.length===1?'':'s')+'</small></article><article><span>Previous benchmark</span><strong>'+(prior.length?esc(postMetricValue(priorBenchmark,metric)):'N/A')+'</strong><small>'+(prior.length?prior.length+' previous date'+(prior.length===1?'':'s'):'No matched prior dates')+'</small></article></div></section>'}
@@ -257,69 +370,109 @@
     } catch {}
     return null;
   }
+  function measurementValue(value) {
+    return value==null?"—":value.toLocaleString("en-US",{maximumFractionDigits:1});
+  }
+
+  function measurementCell(value,detail) {
+    return '<strong>'+esc(measurementValue(value))+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'');
+  }
+
+  function analyticsMatrix(label,head,rows,className) {
+    var body=(Array.isArray(rows)?rows:[rows]).map(function(group){return '<tbody>'+group+'</tbody>';}).join("");
+    return '<table class="analyticsMatrix '+(className||"")+'" aria-label="'+esc(label)+'"><thead><tr>'+
+      head.map(function(column){return '<th scope="col">'+esc(column)+'</th>';}).join("")+'</tr></thead>'+body+'</table>';
+  }
+
+  function timingDisclosure(host,key,title,status,body,defaultOpen) {
+    var existing=host.querySelector('[data-experiment="'+key+'"]');
+    var open=existing?existing.open:defaultOpen;
+    return '<details class="timingExperiment" data-experiment="'+key+'"'+(open?' open':'')+'>'+
+      '<summary><strong>'+esc(title)+'</strong><span>'+esc(status)+'</span></summary><div class="timingExperimentBody">'+body+'</div></details>';
+  }
+
+  function plannedTimingSlots(engine,format,today) {
+    var slots=engine.slots(format).filter(function(slot){return slot.date>=today;}).slice(0,4);
+    if(!slots.length)return "";
+    var statuses=slots.map(function(slot){
+      var queued=state.items.filter(function(item){return item.type===format&&item.date===slot.date&&!item.guestReview;});
+      var matched=queued.find(function(item){return timeSort(item.time)===slot.time;});
+      var stateText=matched?matched.statusLabel:queued.length?"On calendar at "+queued.map(function(item){return item.time;}).join(", "):
+        state.loaded[format==="reel"?"reels":"carousels"]?"Open":"";
+      return '<li><time datetime="'+esc(slot.date+'T'+slot.time)+'">'+esc(dateLabel(slot.date,{month:"short",day:"numeric"})+" · "+timeLabel(slot.time))+'</time>'+
+        (stateText?'<small>'+esc(stateText)+'</small>':'')+'</li>';
+    });
+    return '<div class="timingPlan"><span>Next planned slots · ET</span><ul>'+statuses.join("")+'</ul></div>';
+  }
+
   function renderTimingExperiments(posts) {
     var engine=window.MBWMediaTimingExperiments, output=$("timingExperimentResults");
     if(!engine||!output)return;
     var today=todayKey();
-    var showValue=function(result){
-      return result.median===null?"— (0 measured)":result.median.toLocaleString("en-US",{maximumFractionDigits:1})+
-        " ("+result.count+" measured)";
-    };
-    var showTime=function(time){return timeLabel(time)+" ET"};
     output.innerHTML=engine.summarize(posts).map(function(test){
-      var slots=engine.slots(test.format).filter(function(slot){return slot.date>=today}).slice(0,4);
-      var next=slots.map(function(slot){return dateLabel(slot.date,{month:"short",day:"numeric"})+" · "+showTime(slot.time)}).join(" / ");
-      var title=test.format==="reel"?"Reels · noon vs. 2 PM":"Standard carousels · 3:10 vs. 4:10 PM";
-      return '<article class="platformComparisonSet"><h4>'+esc(title)+'</h4>'+
-        (next?'<p class="panelHint">Next assigned slots · '+esc(next)+'</p>':'')+
-        '<div class="platformComparisonGrid">'+test.platforms.map(function(row){
-          return '<article class="platformComparisonItem"><h4>'+esc(row.platform+" · "+row.metric)+'</h4><dl>'+
-            row.arms.map(function(arm){
-              return '<div><dt>'+esc(showTime(arm.time))+' · '+arm.published+' published</dt><dd>24 hours · '+
-                esc(showValue(arm.day))+'<br>7 days · '+esc(showValue(arm.week))+'</dd></div>';
-            }).join("")+'</dl></article>';
-        }).join("")+'</div></article>';
+      var captures=0, title=test.format==="reel"?"Reels · noon vs. 2 PM":"Standard carousels · 3:10 vs. 4:10 PM";
+      var rows=test.platforms.map(function(row){
+        return row.arms.map(function(arm,index){
+          captures+=arm.day.count+arm.week.count;
+          return '<tr>'+(!index?'<th scope="rowgroup" rowspan="'+row.arms.length+'">'+esc(row.platform)+'<small>'+esc(row.metric)+'</small></th>':'')+
+            '<th scope="row">'+esc(timeLabel(arm.time))+'<small>'+arm.published+' published</small></th>'+
+            '<td>'+measurementCell(arm.day.median,arm.day.count?arm.day.count+" measured":"")+'</td>'+
+            '<td>'+measurementCell(arm.week.median,arm.week.count?arm.week.count+" measured":"")+'</td></tr>';
+        }).join("");
+      });
+      return timingDisclosure(output,test.format,title,captures?captures+" saved measurements":"Collecting measurements",
+        plannedTimingSlots(engine,test.format,today)+analyticsMatrix(title,["Platform","Slot · ET","24 hours","7 days"],rows,"timingMatrix"),captures>0);
     }).join("");
   }
+
   function renderCadenceResults(posts) {
     var output=$("cadenceExperimentResults"), engine=window.MBWMediaTimingExperiments;
     if(!output||!engine)return;
-    function value(number) {
-      return number===null?"—":number.toLocaleString("en-US",{maximumFractionDigits:1});
+    var platforms=engine.cadenceResults(posts);
+    var weekCount=platforms.reduce(function(total,row){return total+row.arms.reduce(function(sum,arm){return sum+arm.week.weekly.count;},0);},0);
+    function compared(result) {
+      return measurementCell(result.weekly.median,result.weekly.count+"/4 weeks")+
+        (result.core.median===null?"":'<small>'+esc(measurementValue(result.core.median))+' per regular reel</small>');
     }
-    function comparison(result) {
-      return result.weekly.count+"/4 weeks · "+value(result.weekly.median)+" weekly total · "+value(result.core.median)+" per regular reel";
-    }
-    var cards=engine.cadenceResults(posts).map(function(row){
-      var arms=row.arms.map(function(arm){
-        return '<div><dt>'+(arm.withMonday?"With Monday · 4 reels":"Regular schedule · 3 reels")+'</dt><dd>24 hours · '+esc(comparison(arm.day))+
-          '<br>7 days · '+esc(comparison(arm.week))+'</dd></div>';
+    var rows=platforms.map(function(row){
+      return row.arms.map(function(arm,index){
+        return '<tr>'+(!index?'<th scope="rowgroup" rowspan="2">'+esc(row.platform)+'<small>'+esc(row.metric)+'</small></th>':'')+
+          '<th scope="row">'+(arm.withMonday?"4 reels":"3 reels")+'<small>'+(arm.withMonday?"With Monday":"Regular schedule")+'</small></th>'+
+          '<td>'+compared(arm.day)+'</td><td>'+compared(arm.week)+'</td></tr>';
       }).join("");
-      var slots=row.mondays.map(function(slot){
-        return '<li>'+esc(dateLabel(slot.date,{month:"short",day:"numeric"}))+' · 24 hours '+esc(value(slot.day))+' · 7 days '+esc(value(slot.week))+'</li>';
+    });
+    var mondayRows=platforms.map(function(row){
+      return row.mondays.map(function(slot,index){
+        return '<tr>'+(!index?'<th scope="rowgroup" rowspan="'+row.mondays.length+'">'+esc(row.platform)+'<small>'+esc(row.metric)+'</small></th>':'')+
+          '<th scope="row">'+esc(dateLabel(slot.date,{month:"short",day:"numeric"}))+'</th>'+
+          '<td>'+measurementCell(slot.day)+'</td><td>'+measurementCell(slot.week)+'</td></tr>';
       }).join("");
-      return '<article class="platformComparisonItem"><h4>'+esc(row.platform+" · "+row.metric)+'</h4><dl>'+arms+'</dl>'+
-        '<details><summary>Monday reel results</summary><ul>'+slots+'</ul></details></article>';
-    }).join("");
-    output.innerHTML='<article class="platformComparisonSet"><h4>Monday reel cadence test</h4>'+
-      '<p class="panelHint">Jan 4–Feb 28 · Median weekly totals and median per regular reel. Each comparison includes weeks with exactly the planned reels and all captures for that window. Choose Last 90 days for the full test.</p>'+
-      '<div class="platformComparisonGrid">'+cards+'</div></article>';
+    });
+    var intro='<p class="timingMethod">Jan 4–Feb 28. Weekly totals and typical results per regular reel use only fully measured weeks with the planned cadence.</p>';
+    output.innerHTML=timingDisclosure(output,"monday","Monday reel cadence test",weekCount?"Results available":"Collecting measurements",
+      intro+analyticsMatrix("Monday reel cadence test",["Platform","Cadence","24 hours","7 days"],rows,"timingMatrix")+
+      '<details class="timingMondayDetail"><summary>Individual Monday reels</summary>'+
+      analyticsMatrix("Individual Monday reel results",["Platform","Date","24 hours","7 days"],mondayRows,"timingMatrix")+'</details>',weekCount>0);
   }
+
   function renderSameAgeComparison(data) {
-    var output = $("sameAgeResults"), platform = state.analyticsFilters.platform;
-    var rows = analyticsEngine().sameAgeFormats((data.post_results||[]).filter(function(post){
-      return (post.cohort||"current")==="current";
-    }), $("analyticsPostAge").value, platform);
-    if (!rows.length) { output.textContent = "Same-age reel and carousel comparisons are available on Instagram, Facebook, and YouTube."; return; }
-    output.innerHTML = '<div class="platformComparisonGrid">' + rows.map(function(row) {
-      return '<article class="platformComparisonItem"><h4>' + esc(row.platform) + ' · ' + esc(row.metric) + '</h4><dl>' +
-        row.formats.map(function(format) {
-          var label = format.type==="reel"?"Reels":"Carousels";
-          var result = format.median===null?"—":format.median.toLocaleString("en-US",{maximumFractionDigits:1});
-          return '<div><dt>' + label + '</dt><dd><strong>' + result + '</strong> · ' + format.measured +
-            ' of ' + format.eligible + ' measured</dd></div>';
-        }).join("") + '</dl></article>';
-    }).join("") + '</div>';
+    var output=$("sameAgeResults"), filters=state.analyticsFilters;
+    var current=(data.post_results||[]).filter(function(post){
+      return (post.cohort||"current")==="current"&&(filters.contentType==="all"||filters.contentType===post.type);
+    });
+    var rows=analyticsEngine().sameAgeFormats(current,$("analyticsPostAge").value,filters.platform);
+    if(!rows.length||filters.contentType==="post"){output.innerHTML='<p class="scorecardEmpty">No same-age measurements for this selection.</p>';return;}
+    var types=filters.contentType==="all"?["reel","carousel"]:[filters.contentType];
+    var visible=rows.filter(function(row){return filters.contentType==="all"||row.formats.some(function(format){return format.type===filters.contentType;});});
+    if(!visible.length){output.innerHTML='<p class="scorecardEmpty">This platform has no results for this format.</p>';return;}
+    var items=visible.map(function(row){
+      return '<tr><th scope="row">'+esc(row.platform)+'<small>'+esc(row.metric)+'</small></th>'+
+        types.map(function(type){
+          var format=row.formats.find(function(format){return format.type===type;});
+          return '<td>'+(format?measurementCell(format.median,format.eligible?format.measured+"/"+format.eligible+" measured":"No eligible posts"):'<span class="matrixUnavailable">Not applicable</span>')+'</td>';
+        }).join("")+'</tr>';
+    }).join("");
+    output.innerHTML=analyticsMatrix("Reels and carousels at the same age",["Platform"].concat(types.map(function(type){return type==="reel"?"Reels":"Carousels";})),items,"sameAgeMatrix");
   }
   var analyticsRequestId=0;
   async function loadAnalytics(){loadKeywordTrends();var requestId=++analyticsRequestId,period=$("analyticsPeriod").value;$("retryAnalytics").hidden=true;$("analyticsNotice").textContent="Checking analytics connections…";if(demo){var demoData=demoInsights();demoData.data_health.measurement={fair_comparison_window:"first-7-day totals",qualified_recommendation_samples:18};demoData.recommendations={configured:true,timezone:"America/New_York",sample_size:18,source:"Comparable first-7-day organic totals; minimum 5 posts per slot and 75% visibility coverage",slots:[{days:["Tuesday"],time:"7:00 AM",platform:"Instagram",score:88,basis:"7 posts with comparable first-7-day totals"},{days:["Wednesday"],time:"4:00 PM",platform:"Facebook",score:82,basis:"6 posts with comparable first-7-day totals"},{days:["Friday"],time:"9:00 AM",platform:"YouTube",score:79,basis:"5 posts with comparable first-7-day totals"}]};renderAnalytics(demoData);return}try{var data=await fetchInsights(period);if(data.configured)saveAnalyticsReport(period,data);if(requestId===analyticsRequestId)renderAnalytics(data.reporting_status==="unavailable"?(restoreAnalyticsReport(period)||data):data)}catch(e){if(requestId===analyticsRequestId)renderAnalytics(restoreAnalyticsReport(period)||{configured:false,reporting_status:"unavailable",message:"Analytics reporting is temporarily unavailable. Publishing is not affected.",platforms:{},recommendations:{slots:[]}})}}
@@ -702,12 +855,14 @@
     });
   }
 
-  function renderAll(){counts();renderCalendar();renderAgenda();renderQueue();publishedSearch.loaded=true;renderPublishedSearch()}
+  function renderAll(){counts();renderCalendar();renderAgenda();renderQueue();publishedSearch.loaded=true;renderPublishedSearch();
+    if(state.view==="analytics"&&state.analytics)renderTimingExperiments((state.analytics.post_results||[]).filter(function(post){return (post.cohort||"current")==="current";}));
+  }
   function updateUrl(){var url=new URL(location.href);url.searchParams.set("view",state.view);url.searchParams.set("month",monthKey(state.month));url.searchParams.set("range",state.calendarRange);if(demo)url.searchParams.set("demo","1");history.replaceState(null,"",url.pathname+url.search)}
   function setView(name,skipUrl){state.view=name;document.querySelectorAll('.viewTab').forEach(function(x){var active=x.dataset.view===name;x.classList.toggle('isActive',active);x.setAttribute('aria-selected',active?'true':'false')});document.querySelectorAll('[data-panel]').forEach(function(x){var active=x.dataset.panel===name;x.hidden=!active;x.classList.toggle('isActive',active)});if(!skipUrl)updateUrl();if(name==='queue')renderQueue();if(name==='analytics')loadAnalytics();if(name==='calendar'&&publishedSearch.loaded)loadRecommendationsForView()}
   function closeAdd(){$("addMenuBackdrop").hidden=true;document.body.style.overflow=""}
   function bind(){$("coverageMonth").onchange=function(e){var value=e.target.value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return;state.month=dateFromKey(value+"-01");renderCalendar();updateUrl()};$("retryAnalytics").onclick=loadAnalytics;$("analyticsPostAge").onchange=function(){if(state.analytics)renderSameAgeComparison(state.analytics)};document.querySelectorAll('.viewTab').forEach(function(x){x.onclick=function(){setView(x.dataset.view)}});document.querySelectorAll('[data-type-filter]').forEach(function(x){x.onclick=function(){state.type=x.dataset.typeFilter;document.querySelectorAll('[data-type-filter]').forEach(function(y){y.classList.toggle('isActive',y===x)});renderQueue()}});document.querySelectorAll('[data-calendar-range]').forEach(function(x){x.onclick=function(){state.calendarRange=x.dataset.calendarRange;document.querySelectorAll('[data-calendar-range]').forEach(function(y){y.classList.toggle('isActive',y===x)});renderCalendar();updateUrl()};x.classList.toggle('isActive',x.dataset.calendarRange===state.calendarRange)});$("calendarTypeFilter").onchange=function(e){state.calendarType=e.target.value;renderCalendar()};$("calendarStatusFilter").onchange=function(e){state.calendarStatus=e.target.value;renderCalendar()};$("statusFilter").onchange=function(e){state.status=e.target.value;renderQueue()};$("platformFilter").onchange=function(e){state.platform=e.target.value;renderQueue()};$("mediaSearch").oninput=function(e){state.query=e.target.value;renderQueue()};$("refreshMedia").onclick=load;$("previousMonth").onclick=function(){state.month=new Date(state.month);if(state.calendarRange==="week")state.month.setDate(state.month.getDate()-7);else state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1);renderCalendar();updateUrl()};$("nextMonth").onclick=function(){state.month=new Date(state.month);if(state.calendarRange==="week")state.month.setDate(state.month.getDate()+7);else state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1);renderCalendar();updateUrl()};$("todayMonth").onclick=function(){state.month=new Date();state.calendarSelectedDate=todayKey();renderCalendar();updateUrl()};$("analyticsPeriod").onchange=loadAnalytics;$("openAddMenu").onclick=function(){$("addMenuBackdrop").hidden=false;document.body.style.overflow="hidden"};$("closeAddMenu").onclick=closeAdd;$("addMenuBackdrop").onclick=function(e){if(e.target===this)closeAdd()};$("closeMediaDetail").onclick=closeDetail;$("mediaDetailBackdrop").onclick=function(e){if(e.target===this)closeDetail()};$("mediaDetailContent").onclick=function(e){var step=e.target.closest("[data-detail-step]"),dot=e.target.closest("[data-detail-slide]"),current=e.target.closest("[data-download-current]"),all=e.target.closest("[data-download-all]"),copy=e.target.closest("[data-copy-package]"),tag=e.target.closest("[data-search-tag]");if(step)moveDetailSlide(Number(step.dataset.detailStep));if(dot)moveDetailSlide(0,Number(dot.dataset.detailSlide));if(current)downloadCurrentSlide(current);if(all)downloadCarouselZip(all);if(copy)copyPackageValue(copy);if(tag){state.query=tag.dataset.searchTag;$("mediaSearch").value=state.query;closeDetail();setView("queue");renderQueue()}};$("mediaDetailActions").onclick=function(e){var button=e.target.closest("[data-copy-live]");if(button)copyLiveValue(button)};$("mediaDetailContent").addEventListener("touchstart",function(e){if(state.selected&&state.selected.type==="carousel"&&e.touches.length===1)state.detailTouchX=e.touches[0].clientX},{passive:true});$("mediaDetailContent").addEventListener("touchend",function(e){if(state.detailTouchX===null||!e.changedTouches.length)return;var delta=e.changedTouches[0].clientX-state.detailTouchX;state.detailTouchX=null;if(Math.abs(delta)>45)moveDetailSlide(delta>0?-1:1)},{passive:true});$("mediaCalendar").addEventListener("dragstart",function(e){var event=e.target.closest('.calendarEvent[draggable="true"]');if(!event)return;state.draggedKey=event.dataset.openMedia;event.classList.add("isDragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",state.draggedKey)});$("mediaCalendar").addEventListener("dragover",function(e){var day=e.target.closest("[data-calendar-date]");if(!day||!state.draggedKey)return;e.preventDefault();e.dataTransfer.dropEffect="move";document.querySelectorAll(".calendarDay.isDropTarget").forEach(function(x){x.classList.remove("isDropTarget")});day.classList.add("isDropTarget")});$("mediaCalendar").addEventListener("drop",function(e){var day=e.target.closest("[data-calendar-date]");if(!day)return;e.preventDefault();day.classList.remove("isDropTarget");var key=state.draggedKey||e.dataTransfer.getData("text/plain");state.draggedKey="";rescheduleItem(key,day.dataset.calendarDate)});$("mediaCalendar").addEventListener("dragend",function(e){state.draggedKey="";e.target.classList.remove("isDragging");document.querySelectorAll(".calendarDay.isDropTarget").forEach(function(x){x.classList.remove("isDropTarget")})});document.addEventListener("click",function(e){var coverage=e.target.closest("[data-coverage-kind]");if(coverage){state.coverageKind=state.coverageKind===coverage.dataset.coverageKind?null:coverage.dataset.coverageKind;renderMonthlyCoverage();var activeCoverage=document.querySelector('[data-coverage-kind="'+coverage.dataset.coverageKind+'"]');if(activeCoverage)activeCoverage.focus({preventScroll:true});return}var daySelect=e.target.closest("[data-calendar-select]"),tag=e.target.closest("[data-search-tag]"),target=e.target.closest("[data-open-media]");if(daySelect){state.calendarSelectedDate=daySelect.dataset.calendarSelect;var fromCoverage=Boolean(daySelect.closest("#monthlyCoverageDetails"));if(fromCoverage){state.month=dateFromKey(state.calendarSelectedDate);state.calendarType="all";state.calendarStatus="all";$("calendarTypeFilter").value="all";$("calendarStatusFilter").value="all"}renderCalendar();if(fromCoverage){setView("calendar");var destination=window.matchMedia("(max-width:700px)").matches?$("mobileDayAgenda"):document.querySelector('.calendarDayPicker[data-calendar-select="'+state.calendarSelectedDate+'"]');if(destination)destination.scrollIntoView({block:"center"})}return}if(tag&&!tag.closest("#mediaDetailContent")){state.query=tag.dataset.searchTag;$("mediaSearch").value=state.query;setView("queue");renderQueue();return}if(target){e.preventDefault();openDetail(target.dataset.openMedia)}});document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$("mediaDetailBackdrop").hidden)closeDetail();else closeAdd()}else if(!$("mediaDetailBackdrop").hidden&&state.selected&&state.selected.type==="carousel"&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();moveDetailSlide(e.key==="ArrowLeft"?-1:1)}})}
-  function bindAnalyticsControls(){$("analyticsPlatform").onchange=function(e){state.analyticsFilters.platform=e.target.value;renderAnalyticsDashboard()};$("analyticsContentType").onchange=function(e){state.analyticsFilters.contentType=e.target.value;renderAnalyticsDashboard()};$("analyticsMetric").onchange=function(e){state.analyticsFilters.metric=e.target.value;renderAnalyticsDashboard()};$("exportAnalytics").onclick=exportAnalyticsCsv;$("analyticsView").addEventListener("click",function(e){var trigger=e.target.closest("[data-analytics-drilldown]"),close=e.target.closest("[data-close-analytics]"),platform=e.target.closest("[data-analytics-platform-choice]");if(trigger)renderDrilldown(trigger.dataset.analyticsDrilldown);if(close)$("analyticsDrilldown").hidden=true;if(platform){state.analyticsFilters.platform=platform.dataset.analyticsPlatformChoice;$("analyticsPlatform").value=state.analyticsFilters.platform;renderAnalyticsDashboard()}var scope=e.target.closest("[data-reddit-community-scope]"),planner=e.target.closest("[data-reddit-plan]"),copyTitle=e.target.closest("[data-reddit-copy-title]"),copySet=e.target.closest("[data-reddit-copy-set]");if(scope){state.redditCommunityScope=state.redditCommunityScope==="comparison"?"current":"comparison";renderAnalyticsDashboard()}if(planner){var input=$("redditPlannerSubject"),box=document.querySelector(".redditPlannerResults"),redditPosts=analyticsPosts("current").filter(function(post){return clean(post.platform).toLowerCase()==="reddit"});state.redditPlannerSubject=clean(input&&input.value);if(box)box.innerHTML=renderRedditPlannerResults(state.redditPlannerSubject,redditPosts)}if(copyTitle)copyText(copyTitle.dataset.redditCopyTitle,copyTitle,"Reddit title");if(copySet)copyText(copySet.dataset.redditCopySet,copySet,"Reddit posting set")})}
+  function bindAnalyticsControls(){$("postTrendInterval").onchange=renderPostTrend;$("analyticsPlatform").onchange=function(e){state.analyticsFilters.platform=e.target.value;renderAnalyticsDashboard()};$("analyticsContentType").onchange=function(e){state.analyticsFilters.contentType=e.target.value;renderAnalyticsDashboard()};$("analyticsMetric").onchange=function(e){state.analyticsFilters.metric=e.target.value;renderAnalyticsDashboard()};$("exportAnalytics").onclick=exportAnalyticsCsv;$("analyticsView").addEventListener("click",function(e){var trigger=e.target.closest("[data-analytics-drilldown]"),close=e.target.closest("[data-close-analytics]"),platform=e.target.closest("[data-analytics-platform-choice]");if(trigger)renderDrilldown(trigger.dataset.analyticsDrilldown);if(close)$("analyticsDrilldown").hidden=true;if(platform){state.analyticsFilters.platform=platform.dataset.analyticsPlatformChoice;$("analyticsPlatform").value=state.analyticsFilters.platform;renderAnalyticsDashboard()}var scope=e.target.closest("[data-reddit-community-scope]"),planner=e.target.closest("[data-reddit-plan]"),copyTitle=e.target.closest("[data-reddit-copy-title]"),copySet=e.target.closest("[data-reddit-copy-set]");if(scope){state.redditCommunityScope=state.redditCommunityScope==="comparison"?"current":"comparison";renderAnalyticsDashboard()}if(planner){var input=$("redditPlannerSubject"),box=document.querySelector(".redditPlannerResults"),redditPosts=analyticsPosts("current").filter(function(post){return clean(post.platform).toLowerCase()==="reddit"});state.redditPlannerSubject=clean(input&&input.value);if(box)box.innerHTML=renderRedditPlannerResults(state.redditPlannerSubject,redditPosts)}if(copyTitle)copyText(copyTitle.dataset.redditCopyTitle,copyTitle,"Reddit title");if(copySet)copyText(copySet.dataset.redditCopySet,copySet,"Reddit posting set")})}
   function mixedResultNotice(title){return'<section class="analyticsEmpty"><h3>'+esc(title)+'</h3><p>Choose Instagram, Facebook, YouTube, or Reddit. Reach and platform views are different measures and are not added together.</p></section>'}
   function comparisonPlatforms(){return[{key:"instagram",label:"Instagram",metric:"Reach"},{key:"facebook",label:"Facebook",metric:"Media views"},{key:"youtube",label:"YouTube",metric:"Views"},{key:"reddit",label:"Reddit",metric:"Views"}]}
   function platformLogo(name){var key=clean(name).toLowerCase(),icons={instagram:'<svg viewBox="0 0 24 24" focusable="false"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.8" r="1.2" fill="currentColor"/></svg>',facebook:'<svg viewBox="0 0 24 24" focusable="false"><path fill="currentColor" d="M14.1 21v-8h2.8l.4-3.2h-3.2V7.7c0-.9.3-1.6 1.7-1.6h1.7V3.2c-.3 0-1.4-.2-2.6-.2-2.6 0-4.3 1.6-4.3 4.5v2.3H7.7V13h2.9v8h3.5z"/></svg>',youtube:'<svg viewBox="0 0 24 24" focusable="false"><rect x="2.4" y="5.3" width="19.2" height="13.4" rx="4" fill="currentColor"/><path d="m10 9 5 3-5 3z" fill="#fff"/></svg>',reddit:'<svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="13" r="7.4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9.2" cy="12.2" r="1.1" fill="currentColor"/><circle cx="14.8" cy="12.2" r="1.1" fill="currentColor"/><path d="M8.8 15.1c1.8 1.3 4.6 1.3 6.4 0M13.2 5.7l1-3 3.2.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="18.3" cy="3.8" r="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>'};return'<span class="platformLogo" data-platform="'+esc(key)+'" aria-hidden="true">'+(icons[key]||'')+'</span>'}
@@ -744,8 +899,58 @@
   function renderRedditPlanningLayer(data,posts){var allPosts=Array.isArray(posts)?posts:[],currentPosts=allPosts.filter(function(post){return clean(post.cohort||"current")==="current"}),comparison=state.redditCommunityScope==="comparison",scopedPosts=comparison?allPosts:currentPosts,days=analyticsSelectedDays(),scopeLabel=comparison?"Current + previous "+days+" days":analyticsPeriodShortLabel(),themes=keywordTrendRows(data),total=Number(data&&data.total_conversations||themes.reduce(function(sum,row){return sum+row.count},0)),profiles=redditCommunityProfiles(scopedPosts),topReach=profiles.slice().sort(function(a,b){return b.avg_views-a.avg_views})[0],qualifiedResponse=profiles.filter(function(row){return row.views>=1000&&row.posts>=2}),topResponse=(qualifiedResponse.length?qualifiedResponse:profiles).slice().sort(function(a,b){return b.response_rate-a.response_rate})[0],tested=profiles.slice().sort(function(a,b){return b.posts-a.posts})[0],candidates=profiles.slice(0,3);return'<section class="redditPlanningLayer" aria-labelledby="redditOpportunityTitle"><header class="redditPlanningHeader"><div><span class="eyebrow">WEEKLY PLANNING</span><h3 id="redditOpportunityTitle">Opportunity queue</h3><p>Theme demand from Reddit Pro paired with performance from your retained community history. These signals guide planning; they do not prove which subreddit discussed a keyword.</p></div><div class="planningScopeControls"><span class="planningCoverage">'+esc(numberValue(scopedPosts.length))+' retained posts · '+esc(scopeLabel)+'</span><button class="planningScopeToggle" type="button" data-reddit-community-scope aria-pressed="'+(comparison?"true":"false")+'">'+(comparison?"Current period only":"Include previous "+days+" days")+'</button></div></header><div class="redditOpportunityGrid">'+(themes.length?themes.slice(0,3).map(function(row,index){var share=row.share||(total?row.count/total*100:0),priority=share>=50?"Primary":share>=10?"Secondary":"Watchlist";return'<article class="redditOpportunityCard" data-priority="'+priority.toLowerCase()+'"><div><span>'+esc(priority)+'</span><b>'+esc(share.toFixed(1))+'%</b></div><h4>'+esc(row.keyword)+'</h4><strong>'+esc(numberValue(row.count))+' conversations</strong><p>'+esc(redditPlanningThemeAction(row.keyword))+'</p></article>'}).join(""):'<p class="audienceEmpty">No keyword-demand rows are available yet.</p>')+'</div><div class="redditDistributionCandidates"><strong>Recent distribution candidates</strong><div>'+(candidates.length?candidates.map(function(row){return'<a href="https://www.reddit.com/'+esc(row.community.replace(/^r\//i,"r/"))+'/" target="_blank" rel="noopener">'+esc(row.community)+'<small>'+esc(numberValue(Math.round(row.avg_views)))+' avg views</small></a>'}).join(""):'<span>Community history will appear after retained posts are available.</span>')+'</div><p>Candidate order balances average views, response rate and sample depth across the selected community-intelligence scope.</p></div><details class="redditCommunityIntelligence"><summary><div><span class="eyebrow">COMMUNITY INTELLIGENCE</span><strong>'+esc(numberValue(profiles.length))+' communities profiled</strong></div><span>Open drill-down</span></summary><div class="communityIntelligenceBody"><div class="communitySignalStrip">'+(topReach?'<article><span>REACH LEADER</span><strong>'+esc(topReach.community)+'</strong><small>'+esc(numberValue(Math.round(topReach.avg_views)))+' average views</small></article>':'')+(topResponse?'<article><span>RESPONSE LEADER</span><strong>'+esc(topResponse.community)+'</strong><small>'+esc(percent(topResponse.response_rate))+' response</small></article>':'')+(tested?'<article><span>DEEPEST SAMPLE</span><strong>'+esc(tested.community)+'</strong><small>'+esc(numberValue(tested.posts))+' retained posts</small></article>':'')+'</div><div class="communityIntelligenceTable" role="table" aria-label="Reddit community performance"><div class="communityIntelRow communityIntelHead" role="row"><span>Community</span><span>Sample</span><span>Avg views</span><span>Avg score</span><span>Response</span><span>Best retained post</span></div>'+profiles.slice(0,10).map(function(row){var best=row.best||{},bestTitle=redditDisplayTitle(best.title)||"Retained post",bestCell=best.href?'<a href="'+esc(best.href)+'" target="_blank" rel="noopener">'+esc(bestTitle)+'</a>':'<span>'+esc(bestTitle)+'</span>',sample=row.posts>=3&&row.views>=1000?"Established":row.posts>=2&&row.views>=250?"Early signal":row.posts>=2?"Low-reach sample":"Single post";return'<div class="communityIntelRow" role="row"><a href="https://www.reddit.com/'+esc(row.community.replace(/^r\//i,"r/"))+'/" target="_blank" rel="noopener"><strong>'+esc(row.community)+'</strong></a><span><b>'+esc(numberValue(row.posts))+'</b><small>'+sample+'</small></span><span>'+esc(numberValue(Math.round(row.avg_views)))+'</span><span>'+esc(numberValue(Math.round(row.avg_score)))+'</span><span>'+esc(percent(row.response_rate))+'</span>'+bestCell+'</div>'}).join("")+'</div><p class="communityMethodNote">Averages use '+esc(scopeLabel.toLowerCase())+'. Choose Last 90 days for a deeper current-period sample. Response equals score + comments + shares divided by views.</p></div></details></section>'}
 function analyticsSelectedDays(){var value=clean($("analyticsPeriod")&&$("analyticsPeriod").value);return{"7d":7,"28d":28,"90d":90}[value]||28}
 function analyticsPeriodShortLabel(){return"Current "+analyticsSelectedDays()+" days"}
-function analyticsPeriodRangeLabel(){var days=analyticsSelectedDays(),end=new Date(),start=new Date(end.getFullYear(),end.getMonth(),end.getDate()-(days-1)),format=function(date,withYear){return new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:withYear?"numeric":undefined}).format(date)},sameYear=start.getFullYear()===end.getFullYear(),sameMonth=sameYear&&start.getMonth()===end.getMonth();if(sameMonth)return format(start,false)+"–"+new Intl.DateTimeFormat("en-US",{day:"numeric",year:"numeric"}).format(end);return format(start,!sameYear)+"–"+format(end,true)}
-function renderAnalyticsDashboard(){var data=state.analytics;if(!data)return;renderSameAgeComparison(data);var currentResults=(data.post_results||[]).filter(function(post){return (post.cohort||"current")==="current"});renderTimingExperiments(currentResults);renderCadenceResults(currentResults);if($("analyticsPeriodRange"))$("analyticsPeriodRange").textContent=analyticsPeriodShortLabel()+" · "+analyticsPeriodRangeLabel();state.analyticsDrilldowns={};var allCurrent=analyticsPosts("current"),allPrevious=analyticsPosts("previous"),metric=state.analyticsFilters.metric,hasVisibility=function(post){return analyticsEngine().visibility(post)>0},current=metric==="engagements"?allCurrent:allCurrent.filter(hasVisibility),previous=metric==="engagements"?allPrevious:allPrevious.filter(hasVisibility),mixed=metric==="result"&&state.analyticsFilters.platform==="all",platforms=data.platforms||{},visuals,decisions;renderFilteredSummary(allCurrent,allPrevious);$("platformAnalytics").innerHTML=metricCard("Instagram",platforms.instagram)+metricCard("Facebook",platforms.facebook)+metricCard("YouTube",platforms.youtube)+metricCard("Reddit",platforms.reddit,renderRedditOverall(data));if(mixed){visuals='<div class="analyticsAllPlatforms">'+renderPlatformLeaders(current,metric)+renderPlatformComparison("Performance by publish date","Each chart uses that platform’s own visibility measure and scale.",current,previous,"stacked",function(now,prior){return renderTrend(now,prior,metric)})+renderPlatformComparison("Response versus visibility","Compare reach or views with engagement inside each platform.",current,previous,"stacked",function(now){return renderResponseMap(now)})+renderPlatformComparison("Top 5 by platform","Five leading results per platform. Reddit groups repeated creative first, then reveals each community post.",current,previous,"cards",function(now){return renderTopPosts(now,metric)})+'</div>';decisions=renderPlatformComparison("Publishing heatmap","Timing patterns are shown separately for each connected platform.",current,previous,"stacked",function(now){return renderHeatmap(now,metric)})+renderRetention(data)+renderYouTubeAudience(data)+renderPlatformComparison("Observed patterns","Measured guidance is calculated separately for each platform.",current,previous,"stacked",function(now){return renderObservedPatterns(now,metric,data)})+renderCrossPlatformTags(current,metric)}else{visuals='<div class="analyticsPrimaryColumn">'+renderTrend(current,previous,metric)+renderResponseMap(current)+'</div>'+renderTopPosts(current,metric);decisions=renderHeatmap(current,metric)+renderRetention(data)+renderYouTubeAudience(data)+renderObservedPatterns(current,metric,data)+renderTagPerformance(current,metric)}$("analyticsVisuals").innerHTML=renderRedditAudienceTrends(state.keywordTrends)+renderRedditPlanningLayer(state.keywordTrends,(data.post_results||[]).filter(function(post){return clean(post.platform).toLowerCase()==="reddit"}))+visuals;$("analyticsDecisionGrid").innerHTML=decisions;$("analyticsHealth").innerHTML=renderDataHealth(data,allCurrent);$("analyticsDrilldown").hidden=true;renderRecommendations(data)}
+  function analyticsPeriodRange() {
+    var end=todayKey(), start=new Date(Date.parse(end+"T00:00:00Z")-(analyticsSelectedDays()-1)*86400000).toISOString().slice(0,10);
+    return {start:start,end:end};
+  }
+
+  function analyticsPeriodRangeLabel() {
+    var range=analyticsPeriodRange();
+    return new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"})
+      .formatRange(new Date(range.start+"T00:00:00Z"),new Date(range.end+"T00:00:00Z"));
+  }
+
+  function renderAnalyticsDashboard() {
+    var data=state.analytics;
+    if(!data)return;
+    var currentResults=(data.post_results||[]).filter(function(post){return (post.cohort||"current")==="current";});
+    renderSameAgeComparison(data);
+    renderTimingExperiments(currentResults);
+    renderCadenceResults(currentResults);
+    $("analyticsPeriodRange").textContent=analyticsPeriodShortLabel()+" · "+analyticsPeriodRangeLabel();
+    state.analyticsDrilldowns={};
+    var allCurrent=analyticsPosts("current"), allPrevious=analyticsPosts("previous"), metric=state.analyticsFilters.metric;
+    var hasVisibility=function(post){return analyticsEngine().visibility(post)>0;};
+    var current=metric==="engagements"?allCurrent:allCurrent.filter(hasVisibility);
+    var previous=metric==="engagements"?allPrevious:allPrevious.filter(hasVisibility);
+    var platforms=data.platforms||{}, visuals, decisions;
+    renderFilteredSummary(allCurrent,allPrevious);
+    renderPostTrend();
+    $("platformAnalytics").innerHTML=metricCard("Instagram",platforms.instagram)+metricCard("Facebook",platforms.facebook)+
+      metricCard("YouTube",platforms.youtube)+metricCard("Reddit",platforms.reddit,renderRedditOverall(data));
+    if(state.analyticsFilters.platform==="all"){
+      var lifetime=renderPlatformComparison("Performance by publish date","Each chart uses that platform’s own metric and scale.",current,previous,"stacked",
+        function(now,prior){return renderTrend(now,prior,metric);});
+      visuals='<div class="analyticsAllPlatforms">'+renderPlatformLeaders(current,metric)+
+        '<details class="lifetimeByDate"><summary>Lifetime results by publish date</summary>'+lifetime+'</details>'+
+        renderPlatformComparison("Response versus visibility","Compare reach or views with engagement inside each platform.",current,previous,"stacked",function(now){return renderResponseMap(now);})+
+        renderPlatformComparison("Top 5 by platform","Five leading results per platform. Reddit groups repeated creative first, then reveals each community post.",current,previous,"cards",
+          function(now){return renderTopPosts(now,metric);})+'</div>';
+      decisions=renderPlatformComparison("Publishing heatmap","Timing patterns are shown separately for each connected platform.",current,previous,"stacked",
+        function(now){return renderHeatmap(now,metric);})+renderRetention(data)+renderYouTubeAudience(data)+
+        renderPlatformComparison("Observed patterns","Measured guidance is calculated separately for each platform.",current,previous,"stacked",
+          function(now){return renderObservedPatterns(now,metric,data);})+renderCrossPlatformTags(current,metric);
+    }else{
+      visuals='<div class="analyticsPrimaryColumn">'+renderTrend(current,previous,metric)+renderResponseMap(current)+'</div>'+renderTopPosts(current,metric);
+      decisions=renderHeatmap(current,metric)+renderRetention(data)+renderYouTubeAudience(data)+renderObservedPatterns(current,metric,data)+renderTagPerformance(current,metric);
+    }
+    var reddit=(data.post_results||[]).filter(function(post){return clean(post.platform).toLowerCase()==="reddit";});
+    $("analyticsVisuals").innerHTML=renderRedditAudienceTrends(state.keywordTrends)+renderRedditPlanningLayer(state.keywordTrends,reddit)+visuals;
+    $("analyticsDecisionGrid").innerHTML=decisions;
+    $("analyticsHealth").innerHTML=renderDataHealth(data,allCurrent);
+    $("analyticsDrilldown").hidden=true;
+    renderRecommendations(data);
+  }
   function bindDownloadBrandControls(){$("mediaDetailContent").addEventListener("change",function(e){var input=e.target.closest("[data-download-brand]");if(!input)return;state.downloadBranding[input.dataset.downloadBrand]=input.checked;var preview=$("mediaDetailContent").querySelector(".brandPreview");if(preview){preview.querySelector("img").hidden=!state.downloadBranding.logo;preview.querySelector("strong").hidden=!state.downloadBranding.url}if(state.downloadBranding.logo){var logo=$("mediaDetailContent").querySelector(".brandPreview img");if(logo){logo.onerror=function(){downloadMessage("Logo could not load. Refresh and retry before downloading.","error")};if(logo.complete&&!logo.naturalWidth)logo.onerror()}}})}
   function init(){bind();bindAnalyticsControls();bindDownloadBrandControls();bindPublishedSearch();bindQueueFreshness();document.addEventListener("error",function(e){if(e.target&&e.target.matches&&e.target.matches(".topPostMedia img"))e.target.remove();if(e.target&&e.target.matches&&e.target.matches(".detailPreview video"))handleVideoPreviewError(e.target)},true);setView(state.view,true);renderMonthlyCoverage();load()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 /* The production branch previously contained the same bindings without copy and tag actions.
