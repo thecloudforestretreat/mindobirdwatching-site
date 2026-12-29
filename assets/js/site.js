@@ -463,7 +463,7 @@
   var reviewProviders = /^(?:google|tripadvisor|website)$/;
   var reviewLinkTypes = /^(?:business_profile|tour_listing|individual_review|write_review|site_reviews)$/;
 
-  function sendEvent(name, payload) {
+  function sendEvent(name, payload, sourcePath) {
     if (!/^[a-z][a-z0-9_]{0,39}$/.test(name || "") || !ensureGtag()) return;
     var context = getPageContext();
     var safe = {
@@ -524,7 +524,12 @@
     }
     if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
-    if (data.cta_location === "date_planning" && (name === "bear_tour_click" || name === "internal_cta")) safe.cta_location = data.cta_location;
+    if (Object.prototype.hasOwnProperty.call(bearDestinations, context.page_path) &&
+        (name === "bear_tour_click" || name === "internal_cta") &&
+        /^(?:date_planning|quick_answer|media_opportunity_card|duration_options|related_content|closing|bear_format_comparison)$/.test(data.cta_location || "")) {
+      safe.cta_location = data.cta_location;
+    }
+    if (sourcePath && data.cta_location === "date_planning") safe.page_location = window.location.origin + sourcePath;
     if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
     gaCommand("event", name, safe);
   }
@@ -547,6 +552,7 @@
       recordAnalyticsPage();
     }
     else {
+      try { window.sessionStorage.removeItem(bearHandoffKey); } catch (error) {}
       try { window.sessionStorage.removeItem("mbw_recommendation_context_v1"); } catch (error) {}
       if (window.__mbwGa4Configured) gaCommand("consent", "update", { analytics_storage: "denied" });
     }
@@ -670,10 +676,58 @@
     return payload;
   }
 
+  // A normal click can unload the page before gtag flushes its batch.
+  // Carry only the known source path and timestamp, never the guest URL.
+  var bearHandoffKey = "mbw_bear_planning_v1";
+  var bearDestinations = {
+    "/es/oso-de-anteojos-ecuador/": "/es/tours/tour-oso-de-anteojos-ecuador/",
+    "/es/tours/tour-oso-de-anteojos-ecuador/": "/es/oso-de-anteojos-ecuador/#chances-title",
+    "/spectacled-bear-ecuador/": "/tours/spectacled-bear-tour-ecuador/",
+    "/tours/spectacled-bear-tour-ecuador/": "/spectacled-bear-ecuador/#chances-title"
+  };
+
+  function bearClickName(path) {
+    return path.indexOf("/tours/") === -1 ? "bear_tour_click" : "internal_cta";
+  }
+
+  function queueBearHandoff(e, el, name, data) {
+    var source = window.location.pathname;
+    var destination = bearDestinations[source];
+    if (!destination || data.cta_location !== "date_planning" || name !== bearClickName(source) ||
+        e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+        !el.matches("a[href]:not([download])") || (el.target && el.target !== "_self") ||
+        el.href !== window.location.origin + destination || !analyticsAllowed()) return false;
+    try {
+      window.sessionStorage.setItem(bearHandoffKey, JSON.stringify({ source: source, at: Date.now() }));
+      return true;
+    } catch (error) {
+      return false; // Storage unavailable: use the ordinary consented click path.
+    }
+  }
+
+  function consumeBearHandoff() {
+    if (!Object.prototype.hasOwnProperty.call(bearDestinations, window.location.pathname)) return;
+    var pending;
+    try {
+      var raw = window.sessionStorage.getItem(bearHandoffKey);
+      if (!raw) return;
+      window.sessionStorage.removeItem(bearHandoffKey);
+      pending = JSON.parse(raw);
+    } catch (error) { return; }
+    if (!pending || typeof pending.at !== "number" || typeof pending.source !== "string" ||
+        !Object.prototype.hasOwnProperty.call(bearDestinations, pending.source) ||
+        Date.now() < pending.at || Date.now() - pending.at > 15000 ||
+        bearDestinations[pending.source] !== window.location.pathname + window.location.hash ||
+        !analyticsAllowed()) return;
+    sendEvent(bearClickName(pending.source), { cta_location: "date_planning", link_type: "internal" }, pending.source);
+  }
+
   function trackAttributedClick(e) {
     var el = e.target && e.target.closest ? e.target.closest("[data-analytics-event]") : null;
     if (!el) return false;
-    sendEvent(el.getAttribute("data-analytics-event"), payloadFromElement(el));
+    var eventName = el.getAttribute("data-analytics-event");
+    var data = payloadFromElement(el);
+    if (!queueBearHandoff(e, el, eventName, data)) sendEvent(eventName, data);
     return true;
   }
 
@@ -965,6 +1019,7 @@
 
   function bootAnalytics() {
     trackPageView();
+    consumeBearHandoff();
     initScrollTracking();
     initNativeDetailsFaqTracking();
     initCustomFaqClickTracking();
