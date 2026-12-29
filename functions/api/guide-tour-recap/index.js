@@ -68,7 +68,26 @@ async function saveChecklist(request, env, input, recapId) {
   }
 }
 
-export async function onRequestPost({ request, env }) {
+async function notifyGuideFailure(env, {id, receivedAt, tourDate, recapId, errorCode, httpStatus}) {
+  if (!tourDate || !recapId || errorCode === "security_check_failed" || errorCode === "security_service_unavailable") return;
+  const url = new URL(env.MBW_ATTRIBUTION_ALERT_WEBHOOK_URL);
+  if (url.origin !== "https://n8n.mindobirdwatching.com" ||
+      !/^\/webhook\/mbw-attribution-alert-[0-9a-f-]{36}$/.test(url.pathname) ||
+      !env.MBW_ATTRIBUTION_ALERT_WEBHOOK_SECRET) throw new Error("guide_alert_relay_unavailable");
+  const response = await fetch(url, {
+    method:"POST",
+    headers:{"content-type":"application/json","x-mbw-alert-secret":env.MBW_ATTRIBUTION_ALERT_WEBHOOK_SECRET},
+    body:JSON.stringify({
+      type:"mbw_guide_submission_failure",
+      attempt_id:id, received_at:receivedAt, tour_date:tourDate, recap_id:recapId,
+      error_code:errorCode, http_status:httpStatus,
+    }),
+    signal:AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new Error("guide_alert_relay_http_" + response.status);
+}
+
+export async function onRequestPost({ request, env, waitUntil }) {
   const receivedAt = new Date().toISOString();
   const id = crypto.randomUUID();
   let input;
@@ -108,7 +127,12 @@ export async function onRequestPost({ request, env }) {
     // The committed receipt is still valid if the audit update fails after the save.
     console.error("Guide submission audit completion failed", { id, recapId, status:outcome.status, code:outcome.errorCode, error:error?.name });
   }
-  if (recapId && outcome.status === "failed") outcome.body.recap_id = recapId;
+  if (recapId && outcome.status === "failed") {
+    outcome.body.recap_id = recapId;
+    if (waitUntil) waitUntil(notifyGuideFailure(env, {
+      id, receivedAt, tourDate, recapId, errorCode:outcome.errorCode, httpStatus:outcome.httpStatus,
+    }).catch(error => console.error("Guide submission Telegram alert failed", {id, reason:error?.message})));
+  }
   return reply(outcome.body, outcome.httpStatus);
 }
 
