@@ -2125,6 +2125,21 @@
         document.getElementById("crmSaveRecoveryDismiss").onclick=()=>{notice.hidden=true;};
         notice.hidden=false;
       }
+      function canReloadInquiryEditor(baseline, snapshot){
+        return state.inquiryEditBaseline===baseline&&state.selectedId===baseline.id
+          &&els.modeInput.value==="update"&&tourFormSnapshot()===snapshot
+          &&!clean(els.interactionNote?.value)&&!els.saveInteractionBtn?.dataset.id
+          &&!state.editingPaymentId;
+      }
+      function reloadEquivalentSavedInquiry(row){
+        upsert(row);
+        const notice=document.getElementById("crmSaveRecovery");
+        if(notice.dataset.inquiryId===clean(row.inquiry_id)) notice.hidden=true;
+        saveLocalRecords();
+        render();
+        setCrmStatus("crmRecordSaveStatus","Saved version is current.","success");
+        showToast("Latest saved inquiry loaded.");
+      }
       const ITINERARY_SAVE_FIELDS = ["itinerary_json","itinerary_updated_at","itinerary_version","itinerary_status"];
       function canRebaseInquirySave(baseline,current){
         const ignored = new Set(["updated_at",...ITINERARY_SAVE_FIELDS]);
@@ -2167,9 +2182,22 @@
           showToast("Reopen the inquiry before saving. The editor and selected inquiry do not match.","caution");
           return false;
         }
-        if(editing&&baseline?.id===state.selectedId&&!state.forceContactedAt&&!hasUnsavedTourChanges()){
-          showToast("No changes to save.");
-          return true;
+        const editorSnapshot=editing?tourFormSnapshot():null;
+        if(editing&&!state.forceContactedAt&&!hasUnsavedTourChanges()){
+          if(recordSaveInFlight||!canReloadInquiryEditor(baseline,editorSnapshot)){
+            showToast("No inquiry changes to save. Your activity draft is kept.");
+            return false;
+          }
+          try{
+            const result=await api("list_inquiries",{filters:{inquiry_id:baseline.id},verification_only:true});
+            const rows=extractRecords(result).filter(row=>clean(row.inquiry_id)===baseline.id);
+            if(rows.length===1&&!recordSaveInFlight&&canReloadInquiryEditor(baseline,editorSnapshot)){
+              reloadEquivalentSavedInquiry(rows[0]);
+              return true;
+            }
+            showToast("Could not refresh this inquiry. Your editor has been kept.","caution");
+          }catch(error){showToast(error.message,"error");}
+          return false;
         }
         let payload=buildSavePayload();
         const saveButtons=[els.saveBtn,els.bottomSaveBtn,els.detailTopSaveBtn].filter(Boolean);
@@ -2264,6 +2292,12 @@
               }
               const revisionChanged=revision(current.updated_at)!==revision(baseline.updatedAt);
               const archiveChanged=isArchivedStatus(current)!==baseline.archived;
+              if(revisionChanged&&!archiveChanged&&!state.forceContactedAt
+                &&canReloadInquiryEditor(baseline,editorSnapshot)
+                &&refreshCanReloadSavedStatus(normalizeCrmRecord(current),state.tourFormSnapshot,editorSnapshot)){
+                reloadEquivalentSavedInquiry(current);
+                return true;
+              }
               if(revisionChanged&&!archiveChanged&&baseline.record&&canRebaseInquirySave(baseline.record,normalizeCrmRecord(current))){
                 ITINERARY_SAVE_FIELDS.forEach(key=>{payload.record[key]=current[key]??"";});
               }else if(revisionChanged||archiveChanged){
