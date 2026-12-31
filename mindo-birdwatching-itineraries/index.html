@@ -24,7 +24,7 @@
     <link rel="icon" href="/favicon.ico" sizes="any"/>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
     <link rel="stylesheet" href="/assets/css/site.css"/>
-    <link rel="stylesheet" href="/assets/css/pages/travel-guides.css?v=20260917-itineraries-5"/>
+    <link rel="stylesheet" href="/assets/css/pages/travel-guides.css?v=20260917-itineraries-5"/><link rel="stylesheet" href="/assets/css/pages/mbw-itinerary-hub.css?v=20261231-1"/>
     <link rel="stylesheet" href="/assets/css/header.css?v=1"/>
     <script defer src="/assets/js/head.js">
     </script>
@@ -88,9 +88,9 @@
       "position": 2,
       "item": {
       "@type": "TouristTrip",
-      "name": "2-Day Forest specialties",
-      "description": "Add a private morning shaped around forest specialties and recent activity. The afternoon remains open for rest, photography, an available activity or another custom option.",
-      "touristType": "The best short birding plan"
+      "name": "Two days in Mindo: forest birds and local activities",
+      "description": "Start with a full day of birding in Mindo. On day two, spend the morning with a private guide looking for birds you missed. After lunch, visit a chocolate maker or rest before a night walk.",
+      "touristType": "Birding with time for other interests"
       }
       },
       {
@@ -140,7 +140,7 @@
       "name": "Are transportation and entrance fees included?",
       "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes. Transportation, a local guide, optics assistance and entrance fees are included. Meals are not included."
+      "text": "Your birding plan includes transport, a local guide, help with optics and entrance fees for birding. Meals are extra. Ask for a separate quote for the chocolate tour or night walk."
       }
       },
       {
@@ -272,7 +272,7 @@
               <a href="#day-2" data-analytics-event="itinerary_select" data-analytics-label="2 days" data-analytics-location="quick_chooser" data-analytics-page-language="en" data-analytics-page-type="tour_itinerary_hub">
                 <strong>2</strong>
                 <span>days</span>
-                <small>Forest specialties</small>
+                <small>Forest birds and local activities</small>
               </a>
               <a href="#day-3" data-analytics-event="itinerary_select" data-analytics-label="3 days" data-analytics-location="quick_chooser" data-analytics-page-language="en" data-analytics-page-type="tour_itinerary_hub">
                 <strong>3</strong>
@@ -309,9 +309,9 @@
                   </tr>
                   <tr>
                     <td>2 days</td>
-                    <td>Strong short itinerary</td>
-                    <td>Highlights plus forest specialties</td>
-                    <td>Free afternoon or custom add-on</td>
+                    <td>Birding and local activities</td>
+                    <td>Full day + private morning</td>
+                    <td>Chocolate or a night walk on request</td>
                   </tr>
                   <tr>
                     <td>3 days</td>
@@ -383,14 +383,14 @@
                     <span class="dayNumber">2</span>
                     <div>
                       <p class="eyebrow">2 days</p>
-                      <h3>Forest specialties</h3>
+                      <h3>Forest birds and local activities</h3>
                     </div>
                   </div>
-                  <p>Add a private morning shaped around forest specialties and recent activity. The afternoon remains open for rest, photography, an available activity or another custom option.</p>
+                  <p><strong>Day 1.</strong> Spend the day birding in Mindo. <strong>Day 2.</strong> Look for forest birds with your private guide until 1 PM. After lunch, try a <a class="itineraryOption" href="/activities/chocolate-tour/" data-analytics-event="related_content_click" data-analytics-label="Chocolate tour" data-analytics-location="content" data-analytics-page-language="en" data-analytics-page-type="tour_itinerary_hub">chocolate tour</a> or rest before the 7 PM <a class="itineraryOption" href="/activities/night-walk/" data-analytics-event="related_content_click" data-analytics-label="Night walk" data-analytics-location="content" data-analytics-page-language="en" data-analytics-page-type="tour_itinerary_hub">night walk</a>.</p><p>Ask about availability and extra fees. The walk ends in Mindo between 9 and 9:30 PM.</p>
                   <dl class="dayFacts">
                     <div>
                       <dt>Best for</dt>
-                      <dd>The best short birding plan</dd>
+                      <dd>Birds and local activities</dd>
                     </div>
                     <div>
                       <dt>Timing</dt>
@@ -581,7 +581,7 @@
               </label>
               <label class="fieldFull">
                 <span class="labelText">Pace or mobility notes</span>
-                <textarea name="planning_notes" rows="3" placeholder="Preferred pace, mobility notes, timing, or other planning details">
+                <textarea name="planning_notes" rows="3" placeholder="For example, chocolate after lunch on day 2. Add any timing or mobility needs.">
                 </textarea>
               </label>
               <div class="ctaActions">
@@ -594,7 +594,7 @@
                   data-analytics-page-language="en"
                   data-analytics-page-type="tour_itinerary_hub"
                 >Continue to itinerary request</button>
-                <a class="btn secondary" href="/book-tour/">Open contact form</a>
+                <a class="btn secondary" href="/contact/">Open contact form</a>
               </div>
             </form>
             <p class="formNote">Your itinerary selections will be transferred to our contact form. Add your name, email and phone there, review the details, and send the request.</p>
@@ -724,7 +724,7 @@
             </details>
             <details class="faqItem">
               <summary>Are transportation and entrance fees included?</summary>
-              <p>Yes. Transportation, a local guide, optics assistance and entrance fees are included. Meals are not included.</p>
+              <p>Your birding plan includes transport, a local guide, help with optics and entrance fees for birding. Meals are extra. Ask for a separate quote for the chocolate tour or night walk.</p>
             </details>
             <details class="faqItem">
               <summary>Can the fourth day start in Quito or Mindo?</summary>
@@ -789,6 +789,14 @@
         (function () {
         const form = document.getElementById('itineraryForm');
         if (!form) return;
+        document.querySelectorAll('.quickGrid a[href^="#day-"], .itineraryDay a[href="#itinerary-builder"]').forEach(function (choice) {
+          choice.addEventListener('click', function () {
+            const card = choice.closest('.itineraryDay');
+            const day = card ? card.id : choice.hash.slice(1);
+            const match = /^day-([1-4])$/.exec(day);
+            if (match && form.elements.days) form.elements.days.value = match[1];
+          });
+        });
         let started = false;
         
         form.addEventListener('input', function () {
@@ -828,7 +836,7 @@
         planning_notes: data.planning_notes || '',
         source_page: location.pathname
         });
-        location.href = '/book-tour/?' + query.toString();
+        location.href = '/contact/?' + query.toString();
         });
         })();
       </script>
