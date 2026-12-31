@@ -1755,6 +1755,19 @@
         });
       }
       function hasUnsavedTourChanges(){return els.modeInput?.value==="update"&&Boolean(state.tourFormSnapshot)&&state.tourFormSnapshot!==tourFormSnapshot();}
+      function refreshCanReloadSavedStatus(saved, baselineSnapshot, currentSnapshot){
+        if(!saved||!baselineSnapshot||!currentSnapshot) return false;
+        const baseline=JSON.parse(baselineSnapshot);
+        const current=JSON.parse(currentSnapshot);
+        const currentFields=new Map(current.fields);
+        if(currentFields.get("recordStatusInput")!==normalizeStatus(saved.status)
+          ||currentFields.get("priorityInput")!==clean(saved.priority)) return false;
+        // Only reconcile a stale status and its priority. Any other local change
+        // remains a draft, including activity rows, meal options and quote details.
+        const statusFields=new Set(["recordStatusInput","priorityInput"]);
+        const withoutStatus=snapshot=>JSON.stringify({...snapshot,fields:snapshot.fields.filter(([id])=>!statusFields.has(id))});
+        return withoutStatus(baseline)===withoutStatus(current);
+      }
       function scheduleRefreshRetry(delay){
         clearTimeout(refreshRetryTimer);
         const delays=[15000,30000,60000,120000,300000];
@@ -1811,9 +1824,13 @@
         const isBackground=background===true;
         // A list refresh can finish after Add New opens the editor.
         const hasCreateDraft=()=>els.modeInput.value!=="update"&&(state.newInquiryDraftOpen||state.view==="intake");
-        if(hasUnsavedTourChanges()){
+        const selectedAtStart=state.selectedId;
+        const editorAtStart=tourFormSnapshot();
+        const baselineAtStart=state.tourFormSnapshot;
+        const protectActivityDraft=()=>Boolean(clean(els.interactionNote?.value));
+        if(protectActivityDraft()||(isBackground&&hasUnsavedTourChanges())){
           if(isBackground) scheduleRefreshRetry(30000);
-          else showToast("Activity edits kept. Save Record before refreshing CRM.");
+          else showToast("Unsaved edits kept. Finish the activity entry before refreshing CRM.");
           return;
         }
         refreshInFlight=true;
@@ -1838,7 +1855,15 @@
           const wasSummary=state.inquirySummaries;
           const records=applyDuplicateFamilyArchives(dedupeRecords(summaryMode?incoming:mergeLiveWithLocal(incoming)));
           if(refreshObsolete()) return;
-          if(hasUnsavedTourChanges()){showToast("Activity edits kept. Save Record before refreshing CRM.");return;}
+          const savedSelected=incoming.find(record=>record.inquiry_id===selectedAtStart);
+          const currentEditor=tourFormSnapshot();
+          const editorChanged=state.selectedId!==selectedAtStart||state.tourFormSnapshot!==baselineAtStart||currentEditor!==editorAtStart;
+          if(protectActivityDraft()||(hasUnsavedTourChanges()&&(editorChanged||
+            !refreshCanReloadSavedStatus(savedSelected,baselineAtStart,currentEditor)))){
+            setCrmStatus("crmConnectionStatus","Refresh paused · unsaved edits kept","warning");
+            showToast("Unsaved edits kept. Save or review the draft before refreshing CRM.");
+            return;
+          }
           state.records=records;
           state.inquirySummaries=summaryMode;
           state.lastRefresh=new Date().toISOString();
