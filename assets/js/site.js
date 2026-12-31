@@ -363,12 +363,31 @@
     return "desktop";
   }
 
+  function taggedAnalyticsTest() {
+    var query = new URLSearchParams(window.location.search || "");
+    return query.get("mbw_qa") === "1" || query.get("mbw_debug") === "true" || query.get("debug_mode") === "true" ||
+      ["utm_source", "utm_content", "utm_campaign"].some(function (key) { return /^qa(?:_|-|$)/i.test(query.get(key) || ""); });
+  }
+
+  // A noopener booking tab has its own sessionStorage. Propagate just the QA
+  // flag to the two local booking forms, never campaign or visitor values.
+  function retainBookingTestFlag() {
+    var flagged = taggedAnalyticsTest();
+    try { flagged = flagged || window.sessionStorage.getItem("mbw_qa") === "1"; } catch (ignore) {}
+    if (!flagged) return;
+    document.querySelectorAll('a[target="_blank"][data-analytics-event="tour_booking_click"][href]').forEach(function (link) {
+      var target = new URL(link.href, window.location.origin);
+      if (target.origin !== window.location.origin ||
+          (target.pathname !== "/book-tour/" && target.pathname !== "/es/reservar-tour/")) return;
+      target.searchParams.set("mbw_qa", "1");
+      link.href = target.href;
+    });
+  }
+
   function analyticsAllowed() {
     if (window.__mbwConsentStatus !== "accepted" || window.navigator.globalPrivacyControl === true ||
         !/^(?:www\.)?mindobirdwatching\.com$/i.test(window.location.hostname)) return false;
-    var query = new URLSearchParams(window.location.search || "");
-    var tagged = query.get("mbw_qa") === "1" || query.get("mbw_debug") === "true" || query.get("debug_mode") === "true" ||
-      ["utm_source", "utm_content", "utm_campaign"].some(function (key) { return /^qa(?:_|-|$)/i.test(query.get(key) || ""); });
+    var tagged = taggedAnalyticsTest();
     try {
       if (tagged || window.localStorage.getItem("debug_mode") === "true") window.sessionStorage.setItem("mbw_qa", "1");
       return !tagged && window.sessionStorage.getItem("mbw_qa") !== "1";
@@ -1042,6 +1061,7 @@
   }
 
   function bootAnalytics() {
+    retainBookingTestFlag();
     trackPageView();
     consumeBearHandoff();
     initScrollTracking();
