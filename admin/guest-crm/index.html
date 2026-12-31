@@ -107,7 +107,8 @@
   .recordBadges .paidAdBadge{background:#fff0bf;color:#654500;border:1px solid #caa54a;cursor:pointer;font-weight:700;min-height:24px;padding:3px 8px;white-space:nowrap;box-shadow:none}
     .recordBadges .paidAdBadge:hover{background:#ffe29a}
     .recordBadges .paidAdBadge:focus-visible{outline:2px solid #654500;outline-offset:2px}
-  </style>
+    #crmSaveRecovery button[hidden]{display:none!important}
+</style>
 </head>
 <body>
   <div data-admin-nav data-admin-page="guest-crm" data-admin-nav-ready="true">
@@ -170,6 +171,9 @@
         <p id="crmSaveRecoverySaved" role="status"></p>
         <button id="crmSaveRecoveryRead" type="button">View saved version</button>
         <button id="crmSaveRecoveryLoad" type="button" hidden>Load saved version</button>
+        <button id="crmSaveRecoveryRetryMeals" type="button" hidden>Retry Meal Sync</button>
+        <button id="crmSaveRecoveryRetryReference" type="button" hidden>Retry Reference Link</button>
+        <p id="crmSaveRecoveryRetryStatus" role="status"></p>
         <button id="crmSaveRecoveryDismiss" type="button">Dismiss</button>
       </section>
       <div class="grid">
@@ -1992,7 +1996,7 @@
       async function syncAndVerifyBookingOptions(record){
         const expected=bookingOptionExpectation(record);
         if(!expected.shouldSync)return {ok:true,verified:true,skipped:true,option_count:0,option_guest_count:0};
-        const result=await api("sync_booking_options",{record,inquiry_row:record,updated_by:normalizeRep(els.assignedToInput.value)||"CRM"});
+        const result=await api("sync_booking_options",{record,inquiry_row:record,updated_by:normalizeRep(record.assigned_to)||"CRM"});
         const savedOptions=Number(result.option_count||0),savedGuests=Number(result.option_guest_count||0);
         if(result.verified!==true||savedOptions!==expected.optionCount||savedGuests!==expected.optionGuestCount){
           throw new Error(`Guest saved, but meal-option verification failed (${savedOptions}/${expected.optionCount} options; ${savedGuests}/${expected.optionGuestCount} travelers). Your guest record is safe; do not recreate it.`);
@@ -2074,16 +2078,26 @@
           case "preflight":
             return ["The CRM stopped before sending an inquiry update.","Your changes are still open in the editor.","Choose View saved version to locate the inquiry before trying to save again."];
           case "meals":
-            return ["The inquiry and its service details saved.","The CRM could not confirm the meal and Calendar sync. The guide's Calendar description may still show the previous meal information.","Review the finalized meal choices and the existing Calendar event before sharing them. Retry only meal sync if needed."];
+            return ["The inquiry and its service details saved.","The CRM could not confirm the meal and Calendar sync. The guide's Calendar description may still show the previous meal information.","Review the finalized meal choices and the existing Calendar event before sharing them. Choose Retry Meal Sync if the Calendar update is missing."];
           case "reference":
-            return ["The inquiry and its service details saved.","The CRM could not confirm the reference link.","Check the reference on the saved inquiry before attempting to link it again."];
+            return ["The inquiry and its service details saved.","The CRM could not confirm the reference link.","Check the saved reference, then choose Retry Reference Link."];
           case "meals_and_reference":
-            return ["The inquiry and its service details saved.","The CRM could not confirm either meal and Calendar sync or the reference link.","Check finalized meals against the existing event and review the reference on the saved inquiry. Retry only the follow-up steps that are missing."];
+            return ["The inquiry and its service details saved.","The CRM could not confirm either meal and Calendar sync or the reference link.","Check finalized meals against the existing event and review the reference on the saved inquiry. Use Retry Meal Sync and Retry Reference Link for the steps that are missing."];
           default:
             return ["The CRM has no confirmed result for this attempt.","The inquiry update may have reached the server. Your editor is still open.","Choose View saved version and compare it with your edits before retrying. If no saved version can be found, check Records for the guest first."];
         }
       }
-      function showSaveRecovery(record,message,detail,kind="unknown"){
+      async function linkSavedInquiryReference(record,reference){
+        const result=await api("link_reference",{
+          inquiry_id:record.inquiry_id,guest_id:record.guest_id,contact_intent_id:reference,
+          email:record.email||"",phone_number:record.phone_number||"",tour_type:record.tour_type||"",
+          product_selected:record.product_selected||"",meta_fbp:record.meta_fbp||record.fbp||"",
+          meta_fbc:record.meta_fbc||record.fbc||""
+        });
+        if(!result.ok) throw new Error(result.error||"Reference link was not confirmed.");
+        return result;
+      }
+      function showSaveRecovery(record,message,detail,kind="unknown",retryReference=""){
         const allowReload=kind==="conflict";
         const outcome=saveRecoveryOutcome(kind);
         ["Confirmed","Pending","Next"].forEach((suffix,index)=>{
@@ -2109,6 +2123,63 @@
         saved.textContent="";
         read.hidden=!inquiryId;
         read.disabled=false;
+        const mealRetry=document.getElementById("crmSaveRecoveryRetryMeals");
+        const referenceRetry=document.getElementById("crmSaveRecoveryRetryReference");
+        const retryStatus=document.getElementById("crmSaveRecoveryRetryStatus");
+        let mealsPending=kind==="meals"||kind==="meals_and_reference";
+        let referencePending=kind==="reference"||kind==="meals_and_reference";
+        mealRetry.hidden=!inquiryId||!mealsPending;
+        referenceRetry.hidden=!inquiryId||!referencePending||!retryReference;
+        mealRetry.disabled=referenceRetry.disabled=false;
+        retryStatus.textContent="";
+        async function retryStep(step){
+          const button=step==="meals"?mealRetry:referenceRetry;
+          if(button.hidden||mealRetry.disabled||referenceRetry.disabled||recordSaveInFlight) return;
+          const activeNotice=read.onclick;
+          const stillCurrent=()=>read.onclick===activeNotice;
+          const label=step==="meals"?"Meal sync":"Reference link";
+          mealRetry.disabled=referenceRetry.disabled=true;
+          retryStatus.textContent=label+" retry in progress…";
+          try{
+            const result=await api("list_inquiries",{filters:{inquiry_id:inquiryId},verification_only:true});
+            const rows=extractRecords(result).filter(row=>clean(row.inquiry_id)===inquiryId);
+            if(!stillCurrent())return;
+            if(rows.length!==1||isArchivedStatus(rows[0]))throw new Error("The saved inquiry is missing, duplicated, or archived. Review the saved version.");
+            const live=rows[0];
+            if(step==="meals"){
+              const result=await syncAndVerifyBookingOptions(live);
+              if(!result.skipped&&result.calendar_meals_verified!==true)
+                throw new Error("Meal options were verified, but the Calendar check was not confirmed.");
+              mealsPending=false;
+            }else{
+              if(clean(live.contact_intent_id)!==retryReference)
+                throw new Error("The saved reference changed. Review the saved version before linking it.");
+              await linkSavedInquiryReference(live,retryReference);
+              referencePending=false;
+            }
+            if(!stillCurrent())return;
+            button.hidden=true;
+            retryStatus.textContent=label+" verified. The inquiry was not resaved.";
+            const remaining=mealsPending?(referencePending?"meals_and_reference":"meals"):referencePending?"reference":"";
+            if(remaining){
+              const summary=saveRecoveryOutcome(remaining);
+              ["Confirmed","Pending","Next"].forEach((suffix,index)=>{
+                document.getElementById("crmSaveRecovery"+suffix).textContent=summary[index];
+              });
+            }else{
+              document.getElementById("crmSaveRecoveryTitle").textContent="Save follow-up complete";
+              document.getElementById("crmSaveRecoveryPending").textContent="No follow-up steps remain.";
+              document.getElementById("crmSaveRecoveryNext").textContent="Close this notice when you are ready.";
+              document.getElementById("crmSaveRecoveryDetails").textContent="";
+            }
+          }catch(error){
+            if(stillCurrent())retryStatus.textContent=label+" still needs review. "+error.message;
+          }finally{
+            if(stillCurrent())mealRetry.disabled=referenceRetry.disabled=false;
+          }
+        }
+        mealRetry.onclick=()=>retryStep("meals");
+        referenceRetry.onclick=()=>retryStep("reference");
         const checkSaved=async()=>{
           read.disabled=true;
           load.hidden=true;
@@ -2344,8 +2415,7 @@
             catch(error){mealSyncError=error.message;}
 
             if(attribution){try{
-              const linked=await api("link_reference",{inquiry_id:payload.record.inquiry_id,guest_id:payload.record.guest_id,contact_intent_id:attribution.contact_intent_id,email:payload.record.email||"",phone_number:payload.record.phone_number||"",tour_type:payload.record.tour_type||"",product_selected:payload.record.product_selected||"",meta_fbp:payload.record.meta_fbp||payload.record.fbp||"",meta_fbc:payload.record.meta_fbc||payload.record.fbc||""});
-              if(!linked.ok)throw new Error(linked.error||"Link failed");
+              const linked=await linkSavedInquiryReference(payload.record,attribution.contact_intent_id);
               referenceStatus(linked.reference_kind==="message_only"?"Inquiry reference recorded; no marketing attribution claimed.":"Reference matched and linked to this inquiry.");showToast("Saved to live Google Sheet; reference linked.");
             }catch(error){referenceLinkError=error.message;setCrmStatus("crmRecordSaveStatus","Inquiry saved. Reference link needs review.","warning");referenceStatus("Inquiry saved. Reference link needs review.");}}
             else {
@@ -2356,7 +2426,7 @@
             if(mealSyncError||referenceLinkError){
               const kind=mealSyncError?(referenceLinkError?"meals_and_reference":"meals"):"reference";
               const details=[mealSyncError&&"Meal sync: "+mealSyncError,referenceLinkError&&"Reference link: "+referenceLinkError].filter(Boolean).join(" ");
-              showSaveRecovery(saved,"Inquiry saved. Follow-up needed.",details,kind);
+              showSaveRecovery(saved,"Inquiry saved. Follow-up needed.",details,kind,attribution?.contact_intent_id||"");
             }
           } else {
             upsert(payload.record);
