@@ -62,3 +62,37 @@ for (const [source, target] of Object.entries(fixture().ctx.quitoDestinations)) 
     });
   }
 }
+
+for (const [source, destination] of Object.entries(fixture().ctx.itineraryDestinations)) {
+  test('Planning continuation is one consented, localized step, not a lead: '+source,()=>{
+    const {ctx,window,storage,events}=fixture();
+    ctx.URLSearchParams=URLSearchParams;
+    const doc=readFileSync(new URL('..'+source+'index.html',import.meta.url),'utf8');
+    assert.ok(!doc.includes('form_submit_success'));
+    assert.ok(doc.includes("source_page: location.pathname"));
+    window.location=new URL(source,origin);
+    ctx.storePlanningClick(source,'itinerary_builder');
+    assert.equal([...storage.values()].some(s=>s.includes('visitor_notes')),false);
+    window.location=new URL(destination+'?itinerary=1&source_page='+encodeURIComponent(source)+'&planning_notes=visitor_notes',origin);
+    ctx.consumeBearHandoff();
+    ctx.consumeBearHandoff();
+    assert.equal(events.length,1);
+    assert.equal(events[0][0],'itinerary_continue');
+    assert.equal(events[0][1].cta_location,'itinerary_builder');
+    assert.equal(events[0][2],source);
+    assert.ok(!JSON.stringify(events).includes('visitor_notes'));
+    for(const query of ['', '?itinerary=1&source_page=/elsewhere/', '?source_page='+source]) {
+      ctx.storePlanningClick(source,'itinerary_builder');
+      window.location=new URL(destination+query,origin);
+      ctx.consumeBearHandoff();
+      assert.equal(storage.size,0);
+      assert.equal(events.length,1);
+    }
+    ctx.storePlanningClick(source,'itinerary_builder');
+    ctx.analyticsAllowed=()=>false;
+    window.location=new URL(destination+'?itinerary=1&source_page='+source,origin);
+    ctx.consumeBearHandoff();
+    assert.equal(storage.size,0);
+    assert.equal(events.length,1);
+  });
+}
