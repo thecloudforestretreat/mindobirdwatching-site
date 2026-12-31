@@ -543,6 +543,10 @@
     }
     if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
+    if ((name === "itinerary_select" && /^(?:itinerary_card|quick_chooser)$/.test(data.cta_location)) ||
+        (name === "itinerary_continue" && data.cta_location === "itinerary_builder")) {
+      safe.cta_location = data.cta_location;
+    }
     if (Object.prototype.hasOwnProperty.call(bearDestinations, context.page_path) &&
         (name === "bear_tour_click" || name === "internal_cta") &&
         /^(?:date_planning|quick_answer|media_opportunity_card|duration_options|related_content|closing|bear_format_comparison)$/.test(data.cta_location || "")) {
@@ -716,7 +720,15 @@
     "/es/excursion-quito-mindo-bosque-nublado/": "/es/viaje-de-un-dia-quito-mindo/"
   };
 
+  var itineraryDestinations = {
+    "/mindo-birdwatching-itineraries/": "/contact/",
+    "/es/itinerarios-avistamiento-aves-mindo/": "/es/contacto/"
+  };
+
   function planningDestination(source, placement) {
+    if (placement === "itinerary_builder" && Object.prototype.hasOwnProperty.call(itineraryDestinations, source)) {
+      return itineraryDestinations[source];
+    }
     if (placement === "date_planning" && Object.prototype.hasOwnProperty.call(bearDestinations, source)) {
       return bearDestinations[source];
     }
@@ -726,6 +738,7 @@
   }
 
   function planningEvent(placement, source) {
+    if (placement === "itinerary_builder") return "itinerary_continue";
     return placement === "date_planning" ? bearClickName(source) : "cta_click";
   }
 
@@ -737,18 +750,26 @@
         !el.matches("a[href]:not([download])") || (el.target && el.target !== "_self") ||
         el.href !== window.location.origin + destination || !analyticsAllowed()) return false;
     try {
-      var pending = { source: source, at: Date.now() };
-      if (name === "cta_click") pending.placement = data.cta_location;
-      window.sessionStorage.setItem(bearHandoffKey, JSON.stringify(pending));
+      storePlanningClick(source, data.cta_location);
       return true;
     } catch (error) {
       return false; // Storage unavailable: use the ordinary consented click path.
     }
   }
 
+  function storePlanningClick(source, placement) {
+    var pending = { source: source, at: Date.now() };
+    if (placement !== "date_planning") pending.placement = placement;
+    window.sessionStorage.setItem(bearHandoffKey, JSON.stringify(pending));
+  }
+
+  function isPlanningTarget(routes) {
+    return Object.keys(routes).some(function (key) { return routes[key] === window.location.pathname; });
+  }
+
   function consumeBearHandoff() {
     if (!Object.prototype.hasOwnProperty.call(bearDestinations, window.location.pathname) &&
-        !Object.keys(quitoDestinations).some(function (k) { return quitoDestinations[k] === window.location.pathname; })) return;
+        !isPlanningTarget(quitoDestinations) && !isPlanningTarget(itineraryDestinations)) return;
     var pending;
     try {
       var raw = window.sessionStorage.getItem(bearHandoffKey);
@@ -762,6 +783,10 @@
         planningDestination(pending.source, pending.placement || "date_planning") !== window.location.pathname + window.location.hash ||
         !analyticsAllowed()) return;
     var location = pending.placement || "date_planning";
+    if (location === "itinerary_builder") {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get("itinerary") !== "1" || params.get("source_page") !== pending.source) return;
+    }
     sendEvent(planningEvent(location, pending.source), { cta_location: location, link_type: "internal" }, pending.source);
   }
 
@@ -969,6 +994,14 @@
       Object.keys(visibleFormStates).forEach(function (key) {
         if (key.indexOf("success:" + submittedName + ":") === 0 || key.indexOf("error:" + submittedName + ":") === 0) delete visibleFormStates[key];
       });
+      // The planner navigates to a request form. Only intake can confirm an inquiry.
+      if (form.id === "itineraryForm" && form.getAttribute("data-analytics-form") === "birdwatching_itinerary_builder") {
+        if (e.isTrusted && form.checkValidity() && planningDestination(window.location.pathname, "itinerary_builder") && analyticsAllowed()) {
+          try { storePlanningClick(window.location.pathname, "itinerary_builder"); }
+          catch (unavailable) { sendEvent("itinerary_continue", {cta_location:"itinerary_builder", link_type:"internal"}); }
+        }
+        return;
+      }
       var explicit = form.getAttribute("data-analytics-event");
       if (explicit) {
         sendEvent(explicit, payloadFromElement(form));

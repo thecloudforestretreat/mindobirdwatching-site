@@ -519,7 +519,7 @@
               <h2>Diseña tu itinerario privado de aves</h2>
               <p>Comparte la información que nuestros guías necesitan para recomendar el número de días y la secuencia más realista.</p>
             </div>
-            <form class="form itineraryForm" id="itineraryForm" data-analytics-event="form_start" data-analytics-form="birdwatching_itinerary_builder">
+            <form class="form itineraryForm" id="itineraryForm" data-analytics-form="birdwatching_itinerary_builder">
               <div class="row2">
                 <label>
                   <span class="labelText">Días disponibles para aves</span>
@@ -588,7 +588,6 @@
                 <button
                   class="btn primary"
                   type="submit"
-                  data-analytics-event="form_submit_success"
                   data-analytics-label="Continuar con la solicitud"
                   data-analytics-location="itinerary_builder"
                   data-analytics-page-language="es"
@@ -783,7 +782,7 @@
       </div>
       <script defer src="/assets/js/includes.js?v=20261027-journey">
       </script>
-      <script defer src="/assets/js/site.js?v=20261027-journey">
+      <script defer src="/assets/js/site.js?v=20261231-itinerary-intent">
       </script>
       <script>
         (function () {
@@ -797,32 +796,12 @@
             if (match && form.elements.days) form.elements.days.value = match[1];
           });
         });
-        let started = false;
-        
-        form.addEventListener('input', function () {
-        if (started) return;
-        started = true;
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push({
-        event: 'form_start',
-        form_name: 'birdwatching_itinerary_builder',
-        page_language: 'es'
-        });
-        });
-        
         form.addEventListener('submit', function (event) {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form).entries());
         try {
         sessionStorage.setItem('mbw_itinerary_request', JSON.stringify(data));
         } catch (error) {}
-        window.dataLayer = window.dataLayer || [];
-        window.dataLayer.push({
-        event: 'form_submit_success',
-        form_name: 'birdwatching_itinerary_builder',
-        page_language: 'es',
-        requested_days: data.days || ''
-        });
         const query = new URLSearchParams({
         itinerary: '1',
         itinerary_days: data.days || '',
