@@ -163,7 +163,10 @@
       <section id="crmSaveRecovery" hidden aria-labelledby="crmSaveRecoveryTitle">
         <h2 id="crmSaveRecoveryTitle">CRM save result</h2>
         <p id="crmSaveRecoveryMessage" role="status"></p>
-        <details><summary>Details</summary><p id="crmSaveRecoveryDetails"></p></details>
+        <p><strong>Confirmed:</strong> <span id="crmSaveRecoveryConfirmed"></span></p>
+        <p><strong>Still pending:</strong> <span id="crmSaveRecoveryPending"></span></p>
+        <p><strong>Next step:</strong> <span id="crmSaveRecoveryNext"></span></p>
+        <details><summary>Technical details</summary><p id="crmSaveRecoveryDetails"></p></details>
         <p id="crmSaveRecoverySaved" role="status"></p>
         <button id="crmSaveRecoveryRead" type="button">View saved version</button>
         <button id="crmSaveRecoveryLoad" type="button" hidden>Load saved version</button>
@@ -2064,17 +2067,38 @@
       function canPreserveUnavailableReference(error){
         return els.modeInput.value==="update"&&/contact_intent_not_found/i.test(clean(error&&error.message));
       }
-      function showSaveRecovery(record,message,detail,tone="caution",allowReload=false){
+      function saveRecoveryOutcome(kind){
+        switch(kind){
+          case "conflict":
+            return ["The previously saved inquiry is still in CRM.","This attempt did not write your edits. Your draft is still open.","Choose View saved version. Copy any edits you want to keep before loading it, then reapply and save."];
+          case "preflight":
+            return ["The CRM stopped before sending an inquiry update.","Your changes are still open in the editor.","Choose View saved version to locate the inquiry before trying to save again."];
+          case "meals":
+            return ["The inquiry and its service details saved.","The CRM could not confirm the meal and Calendar sync. The guide's Calendar description may still show the previous meal information.","Review the finalized meal choices and the existing Calendar event before sharing them. Retry only meal sync if needed."];
+          case "reference":
+            return ["The inquiry and its service details saved.","The CRM could not confirm the reference link.","Check the reference on the saved inquiry before attempting to link it again."];
+          case "meals_and_reference":
+            return ["The inquiry and its service details saved.","The CRM could not confirm either meal and Calendar sync or the reference link.","Check finalized meals against the existing event and review the reference on the saved inquiry. Retry only the follow-up steps that are missing."];
+          default:
+            return ["The CRM has no confirmed result for this attempt.","The inquiry update may have reached the server. Your editor is still open.","Choose View saved version and compare it with your edits before retrying. If no saved version can be found, check Records for the guest first."];
+        }
+      }
+      function showSaveRecovery(record,message,detail,kind="unknown"){
+        const allowReload=kind==="conflict";
+        const outcome=saveRecoveryOutcome(kind);
+        ["Confirmed","Pending","Next"].forEach((suffix,index)=>{
+          document.getElementById("crmSaveRecovery"+suffix).textContent=outcome[index];
+        });
         const notice=document.getElementById("crmSaveRecovery");
-        notice.dataset.tone=tone;
+        notice.dataset.tone="caution";
         const inquiryId=clean(record?.inquiry_id);
         if(document.getElementById("crmRecordSaveStatus").textContent==="Saving inquiry…"){
-          setCrmStatus("crmRecordSaveStatus",allowReload?"Save stopped · edits kept":"Save unconfirmed · check saved version","warning");
+          setCrmStatus("crmRecordSaveStatus",allowReload||kind==="preflight"?"Save stopped · edits kept":"Save unconfirmed · check saved version","warning");
         }
         notice.dataset.inquiryId=inquiryId;
         const name=clean(record?.full_name)||[record?.first_name,record?.last_name].map(clean).filter(Boolean).join(" ");
         const subject=[name,inquiryId].filter(Boolean).join(" · ")||"New inquiry";
-        document.getElementById("crmSaveRecoveryTitle").textContent=tone==="error"?"Save error":"Save caution";
+        document.getElementById("crmSaveRecoveryTitle").textContent="Save caution";
         const saved=document.getElementById("crmSaveRecoverySaved");
         const read=document.getElementById("crmSaveRecoveryRead");
         const load=document.getElementById("crmSaveRecoveryLoad");
@@ -2287,7 +2311,7 @@
               const current=rows.length===1?rows[0]:null;
               const revision=value=>Number.isFinite(Date.parse(value))?Date.parse(value):clean(value);
               if(!current){
-                showSaveRecovery(payload.record,rows.length?"Multiple saved rows have this inquiry ID. Your draft is still open.":"This inquiry could not be found in the live CRM. Your draft is still open.","The CRM stopped before sending your update.");
+                showSaveRecovery(payload.record,rows.length?"Multiple saved rows have this inquiry ID. Your draft is still open.":"This inquiry could not be found in the live CRM. Your draft is still open.","The CRM stopped before sending your update.","preflight");
                 return false;
               }
               const revisionChanged=revision(current.updated_at)!==revision(baseline.updatedAt);
@@ -2304,7 +2328,7 @@
                 const differences=[];
                 if(revisionChanged) differences.push("last-updated time");
                 if(archiveChanged) differences.push("archive status");
-                showSaveRecovery(payload.record,"The saved inquiry is different from the version in your editor. Copy the edits you want to keep, then view and load the saved version.","Your update was not sent. The pre-save check found a different "+differences.join(" and ")+".","caution",true);
+                showSaveRecovery(payload.record,"The saved inquiry is different from the version in your editor. Copy the edits you want to keep, then view and load the saved version.","Your update was not sent. The pre-save check found a different "+differences.join(" and ")+".","conflict");
                 return false;
               }
               payload.expected_updated_at=current.updated_at??"";
@@ -2315,7 +2339,7 @@
             upsert(saved);
             const recoveryNotice=document.getElementById("crmSaveRecovery");
             if(recoveryNotice.dataset.inquiryId===clean(saved.inquiry_id)) recoveryNotice.hidden=true;
-            let mealSyncError="";
+            let mealSyncError="",referenceLinkError="";
             try{await syncAndVerifyBookingOptions(saved);}
             catch(error){mealSyncError=error.message;}
 
@@ -2323,13 +2347,17 @@
               const linked=await api("link_reference",{inquiry_id:payload.record.inquiry_id,guest_id:payload.record.guest_id,contact_intent_id:attribution.contact_intent_id,email:payload.record.email||"",phone_number:payload.record.phone_number||"",tour_type:payload.record.tour_type||"",product_selected:payload.record.product_selected||"",meta_fbp:payload.record.meta_fbp||payload.record.fbp||"",meta_fbc:payload.record.meta_fbc||payload.record.fbc||""});
               if(!linked.ok)throw new Error(linked.error||"Link failed");
               referenceStatus(linked.reference_kind==="message_only"?"Inquiry reference recorded; no marketing attribution claimed.":"Reference matched and linked to this inquiry.");showToast("Saved to live Google Sheet; reference linked.");
-            }catch(error){setCrmStatus("crmRecordSaveStatus","Inquiry saved. Reference link needs review.","warning");referenceStatus("Inquiry saved. Reference link failed; save again to retry.");showToast("Inquiry saved; reference link needs retry.","caution");}}
+            }catch(error){referenceLinkError=error.message;setCrmStatus("crmRecordSaveStatus","Inquiry saved. Reference link needs review.","warning");referenceStatus("Inquiry saved. Reference link needs review.");}}
             else {
               if(!attributionWarning&&!clean(els.referenceIdInput.value))referenceStatus("No Reference ID supplied. This manual inquiry was saved normally.");
               showToast(attributionWarning?`Guest saved. ${attributionWarning}`:(reusedGuest?"Saved as a new inquiry under the existing guest.":"Guest and service details saved"));
             }
             if(mealSyncError) setCrmStatus("crmRecordSaveStatus","Inquiry saved. Meal selections need review.","warning");
-            if(mealSyncError) showSaveRecovery(saved,"Inquiry saved. Check meal selections before sharing them with the guide.",mealSyncError);
+            if(mealSyncError||referenceLinkError){
+              const kind=mealSyncError?(referenceLinkError?"meals_and_reference":"meals"):"reference";
+              const details=[mealSyncError&&"Meal sync: "+mealSyncError,referenceLinkError&&"Reference link: "+referenceLinkError].filter(Boolean).join(" ");
+              showSaveRecovery(saved,"Inquiry saved. Follow-up needed.",details,kind);
+            }
           } else {
             upsert(payload.record);
             setCrmStatus("crmRecordSaveStatus","Saved on this device.","warning");
@@ -2340,7 +2368,7 @@
           return true;
         }catch(e){
           if(e.message==="inquiry_revision_conflict"){
-            showSaveRecovery(payload.record,"The inquiry changed while the CRM was saving. Copy the edits you want to keep, then view and load the saved version.","The CRM rejected the update before writing it.","caution",true);
+            showSaveRecovery(payload.record,"The inquiry changed while the CRM was saving. Copy the edits you want to keep, then view and load the saved version.","The CRM rejected the update before writing it.","conflict");
           }else if(/not verified|did not verify|did not confirm|timed out/i.test(e.message)){
             showSaveRecovery(payload.record,"We couldn’t confirm this save. Compare with the saved version before trying again. You can still search for other guests.",e.message);
           }else showToast(e.message,"error");
