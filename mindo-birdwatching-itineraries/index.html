@@ -782,12 +782,14 @@
       </div>
       <script defer src="/assets/js/includes.js?v=20261027-journey">
       </script>
-      <script defer src="/assets/js/site.js?v=20261231-itinerary-intent">
+      <script defer src="/assets/js/site.js?v=20270101-two-day">
       </script>
       <script>
         (function () {
         const form = document.getElementById('itineraryForm');
         if (!form) return;
+        // Activity links arrive at a day card without clicking the quick chooser.
+        if (location.hash === '#day-2' && form.elements.days) form.elements.days.value = '2';
         document.querySelectorAll('.quickGrid a[href^="#day-"], .itineraryDay a[href="#itinerary-builder"]').forEach(function (choice) {
           choice.addEventListener('click', function () {
             const card = choice.closest('.itineraryDay');

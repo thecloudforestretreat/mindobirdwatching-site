@@ -543,6 +543,10 @@
     }
     if ([25, 50, 75, 90].indexOf(data.scroll_percent) !== -1) safe.scroll_percent = data.scroll_percent;
     if (/^(?:header|hero|content|footer|floating|contact_form|final_cta|sticky_cta|mobile_nav|desktop_nav)$/.test(data.cta_location || "")) safe.cta_location = data.cta_location;
+    if (name === "internal_link_click" && data.cta_location === "activity_itinerary" &&
+        planningDestination(sourcePath || context.page_path, data.cta_location)) {
+      safe.cta_location = data.cta_location;
+    }
     if ((name === "itinerary_select" && /^(?:itinerary_card|quick_chooser)$/.test(data.cta_location)) ||
         (name === "itinerary_continue" && data.cta_location === "itinerary_builder")) {
       safe.cta_location = data.cta_location;
@@ -725,7 +729,17 @@
     "/es/itinerarios-avistamiento-aves-mindo/": "/es/contacto/"
   };
 
+  var activityItineraries = {
+    "/activities/chocolate-tour/": "/mindo-birdwatching-itineraries/#day-2",
+    "/es/actividades/tour-de-chocolate/": "/es/itinerarios-avistamiento-aves-mindo/#day-2",
+    "/activities/night-walk/": "/mindo-birdwatching-itineraries/#day-2",
+    "/es/actividades/caminata-nocturna/": "/es/itinerarios-avistamiento-aves-mindo/#day-2"
+  };
+
   function planningDestination(source, placement) {
+    if (placement === "activity_itinerary" && Object.prototype.hasOwnProperty.call(activityItineraries, source)) {
+      return activityItineraries[source];
+    }
     if (placement === "itinerary_builder" && Object.prototype.hasOwnProperty.call(itineraryDestinations, source)) {
       return itineraryDestinations[source];
     }
@@ -738,6 +752,7 @@
   }
 
   function planningEvent(placement, source) {
+    if (placement === "activity_itinerary") return "internal_link_click";
     if (placement === "itinerary_builder") return "itinerary_continue";
     return placement === "date_planning" ? bearClickName(source) : "cta_click";
   }
@@ -764,12 +779,13 @@
   }
 
   function isPlanningTarget(routes) {
-    return Object.keys(routes).some(function (key) { return routes[key] === window.location.pathname; });
+    return Object.keys(routes).some(function (key) { return routes[key] === window.location.pathname || routes[key] === window.location.pathname + window.location.hash; });
   }
 
   function consumeBearHandoff() {
     if (!Object.prototype.hasOwnProperty.call(bearDestinations, window.location.pathname) &&
-        !isPlanningTarget(quitoDestinations) && !isPlanningTarget(itineraryDestinations)) return;
+        !isPlanningTarget(quitoDestinations) && !isPlanningTarget(itineraryDestinations) &&
+        !isPlanningTarget(activityItineraries)) return;
     var pending;
     try {
       var raw = window.sessionStorage.getItem(bearHandoffKey);
