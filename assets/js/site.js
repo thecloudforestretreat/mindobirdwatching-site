@@ -529,7 +529,7 @@
         /^(?:date_planning|quick_answer|media_opportunity_card|duration_options|related_content|closing|bear_format_comparison)$/.test(data.cta_location || "")) {
       safe.cta_location = data.cta_location;
     }
-    if (sourcePath && data.cta_location === "date_planning") safe.page_location = window.location.origin + sourcePath;
+    if (sourcePath && planningDestination(sourcePath, data.cta_location)) safe.page_location = window.location.origin + sourcePath;
     if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
     gaCommand("event", name, safe);
   }
@@ -690,15 +690,37 @@
     return path.indexOf("/tours/") === -1 ? "bear_tour_click" : "internal_cta";
   }
 
+  // Same-tab links can navigate before GA has drained the source page queue.
+  // Allow only known pairs and placements; never retain query strings or guest data.
+  var quitoDestinations = {
+    "/quito-to-mindo-cloud-forest-day-trip/": "/quito-to-mindo-day-trip/",
+    "/es/excursion-quito-mindo-bosque-nublado/": "/es/viaje-de-un-dia-quito-mindo/"
+  };
+
+  function planningDestination(source, placement) {
+    if (placement === "date_planning" && Object.prototype.hasOwnProperty.call(bearDestinations, source)) {
+      return bearDestinations[source];
+    }
+    if ((placement === "hero" || placement === "final_cta") &&
+        Object.prototype.hasOwnProperty.call(quitoDestinations, source)) return quitoDestinations[source];
+    return null;
+  }
+
+  function planningEvent(placement, source) {
+    return placement === "date_planning" ? bearClickName(source) : "cta_click";
+  }
+
   function queueBearHandoff(e, el, name, data) {
     var source = window.location.pathname;
-    var destination = bearDestinations[source];
-    if (!destination || data.cta_location !== "date_planning" || name !== bearClickName(source) ||
+    var destination = planningDestination(source, data.cta_location);
+    if (!destination || name !== planningEvent(data.cta_location, source) ||
         e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
         !el.matches("a[href]:not([download])") || (el.target && el.target !== "_self") ||
         el.href !== window.location.origin + destination || !analyticsAllowed()) return false;
     try {
-      window.sessionStorage.setItem(bearHandoffKey, JSON.stringify({ source: source, at: Date.now() }));
+      var pending = { source: source, at: Date.now() };
+      if (name === "cta_click") pending.placement = data.cta_location;
+      window.sessionStorage.setItem(bearHandoffKey, JSON.stringify(pending));
       return true;
     } catch (error) {
       return false; // Storage unavailable: use the ordinary consented click path.
@@ -706,7 +728,8 @@
   }
 
   function consumeBearHandoff() {
-    if (!Object.prototype.hasOwnProperty.call(bearDestinations, window.location.pathname)) return;
+    if (!Object.prototype.hasOwnProperty.call(bearDestinations, window.location.pathname) &&
+        !Object.keys(quitoDestinations).some(function (k) { return quitoDestinations[k] === window.location.pathname; })) return;
     var pending;
     try {
       var raw = window.sessionStorage.getItem(bearHandoffKey);
@@ -715,11 +738,12 @@
       pending = JSON.parse(raw);
     } catch (error) { return; }
     if (!pending || typeof pending.at !== "number" || typeof pending.source !== "string" ||
-        !Object.prototype.hasOwnProperty.call(bearDestinations, pending.source) ||
+        (pending.placement !== undefined && typeof pending.placement !== "string") ||
         Date.now() < pending.at || Date.now() - pending.at > 15000 ||
-        bearDestinations[pending.source] !== window.location.pathname + window.location.hash ||
+        planningDestination(pending.source, pending.placement || "date_planning") !== window.location.pathname + window.location.hash ||
         !analyticsAllowed()) return;
-    sendEvent(bearClickName(pending.source), { cta_location: "date_planning", link_type: "internal" }, pending.source);
+    var location = pending.placement || "date_planning";
+    sendEvent(planningEvent(location, pending.source), { cta_location: location, link_type: "internal" }, pending.source);
   }
 
   function trackAttributedClick(e) {
