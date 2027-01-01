@@ -13,6 +13,27 @@ function setOperationalReference(body) {
   return reference;
 }
 
+// Keep the campaign medium distinct from the collector's ai_referral channel.
+// Only accept the two published routes, with matching current-page and form evidence.
+function agentTags(body, request, sourcePage) {
+  const origin = "https://mindobirdwatching.com";
+  if (new URL(request.url).pathname !== "/api/contact" || request.headers.get("origin") !== origin) return null;
+  const content = sourcePage === origin + "/contact/" ? "contact" :
+    sourcePage === origin + "/es/contacto/" ? "es_contacto" : null;
+  if (!content) return null;
+  let page;
+  try { page = new URL(request.headers.get("referer")); } catch { return null; }
+  if (page.origin + page.pathname !== sourcePage) return null;
+  const tags = { utm_source: "chatgpt", utm_medium: "business_agent", utm_campaign: "mbw_business_agent", utm_content: content };
+  for (const [key, value] of Object.entries(tags)) {
+    if (page.searchParams.getAll(key).length !== 1 || page.searchParams.get(key) !== value) return null;
+    if (body.getAll(key).length !== 1) return null;
+    if (key === "utm_medium" && body.get(key) === "ai_referral") continue;
+    if (body.get(key) !== value) return null;
+  }
+  return tags;
+}
+
 export async function setInquiryReference(body, request, env, sourcePage) {
   const reference = body.get("contact_intent_id") || "";
   const visitorId = body.get("website_visitor_id");
@@ -23,6 +44,19 @@ export async function setInquiryReference(body, request, env, sourcePage) {
       !/^ci_(?!o_)[A-Za-z0-9_-]{9,120}$/.test(reference) ||
       !visitorId || !sessionId || !sourcePage ||
       new URL(sourcePage).origin !== origin) return setOperationalReference(body);
+
+  const tags = agentTags(body, request, sourcePage);
+  if (tags) body.set("utm_medium", tags.utm_medium);
+  function unavailable(response) {
+    const id = setOperationalReference(body);
+    // A storage outage does not verify a visitor. Never restore identifiers,
+    // touch history, or tags for privacy/validation failures.
+    if (tags && response.status >= 500) {
+      for (const [key, value] of Object.entries(tags)) body.set(key, value);
+      body.set("attribution_status", "partial");
+    }
+    return id;
+  }
 
   const fields = (prefix, keys) => Object.fromEntries(
     keys.map(key => [key, body.get(prefix + key)])
@@ -51,7 +85,7 @@ export async function setInquiryReference(body, request, env, sourcePage) {
     }
   };
   const session = await persist(saveSession, "/api/attribution/session", attribution);
-  if (!session.ok) return setOperationalReference(body);
+  if (!session.ok) return unavailable(session);
 
   const intent = await persist(saveIntent, "/api/attribution/contact-intent", {
     contact_intent_id: reference,
@@ -63,7 +97,7 @@ export async function setInquiryReference(body, request, env, sourcePage) {
     attribution,
     attribution_quality: body.get("attribution_quality")
   });
-  return intent.ok ? reference : setOperationalReference(body);
+  return intent.ok ? reference : unavailable(intent);
 }
 
 export function formSubmissionPage(request, submittedPage, paths) {
