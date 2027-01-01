@@ -50,10 +50,11 @@ export async function onRequestPost({request,env}) {
   if (!isSightingsRequest(input)) return json({ok:false,error:"Choose a valid inquiry and completed tour date."},400);
   const {action,inquiryId,tourDate,language,includeInvitation,expectedDate} = input;
   try {
-    const upstream = await fetch(action === "save" ? SELECTION_WORKFLOW : PREVIEW_WORKFLOW,{method:"POST",redirect:"error",
+    const upstream = await fetch(action === "save" ? SELECTION_WORKFLOW : PREVIEW_WORKFLOW,{method:"POST",redirect:"manual",
       headers:{"content-type":"application/json","x-mbw-preview-token":token},
       body:JSON.stringify({inquiryId,tourDate,language,includeInvitation,expectedDate}),signal:AbortSignal.timeout(95000)});
-    if (!upstream.ok) throw new Error("Upstream preview failed");
+    if (!upstream.ok)
+      return json({ok:false,error:`The sightings service returned HTTP ${upstream.status}. Please try again or contact the CRM administrator.`},424);
     const result = await upstream.json();
     if (action === "save") {
       if (result.code === "selection_changed") return json({ok:false,error:"The saved selection changed. Refresh the guest record before saving again."},409);
@@ -72,6 +73,6 @@ export async function onRequestPost({request,env}) {
     });
     return json({ok:true,reports});
   } catch {
-    return json({ok:false,error:"The sightings preview is temporarily unavailable."},502);
+    return json({ok:false,error:"The sightings service did not return a usable response. Please try again or contact the CRM administrator."},424);
   }
 }
