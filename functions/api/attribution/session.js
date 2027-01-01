@@ -289,6 +289,12 @@ export async function onRequestDelete({ request, env }) {
   if (!visitorId || !sessionId) return reply(400, { ok: false, error: 'valid_visitor_and_session_ids_required' });
   if (payload.purge_fixture === true && QA_ID.test(visitorId) && /^qa_v_/.test(visitorId) && QA_ID.test(sessionId) && /^qa_s_/.test(sessionId)) {
     const db = env.MBW_ATTRIBUTION_DB;
+    // A blocked or failed first save can leave nothing to clean up. Check the
+    // exact QA pair before issuing any deletes that require foreign-key checks.
+    const saved = await db.prepare(
+      'SELECT 1 AS present FROM sessions WHERE session_id = ? AND visitor_id = ?'
+    ).bind(sessionId, visitorId).first();
+    if (!saved) return reply(200, { ok: true });
     await db.batch([
       db.prepare('DELETE FROM attribution_events WHERE session_id = ? AND visitor_id = ?').bind(sessionId, visitorId),
       db.prepare('DELETE FROM sessions WHERE session_id = ? AND visitor_id = ?').bind(sessionId, visitorId),
