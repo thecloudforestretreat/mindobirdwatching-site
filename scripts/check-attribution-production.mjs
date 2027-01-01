@@ -65,9 +65,12 @@ const subsequent = { ...initial, session: {
   ...initial.session, last_activity_at: stamp(1), last_touch: latest, utm: latest
 }, journey: [page(secondPage, 'page_view', 'booking', 'es', 1), page(secondPage, 'scroll_depth', 'booking', 'es', 2, { detail: 50 }),
   page(secondPage, 'booking_click', 'booking', 'es', 3, { detail: 'hero', action_id: key('a') })] };
+let savedFixture = false;
+let checkFailure = null;
 const assertSaved = async (body, phase) => {
   const result = await post(endpoint, body);
   assert.equal(result.status, 200, phase);
+  savedFixture = true;
   assert.equal((await result.json()).session_id, sessionId, phase);
 };
 try {
@@ -93,8 +96,27 @@ try {
   assert.equal((await (await request(origin, readPath)).json()).events.length, 4, 'withdrawal blocks later writes');
   console.log('- Full collector persistence: D1 write and separate read verified first/latest, ordered EN/ES pages, scroll, CTA placement, retry deduplication, withdrawal and QA exclusion.');
   console.log('- Provider receipts, confirmed bookings and authenticated dashboard rendering are checked separately.');
+} catch (error) {
+  checkFailure = error;
+  // A timeout could follow a committed first write. Only try to purge a known
+  // fixture, and preserve the first failure if the database is unavailable.
+  if (!savedFixture) {
+    const probe = await request(origin, readPath).catch(() => null);
+    savedFixture = probe?.status === 200;
+    if (!probe || ![200, 404].includes(probe.status)) {
+      console.warn('QA state unavailable. Verify fixture status when D1 is healthy.');
+    }
+  }
+  throw error;
 } finally {
-  const cleanup = await post(endpoint, { visitor_id: visitorId, session_id: sessionId, purge_fixture: true }, {}, 'DELETE');
-  assert.equal(cleanup.status, 200, 'fixture cleanup');
-  assert.equal((await request(origin, readPath)).status, 404, 'fixture no longer present');
+  if (savedFixture) {
+    try {
+      const cleanup = await post(endpoint, { visitor_id: visitorId, session_id: sessionId, purge_fixture: true }, {}, 'DELETE');
+      assert.equal(cleanup.status, 200, 'fixture cleanup');
+      assert.equal((await request(origin, readPath)).status, 404, 'fixture no longer present');
+    } catch (cleanupError) {
+      if (!checkFailure) throw cleanupError;
+      console.warn("Fixture cleanup also failed. Check the production database before another probe.");
+    }
+  }
 }
