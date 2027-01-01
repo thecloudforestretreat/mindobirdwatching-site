@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=hub-pilot-20260928" />
   <link rel="stylesheet" href="/assets/css/media-studio-v36.css?v=post-performance-1" />
+  <link rel="stylesheet" href="/assets/css/media-year-over-year.css?v=1" />
 </head>
 <body data-admin-layout="media" data-admin-page="media">
   <div data-admin-nav data-admin-page="media"></div>
@@ -192,6 +193,19 @@
             <div class="postTrendLegend"><span><i data-window="day"></i>First 24 hours</span><span><i data-window="week"></i>First 7 days</span><span>Gaps indicate no saved measurement.</span></div>
             <div id="postTrendCharts" class="postTrendCharts"></div>
           </section>
+          <section class="postTrendSection" id="yearOverYear" aria-labelledby="yoyTitle">
+            <header>
+              <div><h3 id="yoyTitle">January year over year</h3><p>Median reach or views for reels and Shorts published on the same January dates.</p></div>
+              <div class="yoyControls">
+                <label class="periodSelect">Post age<select id="yoyPostAge"><option value="24h">First 24 hours</option><option value="7d" selected>First 7 days</option></select></label>
+                <label class="periodSelect">Publish dates<select id="yoyInterval"><option value="week" selected>7-day groups</option><option value="day">By day</option></select></label>
+              </div>
+            </header>
+            <div class="postTrendLegend yoyLegend"><span><i data-window="prior"></i>January 2026</span><span><i data-window="latest"></i>January 2027</span><span>Gaps indicate missing measurements.</span></div>
+            <div class="postTrendCharts" id="yoyCharts"></div>
+            <div class="yoyImport" id="yoyImport" hidden><label for="yoyBaselineFile">Import verified January 2026 baseline</label><input id="yoyBaselineFile" type="file" accept=".json,application/json" /></div>
+            <p class="yoyNotice" id="yoyNotice" role="status"></p>
+          </section>
         </section>
 
         <section class="analyticsLevel" aria-labelledby="analyticsLevel2">
@@ -256,11 +270,12 @@
   <script defer src="/assets/js/admin-nav.js?v=website-growth-v2-20261120"></script>
   <script defer src="/assets/js/media-watermark.js?v=3"></script>
   <script defer src="/assets/js/media-zip.js?v=1"></script>
-  <script defer src="/assets/js/media-analytics.js?v=9"></script>
-  <script defer src="/assets/js/media-trend.js?v=1"></script>
+  <script defer src="/assets/js/media-analytics.js?v=10"></script>
+  <script defer src="/assets/js/media-trend.js?v=2"></script>
+  <script defer src="/assets/js/media-year-over-year.js?v=1"></script>
   <script defer src="/assets/js/media-assurance.js?v=timing-20261211"></script>
   <script defer src="/assets/js/media-timing-experiments.js?v=monday-reel-cadence-1"></script>
   <script defer src="/assets/js/media-weekly-plan.js?v=monday-reel-cadence-1"></script>
-  <script defer src="/assets/js/media-studio-v49.js?v=post-performance-1"></script>
+  <script defer src="/assets/js/media-studio-v49.js?v=january-yoy-1"></script>
 </body>
 </html>

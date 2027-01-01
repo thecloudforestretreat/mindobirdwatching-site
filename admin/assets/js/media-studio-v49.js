@@ -910,6 +910,7 @@ function analyticsPeriodShortLabel(){return"Current "+analyticsSelectedDays()+" 
       .formatRange(new Date(range.start+"T00:00:00Z"),new Date(range.end+"T00:00:00Z"));
   }
 
+  var januaryComparisonChart;
   function renderAnalyticsDashboard() {
     var data=state.analytics;
     if(!data)return;
@@ -926,6 +927,10 @@ function analyticsPeriodShortLabel(){return"Current "+analyticsSelectedDays()+" 
     var platforms=data.platforms||{}, visuals, decisions;
     renderFilteredSummary(allCurrent,allPrevious);
     renderPostTrend();
+    if (window.MBWMediaYearOverYear) {
+      januaryComparisonChart ||= window.MBWMediaYearOverYear.mount($("yearOverYear"), {platformIdentity,fetchInsights,todayKey,demo});
+      januaryComparisonChart.update(data,state.analyticsFilters.platform);
+    }
     $("platformAnalytics").innerHTML=metricCard("Instagram",platforms.instagram)+metricCard("Facebook",platforms.facebook)+
       metricCard("YouTube",platforms.youtube)+metricCard("Reddit",platforms.reddit,renderRedditOverall(data));
     if(state.analyticsFilters.platform==="all"){

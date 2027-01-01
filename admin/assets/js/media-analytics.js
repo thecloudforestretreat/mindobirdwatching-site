@@ -92,5 +92,64 @@
       })};
     });
   }
-  return{sameAgeFormats:sameAgeFormats,visibilityTrends:visibilityTrends,visibilityWindows:visibilityWindows,metric:metric,visibility:visibility,visibilityLabel:visibilityLabel,summary:summary,median:median,confidence:confidence,dateGroups:dateGroups,heatmapGroups:heatmapGroups,responseMap:responseMap,tagObjects:tagObjects,tagPerformance:tagPerformance,observedPatterns:observedPatterns,health:health};
+  function januaryComparison(baseline, current, age, interval, asOf) {
+    const window = visibilityWindows[age === "24h" ? 0 : 1];
+    const step = interval === "day" ? 1 : 7;
+    const dayMs = 86400000;
+    const cutoff = calendarDay(asOf);
+    const platforms = ["instagram", "facebook", "youtube"];
+
+    function bucketRows(posts, year, isBaseline) {
+      const start = Date.UTC(year, 0, 1), end = Date.UTC(year, 1, 1);
+      const rows = new Map();
+      for (const post of posts) {
+        const platform = clean(post.platform).toLowerCase();
+        const date = calendarDay(post.published_date);
+        const id = clean(post.content_id);
+        if (!id || !platforms.includes(platform) || post.type !== "reel" || date === null ||
+            date < start || date >= end || post.timing_eligible !== true) continue;
+        if (!isBaseline && (!Number.isFinite(post.measurement_age_days) ||
+            post.measurement_age_days < window.minimumAge)) continue;
+        const rightMetric = isBaseline || clean(post.result_metric).toLowerCase() === visibilityLabel(platform).toLowerCase();
+        const value = rightMetric ? measuredVisibility(post, window) : null;
+        const key = platform + "|" + id;
+        if (!rows.has(key) || (rows.get(key).value === null && value !== null)) {
+          rows.set(key, { platform, bucket: Math.floor((date - start) / dayMs / step), value });
+        }
+      }
+      const groups = new Map();
+      for (const row of rows.values()) {
+        const key = row.platform + "|" + row.bucket;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row.value);
+      }
+      return groups;
+    }
+
+    const priorGroups = bucketRows(baseline, 2026, true);
+    const currentGroups = bucketRows(current, 2027, false);
+    const summarize = rows => {
+      const values = rows.filter(value => value !== null);
+      return { median: values.length ? median(values) : null, eligible: rows.length, measured: values.length };
+    };
+
+    return platforms.map(key => ({
+      key, metric: visibilityLabel(key),
+      points: Array.from({ length: Math.ceil(31 / step) }, (_, bucket) => {
+        const firstDay = 1 + bucket * step, lastDay = Math.min(firstDay + step - 1, 31);
+        const lookup = key + "|" + bucket;
+        const prior = summarize(priorGroups.get(lookup) || []);
+        const latest = summarize(currentGroups.get(lookup) || []);
+        const complete = cutoff !== null && cutoff > Date.UTC(2027, 0, lastDay + window.minimumAge);
+        const delta = complete && prior.median > 0 && latest.median !== null
+          ? (latest.median - prior.median) / prior.median : null;
+        return {
+          start: `2026-01-${String(firstDay).padStart(2, "0")}`,
+          end: `2026-01-${String(lastDay).padStart(2, "0")}`,
+          prior, latest, complete, delta
+        };
+      })
+    }));
+  }
+  return{januaryComparison:januaryComparison,sameAgeFormats:sameAgeFormats,visibilityTrends:visibilityTrends,visibilityWindows:visibilityWindows,metric:metric,visibility:visibility,visibilityLabel:visibilityLabel,summary:summary,median:median,confidence:confidence,dateGroups:dateGroups,heatmapGroups:heatmapGroups,responseMap:responseMap,tagObjects:tagObjects,tagPerformance:tagPerformance,observedPatterns:observedPatterns,health:health};
 });
