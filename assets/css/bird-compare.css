@@ -115,3 +115,35 @@
 .birdAudioBtn{width:100%;height:auto;min-height:44px;border:1px solid rgba(13,89,37,.28);background:rgba(13,89,37,.10);color:var(--forest);border-radius:12px;padding:7px 12px;font-weight:900;cursor:pointer;line-height:1}.birdAudioPlaceholder{display:block;min-height:34px}.birdTourLinks{display:flex;gap:10px;flex-wrap:wrap;align-items:end;min-height:24px;font-size:13px;font-weight:900}.birdTourLinks a{text-decoration:underline;text-underline-offset:3px}.birdCtaBox,.birdEbirdBox{padding:18px}.birdCtaBox{display:grid;grid-template-columns:1fr minmax(220px,auto);gap:16px;align-items:center;background:linear-gradient(135deg,rgba(255,215,0,.24),rgba(255,255,255,.76))}.birdCtaBox .btn{min-height:48px;justify-content:center;text-align:center}.birdStickyCta{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(720px,calc(100vw - 28px));z-index:2400;display:none;grid-template-columns:1fr 1fr;gap:8px;padding:8px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.92);box-shadow:var(--shadow);backdrop-filter:blur(10px)}.birdStickyCta .btn{width:100%;min-height:44px;font-size:13px;justify-content:center;text-align:center}@media(max-width:1000px){.birdTourGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.birdCompareHero,.birdCompareGrid,.birdRouteGrid{grid-template-columns:1fr}}@media(max-width:760px){.birdTourGrid,.birdCtaBox,.birdCompareHeroCopy .ctaRow{grid-template-columns:1fr}.birdStickyCta{display:grid}body{padding-bottom:96px}}@media(max-width:520px){.birdStickyCta{grid-template-columns:1fr}body{padding-bottom:148px}}
 /* Three distinct route choices: half day, full day, and the focused hummingbird tour. */
 @media (min-width:1001px){.birdRouteGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Keep the species guide on its own line above the two reference links. */
+body[data-page-type="tour_species_comparison"] .birdTourLinks:has(.speciesGuideLink) {
+  row-gap: 0;
+  column-gap: 16px;
+}
+
+body[data-page-type="tour_species_comparison"] .birdTourLinks:has(.speciesGuideLink) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+body[data-page-type="tour_species_comparison"] .birdTourLinks .speciesGuideLink {
+  flex-basis: 100%;
+  font-size: 15px;
+  color: var(--forest);
+}
+
+/* Compact guide screens: let long Spanish headings wrap within the CTA panel. */
+@media (max-width: 420px) {
+  body[data-page-type="tour_species_comparison"] .finalLeft h2 {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}
+
+body[data-page-type="tour_species_comparison"] .birdCompareHeroCopy .ctaRow > .btn {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

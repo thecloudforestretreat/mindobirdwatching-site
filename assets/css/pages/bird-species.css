@@ -682,3 +682,31 @@ body[data-page-type="bird_species_profile"] .heroMedia.birdHeroMedia {
     aspect-ratio: 16 / 9;
   }
 }
+
+/* Standalone trip links within the existing species guide hero. */
+body[data-css-cluster="bird_species"][data-page-content-group="birds"] .heroCopy > a:is([data-analytics-location="toucan_route"], [data-analytics-location="tanager_duration"]) {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  max-width: 100%;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: .17em;
+  text-decoration-thickness: 1px;
+}
+
+body[data-css-cluster="bird_species"][data-page-content-group="birds"] .heroCopy > a:is([data-analytics-location="toucan_route"], [data-analytics-location="tanager_duration"]):focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+/* Compact guide screens: let long Spanish headings wrap within the CTA panel. */
+@media (max-width: 420px) {
+  body[data-css-cluster="bird_species"][data-page-content-group="birds"] .finalLeft h2 {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}
