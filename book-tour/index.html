@@ -1663,14 +1663,16 @@ header.topbar a.pill *,
         }
         if(errorEl) errorEl.style.display = "none";
 
-        trackGA("tour_request_submit", {
-          form_id: "bookTourForm",
-          form_name: "tour_request_form",
-          page_path: window.location.pathname || "/book-tour/",
-          page_location: window.location.href
-        });
-
-        if (/^ci_[A-Za-z0-9_-]{4,120}$/.test(reference || "")) {
+        if (typeof reference === "string" && /^ci_[A-Za-z0-9_-]{4,120}$/.test(reference)) {
+          if(typeof window.mbwAnalyticsFormSuccess === "function"){
+            window.mbwAnalyticsFormSuccess("tour_request_form");
+          }
+          trackGA("tour_request_submit", {
+            form_id: "bookTourForm",
+            form_name: "tour_request_form",
+            page_path: window.location.pathname || "/book-tour/",
+            page_location: window.location.href
+          });
           document.dispatchEvent(new CustomEvent("mbw:tour-inquiry-completed", {detail: {reference: reference}}));
         }
 
@@ -1802,7 +1804,7 @@ header.topbar a.pill *,
   </script>
 <script defer src="/assets/js/site-config.js?v=20261216-recommendations"></script>
 <script defer src="/assets/js/includes.js?v=20261027-journey"></script>
-<script defer src="/assets/js/site.js?v=20261216-meta-lead-id"></script>
+<script defer src="/assets/js/site.js?v=20270101-confirmed-forms"></script>
 <script type="module" src="/assets/js/recommendation-measurement.mjs?v=1"></script>
 <script defer src="/assets/js/experience-catalog.js?v=20261027-1"></script>
 <script defer src="/assets/js/booking-context.js?v=20261119-species-source"></script>

@@ -231,3 +231,13 @@ test('Meta browser Lead uses the acknowledged inquiry reference once and respect
     assert.match(read(path),/new CustomEvent\("mbw:tour-inquiry-completed", \{detail: \{reference: reference\}\}\)/);
   }
 });
+
+test('spam acknowledgement never supplies a confirmation reference',async()=>{
+  for (const handler of [booking.onRequestPost, contact.onRequestPost]) {
+    const reply=await submit(handler,{website:'bot.invalid'},true,true);
+    assert.equal(reply.forwarded,null);
+    const ack=JSON.parse(reply.html);
+    assert.equal(ack.status,'ok');
+    assert.ok(!ack.reference);
+  }
+});

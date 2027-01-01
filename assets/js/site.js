@@ -492,6 +492,10 @@
       device_type: context.device_type
     };
     var data = payload || {};
+    if (name === "form_submit_success" || name === "contact_form_submit") {
+      if (data.form_name !== "tour_request_form" && data.form_name !== "contact_form") return;
+      safe.form_name = data.form_name;
+    }
     if (name === "internal_link_click" && data.cta_location === "tour_formats") {
       var expectedLabel = {
         "/tours/": "Choose your target birds",
@@ -630,10 +634,16 @@
     });
   };
 
-  window.mbwAnalyticsFormSuccess = function (formName, extra) {
-    var payload = extra || {};
-    payload.form_name = formName || payload.form_name || "form";
-    sendEvent("form_submit_success", payload);
+  // Only the form's acknowledged success callback can confirm an inquiry.
+  // Maps, counters and itinerary notices also use accessible status regions.
+  window.mbwAnalyticsFormSuccess = function (formName) {
+    var expected = {
+      "/book-tour/": "tour_request_form", "/es/reservar-tour/": "tour_request_form",
+      "/contact/": "contact_form", "/es/contacto/": "contact_form"
+    }[window.location.pathname];
+    if (!expected || expected !== formName) return;
+    sendEvent("form_submit_success", {form_name: formName});
+    if (formName === "contact_form") sendEvent("contact_form_submit", {form_name: formName});
   };
 
   window.mbwAnalyticsFormError = function (formName, errorMessage, extra) {
@@ -863,6 +873,7 @@
     var el = e.target && e.target.closest ? e.target.closest("[data-analytics-event]") : null;
     if (!el) return false;
     var eventName = el.getAttribute("data-analytics-event");
+    if (eventName === "form_submit_success" || eventName === "contact_form_submit") return true;
     var data = payloadFromElement(el);
     if (!queueBearHandoff(e, el, eventName, data)) sendEvent(eventName, data);
     return true;
@@ -1060,11 +1071,9 @@
       var form = e.target;
       if (!form || form.tagName !== "FORM") return;
 
-      // Each genuine submission can produce one new confirmed event.
-      // Hide/show polling still deduplicates repeated observations.
       var submittedName = getFormName(form);
       Object.keys(visibleFormStates).forEach(function (key) {
-        if (key.indexOf("success:" + submittedName + ":") === 0 || key.indexOf("error:" + submittedName + ":") === 0) delete visibleFormStates[key];
+        if (key.indexOf("error:" + submittedName + ":") === 0) delete visibleFormStates[key];
       });
       // The planner navigates to a request form. Only intake can confirm an inquiry.
       if (form.id === "itineraryForm" && form.getAttribute("data-analytics-form") === "birdwatching_itinerary_builder") {
@@ -1082,11 +1091,6 @@
       sendEvent("form_submit_attempt", formPayload(form));
     }, true);
 
-    document.addEventListener("mbw:form-success", function (e) {
-      var detail = e.detail || {};
-      window.mbwAnalyticsFormSuccess(detail.form_name || detail.formName || "form", detail);
-    });
-
     document.addEventListener("mbw:form-error", function (e) {
       var detail = e.detail || {};
       window.mbwAnalyticsFormError(detail.form_name || detail.formName || "form", detail.error_message || detail.errorMessage || "Form submission error", detail);
@@ -1100,15 +1104,7 @@
     return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   }
 
-  function detectVisibleFormStates() {
-    var successSelectors = [
-      "[data-form-success]",
-      ".form-success",
-      ".success-message",
-      ".contact-success",
-      "[role='status']"
-    ];
-
+  function detectVisibleFormErrors() {
     var errorSelectors = [
       "[data-form-error]",
       ".form-error",
@@ -1116,22 +1112,6 @@
       ".contact-error",
       "[role='alert']"
     ];
-
-    successSelectors.forEach(function (sel) {
-      Array.prototype.slice.call(document.querySelectorAll(sel)).forEach(function (el) {
-        if (!elementIsVisible(el) || el.closest("[data-recommendation-map]")) return;
-        var formName = el.getAttribute("data-analytics-form") || el.getAttribute("data-form-success") || "form";
-        var key = "success:" + formName + ":" + cleanText(el.textContent);
-        if (visibleFormStates[key]) return;
-        visibleFormStates[key] = true;
-        var successLabel = cleanText(el.textContent) || "Form success";
-        sendEvent("form_submit_success", {
-          label: successLabel,
-          form_name: formName,
-          event_label: successLabel
-        });
-      });
-    });
 
     errorSelectors.forEach(function (sel) {
       Array.prototype.slice.call(document.querySelectorAll(sel)).forEach(function (el) {
@@ -1151,11 +1131,11 @@
     });
   }
 
-  function initVisibleFormStateObserver() {
-    detectVisibleFormStates();
+  function initVisibleFormErrorObserver() {
+    detectVisibleFormErrors();
     if (!window.MutationObserver || window.__mbwFormStateObserver) return;
     window.__mbwFormStateObserver = new MutationObserver(function () {
-      detectVisibleFormStates();
+      detectVisibleFormErrors();
     });
     window.__mbwFormStateObserver.observe(document.documentElement || document.body, {
       childList: true,
@@ -1174,7 +1154,7 @@
     initCustomFaqClickTracking();
     initFormTracking();
     initExperienceSelectionTracking();
-    initVisibleFormStateObserver();
+    initVisibleFormErrorObserver();
 
     if (!document.__mbwAnalyticsClickBound) {
       document.__mbwAnalyticsClickBound = true;
