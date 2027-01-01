@@ -745,6 +745,22 @@
 
   // The same tour comparison page has distinct guide links. Only known routes can claim a click.
   var birdGuideRoutes = {
+    "racket_guide": {
+        "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/": "/booted-racket-tail/",
+        "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/": "/es/colibri-cola-raqueta/"
+    },
+    "barbet_guide": {
+        "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/": "/toucan-barbet/",
+        "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/": "/es/barbudo-tucan/"
+    },
+    "racket_duration": {
+        "/booted-racket-tail/": "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/",
+        "/es/colibri-cola-raqueta/": "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/"
+    },
+    "barbet_route": {
+        "/toucan-barbet/": "/tours/quest-five-toucans-guide/",
+        "/es/barbudo-tucan/": "/es/tours/busqueda-cinco-tucanes-y-gallo-de-la-pena/"
+    },
     "toucan_guide": {
       "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/": "/plate-billed-mountain-toucan/",
       "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/": "/es/tucan-andino-pico-laminado/"
