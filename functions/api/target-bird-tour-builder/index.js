@@ -75,6 +75,24 @@ function validSpeciesCode(code) {
   return /^[a-z0-9-]{2,24}$/i.test(code);
 }
 
+// Only these public builder paths and consented campaign fields belong in a review request.
+function builderSource(formData, language) {
+  const page = new URL(language === "es" ? "/es/tours/constructor-tour-aves-objetivo/" : "/tours/target-bird-tour-builder/", "https://mindobirdwatching.com");
+  if (formData.get("consent_status") !== "accepted") return page.href;
+  let source;
+  try {
+    source = new URL(clean(formData.get("source_page"), 2048), page);
+  } catch {
+    return page.href;
+  }
+  if (source.origin !== page.origin || source.pathname !== page.pathname) return page.href;
+  for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "gclid", "gbraid", "wbraid", "fbclid", "meta_campaign_id", "meta_adset_id", "meta_ad_id"]) {
+    const value = source.searchParams.get(key);
+    if (value && /^[a-z0-9_.-]{1,255}$/i.test(value)) page.searchParams.set(key, value);
+  }
+  return page.href;
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   const requestId = `web_${crypto.randomUUID()}`;
@@ -151,7 +169,7 @@ export async function onRequestPost(context) {
       photography_priority: clean(formData.get("photography_priority"), 20),
       target_notes: clean(formData.get("target_notes"), 4000),
       selected_species_names: clean(formData.get("selected_species_names"), 8000),
-      source_page: clean(formData.get("source_page"), 2048),
+      source_page: builderSource(formData, language),
       user_agent: clean(formData.get("user_agent") || request.headers.get("user-agent"), 500),
       speciesCodes,
       telegram_chat_id: env.TARGET_BIRD_TELEGRAM_CHAT_ID || "",
