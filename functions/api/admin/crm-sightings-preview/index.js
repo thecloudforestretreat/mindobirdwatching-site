@@ -50,7 +50,7 @@ export async function onRequestPost({request,env}) {
   if (!isSightingsRequest(input)) return json({ok:false,error:"Choose a valid inquiry and completed tour date."},400);
   const {action,inquiryId,tourDate,language,includeInvitation,expectedDate} = input;
   try {
-    const upstream = await fetch(action === "save" ? SELECTION_WORKFLOW : PREVIEW_WORKFLOW,{method:"POST",redirect:"error",
+    const upstream = await fetch(action === "save" ? SELECTION_WORKFLOW : PREVIEW_WORKFLOW,{method:"POST",redirect:"manual",
       headers:{"content-type":"application/json","x-mbw-preview-token":token},
       body:JSON.stringify({inquiryId,tourDate,language,includeInvitation,expectedDate}),signal:AbortSignal.timeout(95000)});
     if (!upstream.ok)
