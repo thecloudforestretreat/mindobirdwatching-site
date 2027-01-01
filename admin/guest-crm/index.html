@@ -207,6 +207,7 @@
               <button id="copyInvoiceBackendTsvBtn" type="button">Copy Invoice Backend TSV</button>
               <button id="copyDepositLinkBtn" type="button">Copy $100 Deposit Link</button>
               <button id="markSpamBtn" class="dangerBtn" type="button">Mark Spam</button>
+              <button id="archiveRecordBtn" type="button" disabled>Archive Record</button>
               <button id="markDuplicateBtn" class="dangerBtn" type="button">Mark Duplicate</button>
               <button id="whatsAppBtn" type="button">Open WhatsApp</button>
             </div>
@@ -422,7 +423,7 @@
               <button type="button" id="mobileMoreActions" aria-expanded="false" aria-controls="inquiryActionGroups">More actions</button>
             </nav>
             <div class="detailActions" id="inquiryActionGroups">
-              <div class="actionGroup actionGroup--record"><span class="actionGroupTitle">Record actions</span><button id="markContactedBtn" type="button">Mark Contacted Now</button><button id="detailMarkSpamBtn" type="button">Mark Spam</button><button id="detailWhatsAppBtn" class="softGreen" type="button">Open WhatsApp</button><button id="detailTopSaveBtn" class="primary" type="button">Save Record</button><button id="moveTradePartnerBtn" class="softBlue" type="button">Move to Trade Partner</button><button id="moveCollaborationBtn" class="softGold" type="button">Move to Collaboration</button><button id="detailMarkDuplicateBtn" class="dangerBtn" type="button">Mark Duplicate</button></div>
+              <div class="actionGroup actionGroup--record"><span class="actionGroupTitle">Record actions</span><button id="markContactedBtn" type="button">Mark Contacted Now</button><button id="detailMarkSpamBtn" type="button">Mark Spam</button><button id="detailWhatsAppBtn" class="softGreen" type="button">Open WhatsApp</button><button id="detailTopSaveBtn" class="primary" type="button">Save Record</button><button id="moveTradePartnerBtn" class="softBlue" type="button">Move to Trade Partner</button><button id="moveCollaborationBtn" class="softGold" type="button">Move to Collaboration</button><button id="detailArchiveRecordBtn" type="button" disabled>Archive Record</button><button id="detailMarkDuplicateBtn" class="dangerBtn" type="button">Mark Duplicate</button></div>
               <div class="actionGroup"><span class="actionGroupTitle">Guest documents</span><button id="detailEmailToolBtn" type="button">Generate Email</button><button id="generateItineraryBtn" type="button">Generate Itinerary</button><button id="editSavedItineraryBtn" type="button" disabled>Edit Saved Itinerary</button></div>
               <div class="actionGroup guidePlanWorkflow" id="guidePlanWorkflow" hidden><span class="actionGroupTitle">Custom itinerary workflow</span><div class="guidePlanSummary" id="guidePlanSummary"></div><button id="reviewGuidePlanBtn" type="button">Review Guide Itinerary</button><button id="openGuidePlanGeneratorBtn" class="primary" type="button">Open Itinerary Generator</button></div>
               <div class="actionGroup"><span class="actionGroupTitle">Payments and confirmation</span><button id="detailStripeToolBtn" class="softYellow" type="button">Create Stripe Invoice</button><button id="detailZelleToolBtn" type="button">Create Zelle Invoice</button><button id="detailCopyDepositLinkBtn" type="button">Copy $100 Deposit Link</button><button id="detailConfirmationToolBtn" type="button">Create Tour Ticket</button><button id="detailClassicConfirmationToolBtn" type="button">Create Classic Confirmation</button></div>
@@ -810,7 +811,7 @@
           await loadInquiryForEditor(id,false,false,true);
         }
       }
-      function cache(){ ["addNewBtn","refreshBtn","saveBtn","bottomSaveBtn","detailTopSaveBtn","advancedBtn","quickFiltersPanel","quickFiltersToggle","quickFiltersContent","priorityRecords","recordList","calendarTitle","calendarGrid","agendaDate","agendaRecords","calendarModeInput","calendarPrevBtn","calendarNextBtn","calendarTodayBtn","calendarMonthViewBtn","calendarListViewBtn","calendarMonthPanel","calendarPipelineListPanel","calendarPipelineRecords","calendarPipelineCount","calendarNavigationRow","calendarLegendToggle","calendarLegends","pipelineStatusFilter","pipelineSortInput","selectedActionsToggle","selectedActionsBody","reportRangeInput","reportStartInput","reportEndInput","reportTypeInput","reportStatusInput","reportRangeHint","reportActivityCount","reportGuestCount","reportBookedCount","reportActionCount","reportTableBody","copyReportBtn","downloadReportBtn","printReportBtn","copyGuideReportBtn","queueNav","queueNavEyebrow","queueNavText","queuePrevBtn","queueNextBtn","lastRefreshText","duplicateNotice","guestHistory","addTourItemBtn","tourItemsList","quoteOptionsPanel","quoteOptionsList","quoteSentAtInput","quoteSentChannelInput","quoteNotesInput","markQuotesSentBtn","statusField","statTotal","statUpcoming","statNew","statContacted","statPlanning","statQualified","statFollowUp","statActivePipeline","statQuoted","statDepositPending","statDepositPaid","statBooked","statCompleted","statCancelled","statDidNotBook","clearFiltersBtn","emailToolBtn","zelleToolBtn","stripeToolBtn","confirmationToolBtn","classicConfirmationToolBtn","copyInvoiceTsvBtn","copyInvoiceBackendTsvBtn","copyDepositLinkBtn","whatsAppBtn","detailEmailToolBtn","detailZelleToolBtn","detailStripeToolBtn","detailConfirmationToolBtn","detailClassicConfirmationToolBtn","detailCopyInvoiceTsvBtn","detailCopyInvoiceBackendTsvBtn","detailCopyDepositLinkBtn","detailWhatsAppBtn","markContactedBtn","markDuplicateBtn","detailMarkDuplicateBtn","copyGuideMessageBtn","copyStatusMessageBtn","generateItineraryBtn","editSavedItineraryBtn","guidePlanWorkflow","guidePlanSummary","reviewGuidePlanBtn","openGuidePlanGeneratorBtn","copyReviewWhatsAppBtn","copyReviewEmailBtn","collaborationToAcctBtn","saveSettingsBtn","importCsvBtn","csvInput","clearLocalBtn","detailTable","actionTable","payloadOutput","advancedPanel","toast","inquiryIdDisplay","activityContext","activityEmpty","activityWorkspace","interactionDirection","interactionChannel","interactionType","interactionStaff","interactionOccurredAt","interactionNote","interactionFollowup","interactionFollowupFields","interactionFollowupAt","clearInteractionBtn","saveInteractionBtn","interactionSaveStatus","interactionCount","interactionTimeline","operationsContext","operationsEmpty","operationsWorkspace","assignmentId","assignmentGroupId","assignmentService","assignmentStatus","assignmentDate","assignmentTime","assignmentProvider","assignmentProviderOtherWrap","assignmentProviderOther","assignmentPickup","assignmentDropoff","assignmentDirection","assignmentCost","assignmentExtraCost","assignmentStaff","assignmentInformed","assignmentNote","clearAssignmentBtn","saveAssignmentBtn","assignmentCount","assignmentList","messageServiceFilter","messageIncludeCosts","generateMessageBtn","copyOperationsMessageBtn","operationsMessage","communicationSectionMeta","assignmentsSectionMeta","communicationSectionBody","assignmentsSectionBody"].concat(fields).forEach(id => els[id]=document.getElementById(id)); }
+      function cache(){ ["archiveRecordBtn","detailArchiveRecordBtn","addNewBtn","refreshBtn","saveBtn","bottomSaveBtn","detailTopSaveBtn","advancedBtn","quickFiltersPanel","quickFiltersToggle","quickFiltersContent","priorityRecords","recordList","calendarTitle","calendarGrid","agendaDate","agendaRecords","calendarModeInput","calendarPrevBtn","calendarNextBtn","calendarTodayBtn","calendarMonthViewBtn","calendarListViewBtn","calendarMonthPanel","calendarPipelineListPanel","calendarPipelineRecords","calendarPipelineCount","calendarNavigationRow","calendarLegendToggle","calendarLegends","pipelineStatusFilter","pipelineSortInput","selectedActionsToggle","selectedActionsBody","reportRangeInput","reportStartInput","reportEndInput","reportTypeInput","reportStatusInput","reportRangeHint","reportActivityCount","reportGuestCount","reportBookedCount","reportActionCount","reportTableBody","copyReportBtn","downloadReportBtn","printReportBtn","copyGuideReportBtn","queueNav","queueNavEyebrow","queueNavText","queuePrevBtn","queueNextBtn","lastRefreshText","duplicateNotice","guestHistory","addTourItemBtn","tourItemsList","quoteOptionsPanel","quoteOptionsList","quoteSentAtInput","quoteSentChannelInput","quoteNotesInput","markQuotesSentBtn","statusField","statTotal","statUpcoming","statNew","statContacted","statPlanning","statQualified","statFollowUp","statActivePipeline","statQuoted","statDepositPending","statDepositPaid","statBooked","statCompleted","statCancelled","statDidNotBook","clearFiltersBtn","emailToolBtn","zelleToolBtn","stripeToolBtn","confirmationToolBtn","classicConfirmationToolBtn","copyInvoiceTsvBtn","copyInvoiceBackendTsvBtn","copyDepositLinkBtn","whatsAppBtn","detailEmailToolBtn","detailZelleToolBtn","detailStripeToolBtn","detailConfirmationToolBtn","detailClassicConfirmationToolBtn","detailCopyInvoiceTsvBtn","detailCopyInvoiceBackendTsvBtn","detailCopyDepositLinkBtn","detailWhatsAppBtn","markContactedBtn","markDuplicateBtn","detailMarkDuplicateBtn","copyGuideMessageBtn","copyStatusMessageBtn","generateItineraryBtn","editSavedItineraryBtn","guidePlanWorkflow","guidePlanSummary","reviewGuidePlanBtn","openGuidePlanGeneratorBtn","copyReviewWhatsAppBtn","copyReviewEmailBtn","collaborationToAcctBtn","saveSettingsBtn","importCsvBtn","csvInput","clearLocalBtn","detailTable","actionTable","payloadOutput","advancedPanel","toast","inquiryIdDisplay","activityContext","activityEmpty","activityWorkspace","interactionDirection","interactionChannel","interactionType","interactionStaff","interactionOccurredAt","interactionNote","interactionFollowup","interactionFollowupFields","interactionFollowupAt","clearInteractionBtn","saveInteractionBtn","interactionSaveStatus","interactionCount","interactionTimeline","operationsContext","operationsEmpty","operationsWorkspace","assignmentId","assignmentGroupId","assignmentService","assignmentStatus","assignmentDate","assignmentTime","assignmentProvider","assignmentProviderOtherWrap","assignmentProviderOther","assignmentPickup","assignmentDropoff","assignmentDirection","assignmentCost","assignmentExtraCost","assignmentStaff","assignmentInformed","assignmentNote","clearAssignmentBtn","saveAssignmentBtn","assignmentCount","assignmentList","messageServiceFilter","messageIncludeCosts","generateMessageBtn","copyOperationsMessageBtn","operationsMessage","communicationSectionMeta","assignmentsSectionMeta","communicationSectionBody","assignmentsSectionBody"].concat(fields).forEach(id => els[id]=document.getElementById(id)); }
       ["followupFilter","followupAudienceInput","worklistSummary","copyWorklistBtn","downloadWorklistBtn","attributionPanel","attributionPanelBody","attributionSummary","followupFieldState","paymentLedger","paymentLedgerSummary","paymentLedgerList","paymentLedgerWarning","attachStripeInvoiceInput","attachStripeInvoiceBtn","tradePartnerPanel","moveTradePartnerBtn","moveCollaborationBtn","statTradePartners","statCollaborations"].forEach(id=>els[id]=document.getElementById(id));
       els.assignmentTourItem=document.getElementById("assignmentTourItem");
       els.primaryMealOptions=document.getElementById("primaryMealOptions");
@@ -898,6 +899,8 @@
         els.detailCopyDepositLinkBtn.addEventListener("click",copyDepositLink);
         els.detailWhatsAppBtn.addEventListener("click",openWhatsApp);
         els.markContactedBtn.addEventListener("click",markContactedNow);
+        els.archiveRecordBtn.addEventListener("click",handleArchiveAction);
+        els.detailArchiveRecordBtn.addEventListener("click",handleArchiveAction);
         els.markDuplicateBtn.addEventListener("click",handleDuplicateAction);
         els.detailMarkDuplicateBtn.addEventListener("click",handleDuplicateAction);
         document.getElementById("markSpamBtn").addEventListener("click",markSpamRecord);
@@ -1698,12 +1701,12 @@
       function crmReadQuotaError(message){
         return /API returned 429|quota exceeded|too many requests|rate.limit/i.test(String(message||""));
       }
-      async function api(action,data){
+      async function api(action,data,verifyResponse){
         const url=clean(els.apiUrlInput.value)||localStorage.getItem("mbwCrmApiUrl")||CRM_API_DEFAULT;
         if(!url) throw new Error("Add CRM API webhook URL in Settings");
         if(data?.verified_save&&url===CRM_API_DEFAULT&&location.origin==="https://admin.mindobirdwatching.com"){
           // Never fall through to the legacy write after routing to the guard.
-          const guarded=await guardedCrmSave(action,data);
+          const guarded=await guardedCrmSave(action,data,verifyResponse);
           if(guarded)return guarded;
         }
         const payload={action,...data};
@@ -2037,7 +2040,7 @@
         }
         return result;
       }
-      async function guardedCrmSave(action,payload){
+      async function guardedCrmSave(action,payload,verifyResponse=savedInquiryFromResponse){
         const create=action!=="update_inquiry",record=payload.record;
         const omit=new Set(["updated_at","created_at","stage_changed_at","last_contacted_at","promo_applied_at"]);
         if(create)omit.add("inquiry_id");
@@ -2075,7 +2078,7 @@
             if(result.error==="save_guard_unavailable")throw new Error("Save protection is unavailable. Your edits are still on screen. Check CRM sync health before retrying.");
             throw new Error("The CRM did not verify this save. Compare the existing inquiry before changing the draft.");
           }
-          savedInquiryFromResponse(result,record);
+          verifyResponse(result,record);
           sessionStorage.removeItem(key);
           return result;
         }catch(error){
@@ -2083,11 +2086,11 @@
           throw Object.assign(new Error((error.name==="TimeoutError"?"CRM confirmation timed out; the write was not retried.":error.message)+" Reference: "+claim.id),{guardedSave:true});
         }
       }
-      async function saveInquiryWithReadback(action,payload,followup){
+      async function saveInquiryWithReadback(action,payload,followup,verifyResponse=savedInquiryFromResponse){
         let response=null,writeError=null;
         try{
-          response=await api(action,{...payload,verified_save:true});
-          return savedInquiryFromResponse(response,payload.record,followup);
+          response=await api(action,{...payload,verified_save:true},verifyResponse);
+          return verifyResponse(response,payload.record,followup);
         }catch(error){if(error.guardedSave||error.message==="inquiry_revision_conflict")throw error;writeError=error;}
 
         // A Google Sheets update can commit successfully while the workflow returns only
@@ -2096,7 +2099,7 @@
         // saved row matches the requested record and service list.
         try{
           const readback=await api("list_inquiries",{filters:{inquiry_id:payload.record.inquiry_id},verification_only:true});
-          return savedInquiryFromResponse(readback,payload.record,followup);
+          return verifyResponse(readback,payload.record,followup);
         }catch(readError){
           const detail=writeError&&writeError.message?writeError.message:"the CRM did not return the saved record";
           throw new Error("CRM save outcome is not verified. "+detail);
@@ -2487,7 +2490,7 @@
           saveButtons.forEach(button=>{ button.disabled=false; button.textContent=button.dataset.originalText||"Save Record"; });
         }
       }
-      function startNewRecord(){ resetPrimaryMealEditor(); setCrmStatus("crmRecordSaveStatus","");resetCommunicationContext(null); state.newInquiryDraftOpen=true; resetStripeDeposits(); renderRequestedServices({}); referenceMatch=null; referenceGeneration++; referenceStatus("Paste an ID or a guest message containing one Reference / Referencia."); state.selectedId=""; state.tourItems=[]; fillQuoteOptions({}); state.interactions=[]; state.assignments=[]; state.bookings=[]; state.payments=[]; state.editingPaymentId=""; fields.filter(id=>!["apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","inlineSearchInput","inlineStatusFilter","sortInput","sortDirectionInput"].includes(id)).forEach(id=>{ if(els[id]) els[id].value=""; }); if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=""; els.modeInput.value="create"; els.sourceInput.value="manual_whatsapp"; updateReferenceReminder(); els.recordStatusInput.value="new"; els.quoteStatusInput.value="not_sent"; els.paymentStatusInput.value="unpaid"; els.serviceTypeInput.value="Birdwatching"; els.priorityInput.value="auto"; els.availabilityInput.value="pending"; els.groupingPreferenceInput.value="unknown"; els.groupingStatusInput.value="unmatched"; els.transportInput.value="Unknown"; els.followupInput.value=datePlusDays(3); renderTourItems(); renderPaymentLedger(); updateStatusField(); updateStatusMessageButton(); toggleReviewActions({status:"new"}); toggleInvoiceActions({status:"new",payment_status:"unpaid"}); setView("intake"); renderDuplicateNotice(); renderPayload(); setTimeout(()=>els.firstNameInput.focus(),80); window.scrollTo({top:0,behavior:"smooth"}); showToast("Ready for new guest"); }
+      function startNewRecord(){ updateDuplicateActionButtons(null); resetPrimaryMealEditor(); setCrmStatus("crmRecordSaveStatus","");resetCommunicationContext(null); state.newInquiryDraftOpen=true; resetStripeDeposits(); renderRequestedServices({}); referenceMatch=null; referenceGeneration++; referenceStatus("Paste an ID or a guest message containing one Reference / Referencia."); state.selectedId=""; state.tourItems=[]; fillQuoteOptions({}); state.interactions=[]; state.assignments=[]; state.bookings=[]; state.payments=[]; state.editingPaymentId=""; fields.filter(id=>!["apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","inlineSearchInput","inlineStatusFilter","sortInput","sortDirectionInput"].includes(id)).forEach(id=>{ if(els[id]) els[id].value=""; }); if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=""; els.modeInput.value="create"; els.sourceInput.value="manual_whatsapp"; updateReferenceReminder(); els.recordStatusInput.value="new"; els.quoteStatusInput.value="not_sent"; els.paymentStatusInput.value="unpaid"; els.serviceTypeInput.value="Birdwatching"; els.priorityInput.value="auto"; els.availabilityInput.value="pending"; els.groupingPreferenceInput.value="unknown"; els.groupingStatusInput.value="unmatched"; els.transportInput.value="Unknown"; els.followupInput.value=datePlusDays(3); renderTourItems(); renderPaymentLedger(); updateStatusField(); updateStatusMessageButton(); toggleReviewActions({status:"new"}); toggleInvoiceActions({status:"new",payment_status:"unpaid"}); setView("intake"); renderDuplicateNotice(); renderPayload(); setTimeout(()=>els.firstNameInput.focus(),80); window.scrollTo({top:0,behavior:"smooth"}); showToast("Ready for new guest"); }
       function shouldReopenLifecycle(record,nextStatus){ const previous=normalizeStatus(record&&record.status); const next=normalizeStatus(nextStatus); return ["cancelled","canceled","did_not_book"].includes(previous)&&!isClosedStatus(next); }
       function buildSavePayload(){ const mode=els.modeInput.value; const selected=getSelected(); const record=formRecord(); let action="create_guest_and_inquiry"; if(mode==="returning") action="create_returning_inquiry"; if(mode==="update") action="update_inquiry"; if(mode==="create"){ const existing=findExistingGuest(record); if(existing&&existing.guest_id){ record.guest_id=existing.guest_id; action="create_returning_inquiry"; } } if(mode==="update"&&shouldReopenLifecycle(selected,record.status)) record.lifecycle_override="Yes"; return {action,record,guest_row:buildGuestRow(record),inquiry_row:{...record}}; }
       const startNewRecordWithoutBrand=startNewRecord;
@@ -2578,7 +2581,7 @@
         const explicitProduct=pick(row,"product_selected")||clean(storedPrimary.product_selected).split(" - ")[0];
         const explicitDuration=normalizeDuration(pick(row,"duration_preference")||storedPrimary.duration);
         const explicitService=pick(row,"service_type")||deriveServiceType(storedPrimary.tour||tour);
-        return Object.assign({},row,{inquiry_id:pick(row,"inquiry_id","id","source_record_id")||("INQ-"+stamp()+"-"+lastFour(norm||phone)),guest_id:pick(row,"guest_id")||("G-"+stamp()+"-"+lastFour(norm||phone)),first_name:first,last_name:last,full_name:full||"Guest",phone_number:phone,phone_raw:phone,phone_normalized:norm,email:pick(row,"email","guest_email","Email"),email_normalized:pick(row,"email_normalized")||pick(row,"email","guest_email","Email").toLowerCase(),country:country,home_country:country,source_type:source,source_tab:pick(row,"source_tab")||source,source_page:pick(row,"source_page"),source_row:pick(row,"source_row"),assigned_to:pick(row,"assigned_to"),tour_type:tour,tour_category:tour,interest_category:pick(row,"interest_category","tour_category")||tour,guest_count:pick(row,"guest_count","guest_count_text","number_of_guests"),guest_count_text:pick(row,"guest_count_text","guest_count","number_of_guests"),requested_date:requested,requested_date_start:requested,requested_date_end:requestedEnd,requested_date_text:requestedText||requested,duration_preference:explicitDuration,transportation_needed:normalizeTransportation(pick(row,"transportation_needed")),accommodation_needed:pick(row,"accommodation_needed","accommodation_needs"),pickup_location:pick(row,"pickup_location"),priority:priority,status:status,_source_status:normalizeStatus(pick(row,"status")||"new"),quote_status:pick(row,"quote_status")||"not_sent",payment_status:normalizePayment(pick(row,"payment_status")||"unpaid"),invoice_no:pick(row,"invoice_no","invoice_number"),date_paid:toDateValue(pick(row,"date_paid","payment_received_at")),payment_method:pick(row,"payment_method"),service_type:explicitService,product_selected:explicitProduct||deriveProductCode(storedPrimary.tour),tour_completed:existingCompleted||(status==="completed"?"Yes":"No"),availability_status:pick(row,"availability_status")||"pending",grouping_preference:pick(row,"grouping_preference")||"unknown",grouping_status:pick(row,"grouping_status")||"unmatched",quoted_amount:pick(row,"quoted_amount"),quoted_currency:pick(row,"quoted_currency"),followup_date:toDateValue(pick(row,"followup_date")),notes:notes,internal_notes:internalNotes,tour_items:serializedTourItems,tour_items_json:serializedTourItems,tour_count:tourItems.length?String(tourItems.length):pick(row,"tour_count","tour_content"),tour_content:tourItems.length?String(tourItems.length):pick(row,"tour_content","tour_count"),stage_changed_at:pick(row,"stage_changed_at"),last_contacted_at:pick(row,"last_contacted_at"),next_action:pick(row,"next_action"),created_at:pick(row,"created_at"),updated_at:pick(row,"updated_at")});
+        return Object.assign({},row,{inquiry_id:pick(row,"inquiry_id","id","source_record_id")||("INQ-"+stamp()+"-"+lastFour(norm||phone)),guest_id:pick(row,"guest_id")||("G-"+stamp()+"-"+lastFour(norm||phone)),first_name:first,last_name:last,full_name:full||"Guest",phone_number:phone,phone_raw:phone,phone_normalized:norm,email:pick(row,"email","guest_email","Email"),email_normalized:pick(row,"email_normalized")||pick(row,"email","guest_email","Email").toLowerCase(),country:country,home_country:country,source_type:source,source_tab:pick(row,"source_tab")||source,source_page:pick(row,"source_page"),source_row:pick(row,"source_row"),assigned_to:pick(row,"assigned_to"),tour_type:tour,tour_category:tour,interest_category:pick(row,"interest_category","tour_category")||tour,guest_count:pick(row,"guest_count","guest_count_text","number_of_guests"),guest_count_text:pick(row,"guest_count_text","guest_count","number_of_guests"),requested_date:requested,requested_date_start:requested,requested_date_end:requestedEnd,requested_date_text:requestedText||requested,duration_preference:explicitDuration,transportation_needed:normalizeTransportation(pick(row,"transportation_needed")),accommodation_needed:pick(row,"accommodation_needed","accommodation_needs"),pickup_location:pick(row,"pickup_location"),priority:priority,status:status,_source_status:status==="duplicate"&&row.archive_reason==="manual"?normalizeStatus(row._source_status||status):status,quote_status:pick(row,"quote_status")||"not_sent",payment_status:normalizePayment(pick(row,"payment_status")||"unpaid"),invoice_no:pick(row,"invoice_no","invoice_number"),date_paid:toDateValue(pick(row,"date_paid","payment_received_at")),payment_method:pick(row,"payment_method"),service_type:explicitService,product_selected:explicitProduct||deriveProductCode(storedPrimary.tour),tour_completed:existingCompleted||(status==="completed"?"Yes":"No"),availability_status:pick(row,"availability_status")||"pending",grouping_preference:pick(row,"grouping_preference")||"unknown",grouping_status:pick(row,"grouping_status")||"unmatched",quoted_amount:pick(row,"quoted_amount"),quoted_currency:pick(row,"quoted_currency"),followup_date:toDateValue(pick(row,"followup_date")),notes:notes,internal_notes:internalNotes,tour_items:serializedTourItems,tour_items_json:serializedTourItems,tour_count:tourItems.length?String(tourItems.length):pick(row,"tour_count","tour_content"),tour_content:tourItems.length?String(tourItems.length):pick(row,"tour_content","tour_count"),stage_changed_at:pick(row,"stage_changed_at"),last_contacted_at:pick(row,"last_contacted_at"),next_action:pick(row,"next_action"),created_at:pick(row,"created_at"),updated_at:pick(row,"updated_at")});
       }
       function dedupeRecords(records){ const seen=new Set(); return records.filter(record=>{ const key=record.inquiry_id; if(!key||seen.has(key)) return false; seen.add(key); return true; }); }
       function pick(row,...keys){ for(const key of keys){ const value=row[key]; if(value!==undefined&&value!==null&&String(value).trim()!=="") return String(value).trim(); } return ""; }
@@ -3178,7 +3181,7 @@
       function updateQueueCursor(){ const records=getFiltered(); const idx=records.findIndex(r=>r.inquiry_id===state.selectedId); if(idx>=0) state.queueCursorIndex=idx; }
       function queueLabel(value){const labels={all:"Guest Leads",tradePartners:"Trade Partners",collaborations:"Collaborations",allContacts:"All Contacts",upcoming7:"Upcoming 7",followups:"Follow-ups",urgent:"Urgent",new:"New",contacted:"Contacted",planning:"Planning",qualified:"Qualified",followUp:"Follow Up",activePipeline:"Active Pipeline",quoted:"Quoted",depositPending:"Deposit Pending",depositPaid:"Deposit Paid",paymentPending:"Payment Pending",booked:"Booked",completed:"Completed",cancelled:"Cancelled",didNotBook:"Did Not Book",duplicate:"Archived"};return labels[value]||"Current";}
       function getSelected(){ return state.records.find(r=>r.inquiry_id===state.selectedId)||null; }
-      function fillForm(r){ resetCommunicationContext(r); els.whatsappFollowupReference.value=""; els.whatsappFollowupPage.value=""; if(!r)return; const evidence=window.MBWInquiryEvidence.reported(r); els.guestReportedSourceInput.value=evidence.source||""; els.inquiryPageInput.value=evidence.page||""; state.newInquiryDraftOpen=false; referenceMatch=null; referenceGeneration++; if(els.referenceIdInput)els.referenceIdInput.value=r.contact_intent_id||""; referenceStatus(r.contact_intent_id?"Saved reference; checked again on save.":"Paste an ID or a guest message containing one Reference / Referencia."); if(!r) return; const status=normalizeStatus(r.status||"new"); const primary=primaryTourItemFromRecord(r); els.modeInput.value="update"; if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=r.inquiry_id||""; els.guestIdInput.value=r.guest_id||""; setSelectValue(els.sourceInput,r.source_type||r.source_tab||"manual_whatsapp"); els.firstNameInput.value=capitalizeInitial(r.first_name||""); els.lastNameInput.value=capitalizeInitial(r.last_name||""); els.fullNameInput.value=[els.firstNameInput.value,els.lastNameInput.value].filter(Boolean).join(" ")||r.full_name||""; els.phoneInput.value=r.phone_number||""; els.emailInput.value=r.email||""; els.countryInput.value=r.country||r.home_country||""; setSelectValue(els.tourInput,normalizeTourCategory(r.tour_type||r.tour_category)); els.guestCountInput.value=r.guest_count||""; els.dateInput.value=toDateValue(r.requested_date||r.requested_date_start); els.recordStatusInput.value=status; updateStatusField(); updateStatusMessageButton(); els.quoteStatusInput.value=r.quote_status||"not_sent"; els.paymentStatusInput.value=normalizePayment(r.payment_status||"unpaid"); els.invoiceNoInput.value=r.invoice_no||""; els.datePaidInput.value=toDateValue(r.date_paid)||""; els.paymentMethodInput.value=r.payment_method||""; setSelectValue(els.serviceTypeInput,r.service_type||deriveServiceType(primary.tour||r.tour_type)); setSelectValue(els.productSelectedInput,productLabelFromCode(r.product_selected||primary.product_selected)); setSelectValue(els.durationInput,normalizeDuration(r.duration_preference||primary.duration)); els.transportInput.value=normalizeTransportation(r.transportation_needed); els.followupInput.value=toDateValue(r.followup_date)||""; els.priorityInput.value=isClosedStatus(status)?"":normalizePriority(r.priority||autoPriority(r.requested_date)); els.availabilityInput.value=r.availability_status||"pending"; els.groupingPreferenceInput.value=r.grouping_preference||"unknown"; els.groupingStatusInput.value=r.grouping_status||"unmatched"; els.pickupLocationInput.value=r.pickup_location||""; els.quotedAmountInput.value=r.quoted_amount||""; els.notesInput.value=r.notes||""; els.internalInput.value=r.internal_notes||""; state.tourItems=additionalTourItemsForForm(r); renderTourItems(); if(els.assignmentTourItem)renderAssignmentTourItems(els.assignmentTourItem.value); renderDuplicateNotice(); updateDuplicateActionButtons(r); toggleReviewActions(r); toggleInvoiceActions(r); }
+      function fillForm(r){ resetCommunicationContext(r); els.whatsappFollowupReference.value=""; els.whatsappFollowupPage.value=""; if(!r)return; const evidence=window.MBWInquiryEvidence.reported(r); els.guestReportedSourceInput.value=evidence.source||""; els.inquiryPageInput.value=evidence.page||""; state.newInquiryDraftOpen=false; referenceMatch=null; referenceGeneration++; if(els.referenceIdInput)els.referenceIdInput.value=r.contact_intent_id||""; referenceStatus(r.contact_intent_id?"Saved reference; checked again on save.":"Paste an ID or a guest message containing one Reference / Referencia."); if(!r) return; const status=normalizeStatus(r.status||"new"); const primary=primaryTourItemFromRecord(r); els.modeInput.value="update"; if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=r.inquiry_id||""; els.guestIdInput.value=r.guest_id||""; setSelectValue(els.sourceInput,r.source_type||r.source_tab||"manual_whatsapp"); els.firstNameInput.value=capitalizeInitial(r.first_name||""); els.lastNameInput.value=capitalizeInitial(r.last_name||""); els.fullNameInput.value=[els.firstNameInput.value,els.lastNameInput.value].filter(Boolean).join(" ")||r.full_name||""; els.phoneInput.value=r.phone_number||""; els.emailInput.value=r.email||""; els.countryInput.value=r.country||r.home_country||""; setSelectValue(els.tourInput,normalizeTourCategory(r.tour_type||r.tour_category)); els.guestCountInput.value=r.guest_count||""; els.dateInput.value=toDateValue(r.requested_date||r.requested_date_start); els.recordStatusInput.value=isArchivedStatus(r)?"duplicate":status; updateStatusField(); updateStatusMessageButton(); els.quoteStatusInput.value=r.quote_status||"not_sent"; els.paymentStatusInput.value=normalizePayment(r.payment_status||"unpaid"); els.invoiceNoInput.value=r.invoice_no||""; els.datePaidInput.value=toDateValue(r.date_paid)||""; els.paymentMethodInput.value=r.payment_method||""; setSelectValue(els.serviceTypeInput,r.service_type||deriveServiceType(primary.tour||r.tour_type)); setSelectValue(els.productSelectedInput,productLabelFromCode(r.product_selected||primary.product_selected)); setSelectValue(els.durationInput,normalizeDuration(r.duration_preference||primary.duration)); els.transportInput.value=normalizeTransportation(r.transportation_needed); els.followupInput.value=toDateValue(r.followup_date)||""; els.priorityInput.value=isClosedStatus(status)?"":normalizePriority(r.priority||autoPriority(r.requested_date)); els.availabilityInput.value=r.availability_status||"pending"; els.groupingPreferenceInput.value=r.grouping_preference||"unknown"; els.groupingStatusInput.value=r.grouping_status||"unmatched"; els.pickupLocationInput.value=r.pickup_location||""; els.quotedAmountInput.value=r.quoted_amount||""; els.notesInput.value=r.notes||""; els.internalInput.value=r.internal_notes||""; state.tourItems=additionalTourItemsForForm(r); renderTourItems(); if(els.assignmentTourItem)renderAssignmentTourItems(els.assignmentTourItem.value); renderDuplicateNotice(); updateDuplicateActionButtons(r); toggleReviewActions(r); toggleInvoiceActions(r); }
       const fillFormWithoutQuoteOptions=fillForm; fillForm=function(record){fillFormWithoutQuoteOptions(record);if(record&&els.referenceIdInput){const primary=primaryReferenceId(record.contact_intent_id);const count=recordReferenceIds(record).length;els.referenceIdInput.value=primary;referenceStatus(primary?("Saved primary reference; "+count+" linked reference"+(count===1?"":"s")+" preserved in the audit trail."):"Paste an ID or a guest message containing one Reference / Referencia.");}els.marketingBrandInput.value=sellingBrandForRecord(record); const amazonReferralLink=document.getElementById("amazonReferralLink"); amazonReferralLink.hidden=els.marketingBrandInput.value!=="experience-the-amazon"||!record?.inquiry_id; if(!amazonReferralLink.hidden)amazonReferralLink.href="/experience-ecuador/referrals/?crm_inquiry_id="+encodeURIComponent(record.inquiry_id);els.billingBrandDisplay.value="Mindo Bird Watching";fillQuoteOptions(record);updateItineraryActions(record);sightingsPanel?.refresh();state.toolHandoffSnapshot=toolHandoffSnapshot()};
       const fillFormWithoutPromotion=fillForm;
       fillForm=function(record){
@@ -3583,7 +3586,71 @@
       function applyQueue(queue){ state.activeQueue=queue||"all"; els.viewFilter.value=queue==="all"?"all":queue; setView("records"); window.scrollTo({top:0,behavior:"smooth"}); showToast(queue==="all"?"Showing all records":"Filtered queue: "+queue); }
       function shouldAutoContact(selected,status){const oldStatus=normalizeStatus(selected.status||""),contactStatuses=["contacted","quoted","follow_up","deposit_pending","deposit_paid","payment_pending","booked"];if(!contactStatuses.includes(status))return false;if(els.modeInput.value==="create")return true;return oldStatus&&oldStatus!==status;}
       function markContactedNow(){ if(!state.selectedId&&els.modeInput.value==="update"){ showToast("Select a record first"); return; } state.forceContactedAt=true; saveRecord(); }
-      function handleDuplicateAction(){ const current=getSelected()||formRecord(); return isArchivedStatus(current)?restoreDuplicateRecord():markDuplicateRecord(); }
+      function handleDuplicateAction(){
+        const current=getSelected();
+        if(current&&!isArchivedStatus(current)&&!recordSaveInFlight) return markDuplicateRecord();
+      }
+      function savedArchiveFromResponse(response,requested){
+        const rows=extractRecords(response).filter(row=>clean(row.inquiry_id)===requested.inquiry_id);
+        const saved=rows[0];
+        if(rows.length!==1||yesValue(saved.is_archived)!==yesValue(requested.is_archived)
+          ||clean(saved.archive_reason)!==requested.archive_reason
+          ||clean(saved.archived_at)!==requested.archived_at
+          ||normalizeStatus(saved.status)!==normalizeStatus(requested.status)){
+          throw new Error("The CRM did not confirm the archive status. Refresh the record before retrying.");
+        }
+        return saved;
+      }
+      async function handleArchiveAction(){
+        const current=getSelected();
+        if(recordSaveInFlight||!current?.inquiry_id||current._crmSummary||current._missingPersistedInquiryId
+          ||els.modeInput.value!=="update") return;
+        if(hasUnsavedTourChanges()){
+          showToast("Save or discard your edits before changing the archive status.");
+          return;
+        }
+        const restoring=isArchivedStatus(current);
+        if(!restoring&&!window.confirm("Archive the record for "+(current.full_name||"this guest")+"? You can restore it from the Archived view."))return;
+        recordSaveInFlight=true;
+        recordSaveGeneration++;
+        const buttons=[els.archiveRecordBtn,els.detailArchiveRecordBtn];
+        buttons.forEach(button=>{button.disabled=true;button.textContent=restoring?"Restoring…":"Archiving…";});
+        try{
+          if(restoring&&current.archive_reason!=="manual"){
+            await restoreDuplicateRecord();
+            return;
+          }
+          const status=current._source_status||current.status;
+          if(restoring&&normalizeStatus(status)==="duplicate"){
+            showToast("Refresh CRM to load the saved status before restoring this record.");
+            return;
+          }
+          const patch={
+            inquiry_id:current.inquiry_id,
+            status,
+            is_archived:restoring?"No":"Yes",
+            archived_at:restoring?"":new Date().toISOString(),
+            archive_reason:restoring?"":"manual"
+          };
+          if(restoring)patch.lifecycle_override="Yes";
+          const saved=await saveInquiryWithReadback("update_inquiry",{
+            record:patch,inquiry_row:patch,expected_updated_at:current.updated_at||"",expected_archived:restoring
+          },undefined,savedArchiveFromResponse);
+          const display=applyDuplicateFamilyArchives([normalizeCrmRecord(saved)])[0];
+          state.records=state.records.map(record=>record.inquiry_id===current.inquiry_id?display:record);
+          fillForm(display);
+          saveLocalRecords();
+          render();
+          showToast(restoring?"Record restored to active queues.":"Record archived.");
+        }catch(error){
+          showToast(error.message==="inquiry_revision_conflict"
+            ?"This record changed. Refresh CRM before trying again."
+            :(restoring?"Restore not verified: ":"Archive not verified: ")+error.message);
+        }finally{
+          recordSaveInFlight=false;
+          updateDuplicateActionButtons(getSelected());
+        }
+      }
       async function markSpamRecord(){
         const current=getSelected()||formRecord();
         if(!current||!clean(current.inquiry_id)){showToast("Select a saved record first");return;}
@@ -3597,7 +3664,14 @@
         const saved=await saveRecord();
         if(!saved){els.recordStatusInput.value=previous;updateStatusField();}
       }
-      function updateDuplicateActionButtons(record){ const restore=isArchivedStatus(record); [els.markDuplicateBtn,els.detailMarkDuplicateBtn].filter(Boolean).forEach(button=>{ button.textContent=restore?"Restore Record":"Mark Duplicate"; button.classList.toggle("dangerBtn",!restore); }); }
+      function updateDuplicateActionButtons(record){
+        const archived=isArchivedStatus(record);
+        [els.archiveRecordBtn,els.detailArchiveRecordBtn].forEach(button=>{
+          button.textContent=archived?"Restore Record":"Archive Record";
+          button.disabled=recordSaveInFlight||!record?.inquiry_id||Boolean(record._crmSummary||record._missingPersistedInquiryId);
+        });
+        [els.markDuplicateBtn,els.detailMarkDuplicateBtn].forEach(button=>{button.hidden=archived;});
+      }
       function canonicalRecordScore(record){ let score=0; if(toDateValue(record.requested_date||record.requested_date_start)) score+=40; if(!["","new","duplicate"].includes(normalizeStatus(record._source_status||record.status))) score+=30; if(clean(record.last_contacted_at)) score+=20; if(clean(record.next_action)) score+=10; if(!["","unknown"].includes(clean(record.grouping_preference).toLowerCase())) score+=10; return score; }
       function mergeReferenceValues(records){
         const ordered=records.slice().sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
@@ -3695,17 +3769,16 @@
           showToast((saved?saved+" records archived; ":"")+"duplicate consolidation failed: "+error.message);
         }finally{
           buttons.forEach(button=>{button.disabled=false;button.textContent=button.dataset.originalText||"Mark Duplicate";});
+          updateDuplicateActionButtons(getSelected());
         }
       }
       async function restoreDuplicateRecord(){
         const current=getSelected();
-        if(!current||!current.inquiry_id||!isArchivedStatus(current)){ showToast("Select an archived duplicate first"); return; }
+        if(!current||!current.inquiry_id||!isArchivedStatus(current)){ showToast("Select an archived record first"); return; }
         const itemStatus=inferRestoredStatus(current);
         const primary=primaryTourItemFromRecord(current);
         const items=normalizeTourItems(current).map(item=>clean(item.id)===clean(primary.id)&&normalizeStatus(item.status)==="duplicate"?Object.assign({},item,{status:itemStatus}):item);
         const restored=Object.assign({},current,{tour_items:serializeTourItems(items),tour_items_json:serializeTourItems(items),status:itemStatus,is_archived:"No",archived_at:"",archive_reason:"",superseded_by_inquiry_id:"",availability_status:"pending",priority:isClosedStatus(itemStatus)?"":normalizePriority(current.priority||autoPriority(current.requested_date)),updated_at:new Date().toISOString(),internal_notes:(clean(current.internal_notes)+"\nRestored from duplicate archive on "+datePlusDays(0)+".").trim()});
-        const buttons=[els.markDuplicateBtn,els.detailMarkDuplicateBtn].filter(Boolean);
-        buttons.forEach(button=>{button.disabled=true;button.textContent="Restoring…";});
         try{
           const payload=Object.assign({},restored,{lifecycle_override:"Yes"});
           const response=await api("update_inquiry",{record:payload,inquiry_row:payload});
@@ -3715,7 +3788,6 @@
           if(index>=0) state.records[index]=normalizeCrmRecord(saved);
           saveLocalRecords(); fillForm(saved); render(); showToast("Record restored to active queues");
         }catch(error){ showToast("Restore failed: "+error.message); }
-        finally{ buttons.forEach(button=>button.disabled=false); updateDuplicateActionButtons(getSelected()); }
       }
       function toolHandoffSnapshot(){return JSON.stringify(["firstNameInput","lastNameInput","fullNameInput","emailInput","phoneInput","countryInput","marketingBrandInput","quotedAmountInput","promoCodeInput","paymentStatusInput","quoteStatusInput","pickupLocationInput","notesInput","internalInput"].map(id=>els[id]?.value||""));}
       function openTool(url){
