@@ -27,6 +27,8 @@ on:
       - 'admin/assets/js/media-weekly-plan.js'
       - 'n8n/social-performance-patches.json'
       - 'n8n/apply_social_performance_update.mjs'
+      - 'n8n/january-instagram-reach.mjs'
+      - 'tests/january-instagram-reach.test.mjs'
       - 'n8n/sheets-read-backoff.mjs'
       - 'tests/sheets-read-backoff.test.mjs'
       - 'admin/assets/js/reels-studio.js'
@@ -61,6 +63,8 @@ on:
       - 'admin/assets/js/media-weekly-plan.js'
       - 'n8n/social-performance-patches.json'
       - 'n8n/apply_social_performance_update.mjs'
+      - 'n8n/january-instagram-reach.mjs'
+      - 'tests/january-instagram-reach.test.mjs'
       - 'n8n/sheets-read-backoff.mjs'
       - 'tests/sheets-read-backoff.test.mjs'
       - 'admin/assets/js/reels-studio.js'
@@ -92,6 +96,8 @@ jobs:
         run: node --test tests/media-timing-experiments.test.cjs tests/media-analytics.test.mjs tests/media-insights-api.test.mjs tests/media-monthly-coverage.test.cjs tests/media-weekly-plan.test.cjs tests/sheets-read-backoff.test.mjs tests/media-assurance.test.cjs tests/publishing-cadence.test.mjs tests/carousel-publish-guard.test.mjs tests/reels-gateway-approval.test.mjs tests/facebook-timing.test.cjs tests/social-measurement.test.cjs tests/social-timing-publisher.test.cjs tests/social-defaults.test.cjs tests/facebook-identity.test.cjs tests/calendar-freshness.test.cjs tests/reel-platform-defaults.test.mjs tests/reels-review-recovery.test.cjs
       - name: Run Media Studio regression checks
         run: node qa-media-studio.cjs
+      - name: Verify January Instagram reach capture
+        run: node --test tests/january-instagram-reach.test.mjs tests/media-year-over-year.test.mjs
       - name: Validate generated workflow cadence
         run: |
           node n8n/build_carousel_publish_guard.mjs
