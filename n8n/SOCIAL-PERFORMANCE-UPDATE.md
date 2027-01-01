@@ -14,6 +14,8 @@ The 17:00 arm keeps Facebook in TIMING_TEST_PENDING_17 while the other destinati
 
 Known residual Facebook gaps: after live pagination repair, 101/112 records matched and 100 had view data. Eleven unresolved identities and one visibility gap remain explicit in data_health. Instagram 109/112, YouTube 78/78. Historical absent observations cannot be recreated honestly.
 
+For January 2027 Instagram reels, the hourly analytics collector records the first available Meta reach observation at each existing post-age window. It uses the actual Instagram publication time and Eastern calendar date. Each saved observation carries the canonical Instagram media ID and capture time. Zero reach is valid when explicitly reported. Missing reach stays blank, and an older unlabeled or differently matched observation cannot fill either window.
+
 ### Initial queue read quota recovery — December 15, 2026
 
 Executions 557666 and 558191 failed on the initial AI Reels read with Google Sheets HTTP 429, before any publishing claims or social calls. They require no reposting. The normal next scheduler pass reads the current queue rather than replaying those executions.
