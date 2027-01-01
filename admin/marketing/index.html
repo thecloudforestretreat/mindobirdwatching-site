@@ -273,6 +273,25 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
         <details><summary>Reconcile marketing feed and CRM</summary><div id="gAudit"></div></details>
       </details>
 
+      <details class="panel reportDisclosure" id="growthArchive">
+        <summary><span>Snapshot history</span><small>Compare saved month-end results and revisions</small></summary>
+        <p class="reportNote">All markets · Ecuador time. Initial capture on the 1st and revised capture on the 4th at 7:15 AM. Later CRM changes appear in Business growth above.</p>
+        <button type="button" id="archiveRefresh">Refresh history</button>
+        <p role="status" id="archiveStatus"></p>
+        <div id="archiveChoices" hidden>
+          <div class="scorecardControls">
+            <label>Snapshot <select id="archiveSelected"></select></label>
+            <label>Compare with <select id="archiveCompare"></select></label>
+            <label>View <select id="archiveView">
+              <option value="results">Business results</option>
+              <option value="first_touch_source">First source</option>
+              <option value="last_touch_source">Last source</option>
+              <option value="source_type">Inquiry method</option>
+            </select></label>
+          </div>
+          <div id="archiveOutput"></div>
+        </div>
+      </details>
       <details class="panel reportDisclosure" id="pageConversions">
         <summary><span>Page conversions</span><small>CRM inquiries, quotes, and bookings by page</small></summary>
         <p class="lead">Uses the same inquiry creation dates and market as the overview. Quotes and bookings include outcomes recorded after the selected period.</p>
@@ -387,6 +406,7 @@ body .shell .gaReportGrid td:not(:first-child){white-space:nowrap}
       </details>
     </div>
   </main>
+  <script defer src="/marketing/history.js?v=1"></script>
   <script src="/marketing/growth.js?v=1"></script>
   <script src="/assets/js/inquiry-attribution.js?v=20261223-link-whatsapp"></script>
   <script>
