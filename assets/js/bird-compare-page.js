@@ -94,7 +94,8 @@
   });
 
   function initPage() {
-    initIncludes();
+    // Use the shared, localized navigation when present. Avoid simultaneous header requests.
+    if (!document.querySelector('script[src^="/assets/js/includes.js"]')) initIncludes();
     var cards = document.querySelectorAll("[data-bird-card]");
     var count = document.getElementById("birdResultCount");
     if (count) count.textContent = String(cards.length);

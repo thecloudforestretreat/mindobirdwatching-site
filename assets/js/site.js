@@ -556,6 +556,13 @@
         /^(?:date_planning|quick_answer|media_opportunity_card|duration_options|related_content|closing|bear_format_comparison)$/.test(data.cta_location || "")) {
       safe.cta_location = data.cta_location;
     }
+    if (name === "internal_link_click") {
+      var destination = birdDestination(sourcePath || context.page_path, data.cta_location);
+      if (destination) {
+        safe.cta_location = data.cta_location;
+        safe.link_url = window.location.origin + destination;
+      }
+    }
     if (sourcePath && planningDestination(sourcePath, data.cta_location)) safe.page_location = window.location.origin + sourcePath;
     if (/^(?:whatsapp|email|phone|internal|outbound|anchor)$/.test(data.link_type || "")) safe.link_type = data.link_type;
     gaCommand("event", name, safe);
@@ -736,7 +743,35 @@
     "/es/actividades/caminata-nocturna/": "/es/itinerarios-avistamiento-aves-mindo/#day-2"
   };
 
+  // The same tour comparison page has distinct guide links. Only known routes can claim a click.
+  var birdGuideRoutes = {
+    "toucan_guide": {
+      "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/": "/plate-billed-mountain-toucan/",
+      "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/": "/es/tucan-andino-pico-laminado/"
+    },
+    "tanager_guide": {
+      "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/": "/golden-naped-tanager/",
+      "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/": "/es/tangara-nuquidorada/"
+    },
+    "toucan_route": {
+      "/plate-billed-mountain-toucan/": "/tours/quest-five-toucans-guide/",
+      "/es/tucan-andino-pico-laminado/": "/es/tours/busqueda-cinco-tucanes-y-gallo-de-la-pena/"
+    },
+    "tanager_duration": {
+      "/golden-naped-tanager/": "/tours/birds-you-can-see-in-mindo-half-day-vs-full-day/",
+      "/es/tangara-nuquidorada/": "/es/tours/aves-que-puedes-ver-en-mindo-tour-medio-dia-vs-dia-completo/"
+    }
+  };
+
+  function birdDestination(source, placement) {
+    if (!Object.prototype.hasOwnProperty.call(birdGuideRoutes, placement)) return null;
+    var links = birdGuideRoutes[placement];
+    return Object.prototype.hasOwnProperty.call(links, source) ? links[source] : null;
+  }
+
   function planningDestination(source, placement) {
+    var birdTarget = birdDestination(source, placement);
+    if (birdTarget) return birdTarget;
     if (placement === "activity_itinerary" && Object.prototype.hasOwnProperty.call(activityItineraries, source)) {
       return activityItineraries[source];
     }
@@ -752,6 +787,7 @@
   }
 
   function planningEvent(placement, source) {
+    if (birdDestination(source, placement)) return "internal_link_click";
     if (placement === "activity_itinerary") return "internal_link_click";
     if (placement === "itinerary_builder") return "itinerary_continue";
     return placement === "date_planning" ? bearClickName(source) : "cta_click";
@@ -785,7 +821,8 @@
   function consumeBearHandoff() {
     if (!Object.prototype.hasOwnProperty.call(bearDestinations, window.location.pathname) &&
         !isPlanningTarget(quitoDestinations) && !isPlanningTarget(itineraryDestinations) &&
-        !isPlanningTarget(activityItineraries)) return;
+        !isPlanningTarget(activityItineraries) &&
+        !Object.keys(birdGuideRoutes).some(function (key) { return isPlanningTarget(birdGuideRoutes[key]); })) return;
     var pending;
     try {
       var raw = window.sessionStorage.getItem(bearHandoffKey);
@@ -825,6 +862,9 @@
     payload.event_label = cleanText(a.textContent) || a.getAttribute("aria-label") || a.getAttribute("title") || payload.link_url;
     payload.label = payload.event_label;
     payload.link_text = payload.event_label;
+    // The comparison module owns data-analytics-event. Keep plain field links on the global listener only.
+    if (birdDestination(window.location.pathname, payload.cta_location) &&
+        queueBearHandoff(e, a, eventName, payload)) return;
     sendEvent(eventName, payload);
   }
 
