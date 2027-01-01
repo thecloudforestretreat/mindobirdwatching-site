@@ -12,7 +12,7 @@ export async function onRequestGet({request,env}) {
     const response = await fetch('https://n8n.mindobirdwatching.com/webhook/mbw-growth-history-v1',{
       method:'POST',body:'{}',
       headers:{'Content-Type':'application/json','X-CRM-Summary-Key':env.CRM_SUMMARY_TOKEN.trim(),'User-Agent':'Mozilla/5.0 CRM Summary'},
-      redirect:'error',signal:AbortSignal.timeout(15000)
+      redirect:'manual',signal:AbortSignal.timeout(15000)
     });
     if (!response.ok) return reply(424,{ok:false,error:'upstream_'+response.status});
     const result = await response.json().catch(()=>null);
