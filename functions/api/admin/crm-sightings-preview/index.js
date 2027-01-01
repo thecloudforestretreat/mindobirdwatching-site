@@ -22,6 +22,10 @@ export function isSightingsRequest(value) {
     (value.includeInvitation || value.expectedDate === value.tourDate);
 }
 
+export function onRequestGet() {
+  return json({ok:false,error:"Use the preview buttons in the Guest CRM."},405);
+}
+
 export async function onRequestPost({request,env}) {
   if (new URL(request.url).origin !== ADMIN_ORIGIN || request.headers.get("origin") !== ADMIN_ORIGIN)
     return json({ok:false,error:"Open the sightings preview through MBW Admin."},403);
