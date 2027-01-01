@@ -1,4 +1,4 @@
-const REPORT_API = "/api/admin/crm-sightings-preview/";
+const REPORT_API = "/api/admin/crm-sightings-preview";
 
 export function completedBirdingDates(items) {
   const dates = items.filter(item => {
@@ -33,9 +33,12 @@ export function mountSightingsReport({getSelected, tourItems}) {
   const updateSaveButton = () => { saveButton.disabled = !!active || !date.value || draftDate === savedDate; };
   const requestReport = async (body, signal) => {
     const response = await fetch(REPORT_API,{
-      method:"POST", headers:{"content-type":"application/json"},
-      body:JSON.stringify(body), signal, cache:"no-store",
+      method:"POST", headers:{"content-type":"application/json","accept":"application/json"},
+      body:JSON.stringify(body), signal, cache:"no-store", credentials:"same-origin", redirect:"manual",
     });
+    if (response.type === "opaqueredirect" || !response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("The sightings service returned an unexpected response"+(response.status ? " ("+response.status+")." : ". Sign in to MBW Admin and retry."));
+    }
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || "The sightings service is temporarily unavailable.");
     return result;
