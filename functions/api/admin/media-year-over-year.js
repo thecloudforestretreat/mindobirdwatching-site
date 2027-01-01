@@ -3,6 +3,7 @@ import { mediaYearDatabase, readJanuaryArchive } from "../../_shared/media-year-
 
 const ADMIN = "https://admin.mindobirdwatching.com";
 const BASELINE_MONTH = "2026-01";
+const BASELINE_KEY = `year-over-year:baseline:${BASELINE_MONTH}`;
 const MAX_RECORDS = 1200;
 const SOURCES = {
   facebook: { id: /^\d{12,30}$/, source: "Facebook Business Suite" },
@@ -14,10 +15,14 @@ function reply(body, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-function setup(db) {
-  return db.prepare(`CREATE TABLE IF NOT EXISTS media_year_baselines (
-    month TEXT PRIMARY KEY, payload TEXT NOT NULL, imported_at TEXT NOT NULL
-  )`).run();
+async function loadCurrentPosts(env) {
+  const db = mediaYearDatabase(env);
+  if (!db) return [];
+  try { return await readJanuaryArchive(db); }
+  catch (error) {
+    console.error("January metrics archive unavailable", { message: error?.message });
+    return [];
+  }
 }
 
 export function validateBaseline(input) {
@@ -48,14 +53,15 @@ export function validateBaseline(input) {
 
 export async function onRequestGet({ request, env }) {
   if (new URL(request.url).origin !== ADMIN) return reply({ ok: false }, 404);
-  const db = mediaYearDatabase(env);
-  if (!db) return reply({ ok: false, message: "The historical metrics store is unavailable." }, 503);
-  await setup(db);
-  const [row, currentPosts] = await Promise.all([
-    db.prepare("SELECT payload, imported_at FROM media_year_baselines WHERE month = ?").bind(BASELINE_MONTH).first(),
-    readJanuaryArchive(db)
-  ]);
-  return reply({ ok: true, posts: row ? JSON.parse(row.payload) : [], current_posts: currentPosts, imported_at: row?.imported_at || null });
+  const store = env.MBW_MEDIA_STUDIO_STORE;
+  if (!store) return reply({ ok: false, message: "The historical metrics store is unavailable." }, 503);
+  try {
+    const [baseline, currentPosts] = await Promise.all([store.get(BASELINE_KEY, "json"), loadCurrentPosts(env)]);
+    return reply({ ok: true, posts: baseline?.posts || [], current_posts: currentPosts, imported_at: baseline?.imported_at || null });
+  } catch (error) {
+    console.error("January baseline unavailable", { message: error?.message });
+    return reply({ ok: false, message: "The January baseline could not be loaded." }, 503);
+  }
 }
 
 export async function onRequestPut({ request, env }) {
@@ -65,8 +71,8 @@ export async function onRequestPut({ request, env }) {
   catch { return reply({ ok: false, message: "Sign in to MBW Admin to import the baseline." }, 401); }
   if (configuredRole(env, email) !== "owner") return reply({ ok: false, message: "The MBW owner can import the baseline." }, 403);
 
-  const db = mediaYearDatabase(env);
-  if (!db) return reply({ ok: false, message: "The historical metrics store is unavailable." }, 503);
+  const store = env.MBW_MEDIA_STUDIO_STORE;
+  if (!store) return reply({ ok: false, message: "The historical metrics store is unavailable." }, 503);
   const raw = await request.text();
   if (raw.length > 280000) return reply({ ok: false, message: "The January baseline file is too large." }, 413);
   let input;
@@ -75,10 +81,11 @@ export async function onRequestPut({ request, env }) {
   const posts = validateBaseline(input);
   if (!posts) return reply({ ok: false, message: "The January baseline contains invalid or duplicate measurements." }, 400);
 
-  await setup(db);
-  const importedAt = new Date().toISOString();
-  await db.prepare(`INSERT INTO media_year_baselines(month, payload, imported_at) VALUES (?, ?, ?)
-    ON CONFLICT(month) DO UPDATE SET payload = excluded.payload, imported_at = excluded.imported_at`)
-    .bind(BASELINE_MONTH, JSON.stringify(posts), importedAt).run();
-  return reply({ ok: true, posts, imported_at: importedAt });
+  const baseline = { posts, imported_at: new Date().toISOString() };
+  try { await store.put(BASELINE_KEY, JSON.stringify(baseline)); }
+  catch (error) {
+    console.error("January baseline import failed", { message: error?.message });
+    return reply({ ok: false, message: "The January baseline could not be saved." }, 503);
+  }
+  return reply({ ok: true, ...baseline });
 }
