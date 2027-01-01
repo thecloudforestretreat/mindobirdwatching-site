@@ -19,3 +19,84 @@ test('previous inquiry stage takes precedence over an unconfirmed add-on',()=>{c
 test('an unconfirmed server restore is never displayed as successful',async()=>{const h=harness(row(),{rejectRestore:true});await h.c.restoreDuplicateRecord();assert.equal(h.local.status,'duplicate');assert.ok(h.buttons.every(b=>b.disabled===false))});
 
 test('blank previous status does not become New before payment evidence is checked',()=>{const h=harness(row());assert.equal(h.c.inferRestoredStatus({...row(),previous_status:'',_source_status:'duplicate'}),'payment_pending')});
+
+function manualArchiveHarness(initial, {conflict = false, unsaved = false} = {}) {
+  let backend = structuredClone(initial);
+  const requests = [];
+  const buttons = Array.from({length:4}, () => ({}));
+  const c = {
+    clean, normalizeStatus, Date,
+    yesValue: value => clean(value).toLowerCase()==='yes',
+    isArchivedStatus: record => record?.is_archived==='Yes'||record?.status==='duplicate',
+    extractRecords: response => response.records,
+    els: {
+      modeInput:{value:'update'}, archiveRecordBtn:buttons[0], detailArchiveRecordBtn:buttons[1],
+      markDuplicateBtn:buttons[2], detailMarkDuplicateBtn:buttons[3]
+    },
+    state:{records:[structuredClone(initial)]},
+    recordSaveInFlight:false, recordSaveGeneration:0,
+    window:{confirm:()=>true},
+    hasUnsavedTourChanges:()=>unsaved,
+    getSelected:()=>c.state.records[0],
+    normalizeCrmRecord: record=>({...record,_source_status:record.status}),
+    fillForm(){}, saveLocalRecords(){}, render(){}, showToast(){},
+    async saveInquiryWithReadback(action,payload,followup,verify){
+      requests.push({action,payload});
+      if(conflict) throw new Error('inquiry_revision_conflict');
+      const updated=vm.runInNewContext('(function(){'+prepare+'})()',{
+        $:()=>({first:()=>({json:payload})}), $input:{all:()=>[{json:backend}]}, Date
+      })[0].json.record;
+      backend=structuredClone(updated);
+      return verify({records:[backend]},payload.record);
+    }
+  };
+  vm.createContext(c);
+  for(const name of ['applyDuplicateFamilyArchives','savedArchiveFromResponse','handleArchiveAction','updateDuplicateActionButtons']) vm.runInContext(source(name),c);
+  return {c,requests,buttons,get backend(){return backend;}};
+}
+
+test('manual archive and restore preserve the original stage, services and matching records',async()=>{
+  const original={...row('No'),status:'completed',archive_reason:'',availability_status:'available',
+    inquiry_id:'INQ-ARCHIVE-QA',updated_at:'2026-10-22T00:00:00.000Z'};
+  const h=manualArchiveHarness(original);
+  const other={inquiry_id:'INQ-OTHER-QA',status:'completed'};
+  h.c.state.records.push(other);
+  await h.c.handleArchiveAction();
+  assert.equal(h.requests.length,1);
+  const {payload}=h.requests[0];
+  assert.equal(payload.expected_updated_at,original.updated_at);
+  assert.equal(payload.expected_archived,false);
+  assert.deepEqual(Object.keys(payload.record).sort(),['archive_reason','archived_at','inquiry_id','is_archived','status']);
+  assert.equal(h.backend.is_archived,'Yes');
+  assert.equal(h.backend.archive_reason,'manual');
+  assert.equal(h.backend.status,'completed');
+  assert.equal(h.backend.tour_items_json,original.tour_items_json);
+  assert.equal(h.backend.availability_status,'available');
+  assert.equal(h.c.state.records[1],other);
+  assert.equal(h.buttons[0].textContent,'Restore Record');
+  assert.equal(h.buttons[2].hidden,true);
+
+  await h.c.handleArchiveAction();
+  assert.equal(h.requests.length,2);
+  assert.equal(h.requests[1].payload.expected_archived,true);
+  assert.equal(h.backend.is_archived,'No');
+  assert.equal(h.backend.archived_at,'');
+  assert.equal(h.backend.archive_reason,'');
+  assert.equal(h.backend.status,'completed');
+  assert.equal(h.backend.tour_items_json,original.tour_items_json);
+  assert.equal(h.backend.availability_status,'available');
+  assert.equal(h.buttons[0].textContent,'Archive Record');
+  assert.equal(h.buttons[2].hidden,false);
+});
+
+test('manual archive does not discard editor changes or apply an unverified write',async()=>{
+  const original={...row('No'),status:'completed',inquiry_id:'INQ-ARCHIVE-QA'};
+  const dirty=manualArchiveHarness(original,{unsaved:true});
+  await dirty.c.handleArchiveAction();
+  assert.equal(dirty.requests.length,0);
+  const conflicted=manualArchiveHarness(original,{conflict:true});
+  await conflicted.c.handleArchiveAction();
+  assert.equal(conflicted.requests.length,1);
+  assert.equal(conflicted.c.state.records[0].is_archived,'No');
+  assert.equal(conflicted.buttons[0].disabled,false);
+});
