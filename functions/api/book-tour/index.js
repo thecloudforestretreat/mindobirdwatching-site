@@ -53,7 +53,7 @@ export async function onRequestPost({ request, env }) {
     // Honeypot
     if ((formData.get("website") || "").toString().trim() !== "") {
       // Silently accept (bot)
-      return iframeReply("ok", "", reference);
+      return iframeReply("ok", "");
     }
 
     // Turnstile token from the browser
