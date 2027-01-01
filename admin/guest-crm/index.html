@@ -13,6 +13,7 @@
   <link rel="manifest" href="/site.webmanifest" />
   <link rel="stylesheet" href="/assets/css/site.css" />
   <link rel="stylesheet" href="/assets/css/admin.css?v=5" />
+  <link rel="stylesheet" href="./sightings-report.css" />
   <style>
     :root{--green:#0D5925;--bg:#C7DAAC;--soft:#F6FAF0;--ink:#071923;--muted:rgba(7,25,35,.68);--line:rgba(7,25,35,.14);--shadow:0 18px 55px rgba(7,25,35,.10);--radius:18px}
     *{box-sizing:border-box}
@@ -524,6 +525,26 @@
               </div>
               <div class="tourItemsList" id="tourItemsList"></div>
             </section>
+            <section class="formSection" id="sightingsReportPanel" aria-labelledby="sightingsReportTitle" hidden>
+              <h3 class="formSectionTitle" id="sightingsReportTitle">Sightings Report</h3>
+              <div class="field">
+                <label for="sightingsReportDate">Completed tour date</label>
+                <select id="sightingsReportDate"></select>
+              </div>
+              <label class="sightingsInviteChoice"><input id="sightingsInvite" type="checkbox"> Include the Guest Stories invitation</label>
+              <p class="hint">Save the invitation choice separately. Each preview uses the checkbox as shown here.</p>
+              <div class="reportActions">
+                <button type="button" id="sightingsSaveInvite">Save invitation choice</button>
+                <button type="button" id="sightingsPreviewEn">Preview English</button>
+                <button type="button" id="sightingsPreviewEs">Preview Spanish</button>
+              </div>
+              <p class="hint" id="sightingsPreviewStatus" role="status"></p>
+              <dialog id="sightingsPreviewDialog" aria-labelledby="sightingsPreviewSubject">
+                <form method="dialog"><button type="submit">Close preview</button></form>
+                <h3 id="sightingsPreviewSubject"></h3>
+                <div id="sightingsPreviewReports"></div>
+              </dialog>
+            </section>
             <details class="quoteOptionsPanel" id="quoteOptionsPanel">
               <summary><span>Tour Quotes Sent</span><small>Alternatives and optional services; not confirmed tours</small></summary>
               <div class="quoteOptionsBody"><p class="hint">Enter each birding alternative separately, plus Night Walk and transportation when requested. Do not add alternative prices together. Describe dates, guest count, pickup/return coverage and inclusions in Quote notes. Leave Accepted Quote Total blank until the guest selects their services. Quoting does not create or confirm tours.</p>
@@ -734,6 +755,19 @@
       const fields = ["whatsappFollowupFields","whatsappFollowupReference","whatsappFollowupPage","guestReportedSourceInput","inquiryPageInput","referenceIdInput","apiUrlInput","searchInput","viewFilter","statusFilter","quoteFilter","paymentFilter","repFilter","inlineSearchInput","inlineStatusFilter","inlineRepFilter","sortInput","sortDirectionInput","modeInput","guestIdInput","sourceInput","assignedToInput","firstNameInput","lastNameInput","fullNameInput","phoneInput","emailInput","countryInput","tourInput","guestCountInput","dateInput","recordStatusInput","quoteStatusInput","paymentStatusInput","invoiceNoInput","datePaidInput","paymentMethodInput","serviceTypeInput","productSelectedInput","durationInput","transportInput","followupInput","priorityInput","availabilityInput","groupingPreferenceInput","groupingStatusInput","pickupLocationInput","quotedAmountInput","promoCodeInput","notesInput","internalInput","recordTypeInput","organizationNameInput","contactRoleInput","relationshipStageInput","partnerTypeInput","companyWebsiteInput","pricingModelInput","rateSheetVersionInput","ratesSentAtInput","referringPartnerIdInput"];
       fields.push("marketingBrandInput","billingBrandDisplay");
       document.addEventListener("DOMContentLoaded", init);
+      let sightingsPanel;
+      document.addEventListener("DOMContentLoaded", () => {
+        if (location.hostname !== "admin.mindobirdwatching.com") return;
+        import("./sightings-report.mjs").then(({ mountSightingsReport }) => {
+          sightingsPanel = mountSightingsReport({ getSelected, tourItems: normalizeTourItems });
+          const renderCrm = render;
+          render = function(){ sightingsPanel.refresh(); return renderCrm(); };
+          sightingsPanel.refresh();
+        }).catch(() => {
+          const status = document.getElementById("sightingsPreviewStatus");
+          if (status) status.textContent = "The sightings preview could not load. Refresh to retry.";
+        });
+      });
       document.addEventListener("DOMContentLoaded", () => {
         if (location.hostname !== "admin.mindobirdwatching.com") return;
         const departureOperator = document.getElementById("openDepartureBookingOperator");
@@ -3145,7 +3179,7 @@
       function queueLabel(value){const labels={all:"Guest Leads",tradePartners:"Trade Partners",collaborations:"Collaborations",allContacts:"All Contacts",upcoming7:"Upcoming 7",followups:"Follow-ups",urgent:"Urgent",new:"New",contacted:"Contacted",planning:"Planning",qualified:"Qualified",followUp:"Follow Up",activePipeline:"Active Pipeline",quoted:"Quoted",depositPending:"Deposit Pending",depositPaid:"Deposit Paid",paymentPending:"Payment Pending",booked:"Booked",completed:"Completed",cancelled:"Cancelled",didNotBook:"Did Not Book",duplicate:"Duplicate"};return labels[value]||"Current";}
       function getSelected(){ return state.records.find(r=>r.inquiry_id===state.selectedId)||null; }
       function fillForm(r){ resetCommunicationContext(r); els.whatsappFollowupReference.value=""; els.whatsappFollowupPage.value=""; if(!r)return; const evidence=window.MBWInquiryEvidence.reported(r); els.guestReportedSourceInput.value=evidence.source||""; els.inquiryPageInput.value=evidence.page||""; state.newInquiryDraftOpen=false; referenceMatch=null; referenceGeneration++; if(els.referenceIdInput)els.referenceIdInput.value=r.contact_intent_id||""; referenceStatus(r.contact_intent_id?"Saved reference; checked again on save.":"Paste an ID or a guest message containing one Reference / Referencia."); if(!r) return; const status=normalizeStatus(r.status||"new"); const primary=primaryTourItemFromRecord(r); els.modeInput.value="update"; if(els.inquiryIdDisplay) els.inquiryIdDisplay.value=r.inquiry_id||""; els.guestIdInput.value=r.guest_id||""; setSelectValue(els.sourceInput,r.source_type||r.source_tab||"manual_whatsapp"); els.firstNameInput.value=capitalizeInitial(r.first_name||""); els.lastNameInput.value=capitalizeInitial(r.last_name||""); els.fullNameInput.value=[els.firstNameInput.value,els.lastNameInput.value].filter(Boolean).join(" ")||r.full_name||""; els.phoneInput.value=r.phone_number||""; els.emailInput.value=r.email||""; els.countryInput.value=r.country||r.home_country||""; setSelectValue(els.tourInput,normalizeTourCategory(r.tour_type||r.tour_category)); els.guestCountInput.value=r.guest_count||""; els.dateInput.value=toDateValue(r.requested_date||r.requested_date_start); els.recordStatusInput.value=status; updateStatusField(); updateStatusMessageButton(); els.quoteStatusInput.value=r.quote_status||"not_sent"; els.paymentStatusInput.value=normalizePayment(r.payment_status||"unpaid"); els.invoiceNoInput.value=r.invoice_no||""; els.datePaidInput.value=toDateValue(r.date_paid)||""; els.paymentMethodInput.value=r.payment_method||""; setSelectValue(els.serviceTypeInput,r.service_type||deriveServiceType(primary.tour||r.tour_type)); setSelectValue(els.productSelectedInput,productLabelFromCode(r.product_selected||primary.product_selected)); setSelectValue(els.durationInput,normalizeDuration(r.duration_preference||primary.duration)); els.transportInput.value=normalizeTransportation(r.transportation_needed); els.followupInput.value=toDateValue(r.followup_date)||""; els.priorityInput.value=isClosedStatus(status)?"":normalizePriority(r.priority||autoPriority(r.requested_date)); els.availabilityInput.value=r.availability_status||"pending"; els.groupingPreferenceInput.value=r.grouping_preference||"unknown"; els.groupingStatusInput.value=r.grouping_status||"unmatched"; els.pickupLocationInput.value=r.pickup_location||""; els.quotedAmountInput.value=r.quoted_amount||""; els.notesInput.value=r.notes||""; els.internalInput.value=r.internal_notes||""; state.tourItems=additionalTourItemsForForm(r); renderTourItems(); if(els.assignmentTourItem)renderAssignmentTourItems(els.assignmentTourItem.value); renderDuplicateNotice(); updateDuplicateActionButtons(r); toggleReviewActions(r); toggleInvoiceActions(r); }
-      const fillFormWithoutQuoteOptions=fillForm; fillForm=function(record){fillFormWithoutQuoteOptions(record);if(record&&els.referenceIdInput){const primary=primaryReferenceId(record.contact_intent_id);const count=recordReferenceIds(record).length;els.referenceIdInput.value=primary;referenceStatus(primary?("Saved primary reference; "+count+" linked reference"+(count===1?"":"s")+" preserved in the audit trail."):"Paste an ID or a guest message containing one Reference / Referencia.");}els.marketingBrandInput.value=sellingBrandForRecord(record); const amazonReferralLink=document.getElementById("amazonReferralLink"); amazonReferralLink.hidden=els.marketingBrandInput.value!=="experience-the-amazon"||!record?.inquiry_id; if(!amazonReferralLink.hidden)amazonReferralLink.href="/experience-ecuador/referrals/?crm_inquiry_id="+encodeURIComponent(record.inquiry_id);els.billingBrandDisplay.value="Mindo Bird Watching";fillQuoteOptions(record);updateItineraryActions(record);state.toolHandoffSnapshot=toolHandoffSnapshot()};
+      const fillFormWithoutQuoteOptions=fillForm; fillForm=function(record){fillFormWithoutQuoteOptions(record);if(record&&els.referenceIdInput){const primary=primaryReferenceId(record.contact_intent_id);const count=recordReferenceIds(record).length;els.referenceIdInput.value=primary;referenceStatus(primary?("Saved primary reference; "+count+" linked reference"+(count===1?"":"s")+" preserved in the audit trail."):"Paste an ID or a guest message containing one Reference / Referencia.");}els.marketingBrandInput.value=sellingBrandForRecord(record); const amazonReferralLink=document.getElementById("amazonReferralLink"); amazonReferralLink.hidden=els.marketingBrandInput.value!=="experience-the-amazon"||!record?.inquiry_id; if(!amazonReferralLink.hidden)amazonReferralLink.href="/experience-ecuador/referrals/?crm_inquiry_id="+encodeURIComponent(record.inquiry_id);els.billingBrandDisplay.value="Mindo Bird Watching";fillQuoteOptions(record);updateItineraryActions(record);sightingsPanel?.refresh();state.toolHandoffSnapshot=toolHandoffSnapshot()};
       const fillFormWithoutPromotion=fillForm;
       fillForm=function(record){
         fillFormWithoutPromotion(record);
