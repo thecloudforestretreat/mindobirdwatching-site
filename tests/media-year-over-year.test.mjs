@@ -52,3 +52,20 @@ test("the January archive survives a shorter or stale report and a later missing
     assert.equal(archive[0].normalized_7d_total, 110);
   } finally { sqlite.close(); }
 });
+
+test("the private baseline stays readable when the current-year archive hits its database limit", async t => {
+  t.mock.method(console, "error", () => {});
+  const importedAt = "2027-01-01T02:00:00.000Z";
+  const env = {
+    MBW_MEDIA_STUDIO_STORE: { get(key, format) {
+      assert.equal(key, "year-over-year:baseline:2026-01");
+      assert.equal(format, "json");
+      return { posts: [baseline], imported_at: importedAt };
+    } },
+    MBW_ATTRIBUTION_DB: { prepare() { throw new Error("Daily row read limit exceeded"); } }
+  };
+  const request = new Request("https://admin.mindobirdwatching.com/api/admin/media-year-over-year");
+  const response = await onRequestGet({ request, env });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, posts: [baseline], current_posts: [], imported_at: importedAt });
+});
