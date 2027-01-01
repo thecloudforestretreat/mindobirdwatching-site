@@ -8,7 +8,7 @@
   const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
   const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
   const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  let observer;
+  const observers = new WeakMap();
 
   function dateLabel(value) {
     return date.format(new Date(value + "T00:00:00Z"));
@@ -33,7 +33,7 @@
     };
   }
 
-  function draw(canvas, points, selected) {
+  function draw(canvas, points, selected, series) {
     const { width, height } = canvas.getBoundingClientRect();
     if (width < 60 || height <= 0) return null;
     const ratio = window.devicePixelRatio || 1;
@@ -42,7 +42,7 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.scale(ratio, ratio);
-    const max = Math.max(1, ...points.flatMap(point => windows.map(window => point[window.key].median ?? 0)));
+    const max = Math.max(1, ...points.flatMap(point => series.map(line => point[line.key].median ?? 0)));
     const grid = chartGeometry(width, height, points.length, max);
     ctx.font = "11px Arial, sans-serif";
     ctx.fillStyle = "#52635b";
@@ -70,7 +70,7 @@
     ctx.moveTo(grid.x(selected), grid.top);
     ctx.lineTo(grid.x(selected), grid.bottom);
     ctx.stroke();
-    windows.forEach(window => {
+    series.forEach(window => {
       let started = false;
       ctx.beginPath();
       ctx.strokeStyle = window.color;
@@ -96,25 +96,31 @@
     return grid;
   }
 
-  function attach(card, points, onOpen) {
+  function attach(card, points, onOpen, observer, options) {
+    if (!card) return;
     const plot = card.querySelector(".postTrendPlot");
     if (!plot) return;
     const canvas = plot.querySelector("canvas");
     const output = card.querySelector(".postTrendReadout");
     const button = card.querySelector(".postTrendPosts");
-    let selected = points.findLastIndex(point => windows.some(window => point[window.key].measured));
+    const series = options.series || windows;
+    const latest = options.preferredSeries ? points.findLastIndex(point => point[options.preferredSeries].measured) : -1;
+    let selected = latest >= 0 ? latest : points.findLastIndex(point => series.some(line => point[line.key].measured));
+    if (selected < 0) selected = 0;
     let grid;
 
     function refresh() {
       const point = points[selected];
       output.querySelector(".postTrendDate").textContent = intervalLabel(point);
-      windows.forEach(window => {
+      series.forEach(window => {
         const metric = point[window.key], box = output.querySelector("[data-window='" + window.key + "']");
         box.querySelector("strong").textContent = metric.median === null ? "—" : number.format(metric.median);
-        box.querySelector("small").textContent = metric.eligible ? metric.measured + "/" + metric.eligible + " measured" : "No eligible posts";
+        box.querySelector("small").textContent = options.describe?.(point, window.key) ??
+          (metric.eligible ? metric.measured + "/" + metric.eligible + " measured" : "No eligible posts");
       });
-      button.disabled = !windows.some(window => point[window.key].measured);
-      grid = draw(canvas, points, selected);
+      if (button) button.disabled = !series.some(line => point[line.key].measured);
+      options.onSelection?.(output, point);
+      grid = draw(canvas, points, selected, series);
     }
     function select(index) {
       index = Math.max(0, Math.min(points.length - 1, index));
@@ -135,17 +141,18 @@
       event.preventDefault();
       select(index);
     });
-    button.addEventListener("click", () => onOpen(points[selected], intervalLabel(points[selected])));
+    if (button && onOpen) button.addEventListener("click", () => onOpen(points[selected], intervalLabel(points[selected])));
     observer.observe(canvas);
     canvas.addEventListener("plot-resize", refresh);
     refresh();
   }
 
   window.MBWMediaTrend = {
-    mount(host, series, onOpen) {
-      observer?.disconnect();
-      observer = new ResizeObserver(entries => entries.forEach(entry => entry.target.dispatchEvent(new Event("plot-resize"))));
-      series.forEach(row => attach(host.querySelector("[data-trend-platform='" + row.key + "']"), row.points, onOpen));
+    mount(host, series, onOpen, options = {}) {
+      observers.get(host)?.disconnect();
+      const observer = new ResizeObserver(entries => entries.forEach(entry => entry.target.dispatchEvent(new Event("plot-resize"))));
+      observers.set(host, observer);
+      series.forEach(row => attach(host.querySelector("[data-trend-platform='" + row.key + "']"), row.points, onOpen, observer, options));
     }
   };
 })();
